@@ -1,0 +1,11 @@
+# Normalise line endings (Windows + WSL/Linux team)
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.ini text eol=lf
+*.ned text eol=lf
+*.ps1 text eol=crlf
+*.pdf binary
+*.png binary
+*.pptx binary
+*.docx binary

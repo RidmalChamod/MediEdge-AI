@@ -1,0 +1,90 @@
+# MediEdge AI – simulation parameters (single source of truth)
+# Values from Solution Architecture v3 unless a decision record says otherwise.
+# Change a value only through a PR that explains why.
+
+seed: 42
+
+study_area:
+  name: Kandy, Sri Lanka                    # see docs/decisions/0001-study-area-kandy.md
+  # Bounding box (WGS84). Covers Kandy city, Peradeniya and the main approach roads.
+  bbox: {north: 7.3200, south: 7.2550, east: 80.6700, west: 80.5900}
+  projected_crs: EPSG:32644                 # WGS84 / UTM zone 44N (metres)
+  hospital:
+    name: National Hospital Kandy
+    lat: 7.2867
+    lon: 80.6326
+
+simulation:
+  step_s: 1.0
+  trips_per_experiment: 50
+  avg_ambulance_speed_mps: 15
+
+gnb:
+  count: 25
+  coverage_radius_m: 500
+  total_prbs: 100
+  max_users: 400
+  aggregate_capacity_mbps: 100
+  background_prb_util: [0.20, 0.90]
+
+signal_model:                               # RSRP(d) = P_tx - PL(d0) - 10*n*log10(d/d0)
+  p_tx_dbm: 30
+  pl_d0_db: 20
+  path_loss_exponent: 3.5                   # to be calibrated from Kandy RSRP data (Phase 0/1)
+  d0_m: 1
+  coverage_threshold_dbm: -100
+
+handover:
+  a3_hysteresis_db: 3.0
+  time_to_trigger_steps: 10
+  upf_reanchor_ms: 50
+
+slicing:
+  emergency_prbs: 15
+  ambulance_required_prbs: 15
+  ambulance_stream_mbps: 8
+  backhaul_guarantee_mbps: 500
+
+edge:
+  count: 6
+  servers:
+    E0: {gpu_gb: 16, ram_gb: 48, cpu: 64}
+    E1: {gpu_gb: 16, ram_gb: 48, cpu: 64}
+    E2: {gpu_gb: 8,  ram_gb: 32, cpu: 32, mux: true}
+    E3: {gpu_gb: 16, ram_gb: 48, cpu: 64}
+    E4: {gpu_gb: 8,  ram_gb: 32, cpu: 32, mux: true}
+    E5: {gpu_gb: 16, ram_gb: 48, cpu: 64}
+  backhaul_gbps: 10
+  edge_to_edge_gbps: 10
+  pcie_gbps: 16                             # GB/s
+  warmup_s: 5
+  image_cache_gb: 50
+
+cloud:
+  one_way_latency_ms: 80
+
+model_variants:
+  FULL:        {size_gb: 3.2,  accuracy: 0.97, inference_ms: 8,  gpu: true}
+  QUANTISED:   {size_gb: 0.8,  accuracy: 0.95, inference_ms: 3,  gpu: true}
+  LIGHTWEIGHT: {size_gb: 0.2,  accuracy: 0.91, inference_ms: 1,  gpu: true}
+  NANO:        {size_gb: 0.05, accuracy: 0.85, inference_ms: 15, gpu: false, onboard: true}
+
+min_accuracy:
+  CRITICAL: 0.97
+  ELEVATED: 0.91
+  STABLE: 0.85
+
+decision:
+  safety_margin_s: 5
+  min_dwell_s: 15
+  latency_limit_ms: 100
+  trigger_confidence: 0.95                  # z = 1.645
+  hmm_update_ms: 500
+  tiers: {prepare: 0.60, standby: 0.20}
+  bandit_cold_start_trips: 5
+
+agents:
+  base_model: Llama 3.2 3B
+  specialist_timeout_ms: 200
+  coordinator_timeout_ms: 300
+  lora: {rank: 16, alpha: 32, dropout: 0.1}

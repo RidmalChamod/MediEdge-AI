@@ -1,0 +1,16 @@
+# Phase 0 – data collection and road network
+osmnx>=2.0
+geopandas>=1.0
+shapely>=2.0
+networkx>=3.2
+pandas>=2.1
+numpy>=1.26
+scikit-learn>=1.4      # K-Means gNB placement (Phase 1)
+matplotlib>=3.8
+pyyaml>=6.0
+requests>=2.31
+python-dotenv>=1.0
+
+# SUMO Python bindings (TraCI / sumolib). Version should match your installed SUMO.
+traci
+sumolib
