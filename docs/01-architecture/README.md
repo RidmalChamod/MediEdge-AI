@@ -25,7 +25,7 @@ and may be updated in every phase.
 4. **Update `current.md`:** new version number, date, and the "What changed" table.
 5. **Add an entry** to `changelog.md` and a row to the table above.
 6. **Update** `README.md` (root) if the summary or diagram changed, and `docs/STATUS.md`.
-7. Do it all in **one pull request** so the other member reviews it.
+7. Do it all in **one pull request** so another member reviews it.
 
 ### Version numbers
 - **Minor (v3.1 → v3.2):** a layer's tool or method changes, or parameters change.

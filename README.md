@@ -147,6 +147,7 @@ MediEdge-AI/
 |---|---|
 | _to add_ | _to be decided_ |
 | _to add_ | _to be decided_ |
+| _to add_ | _to be decided_ |
 
 **Supervisor(s):** _to add_
 

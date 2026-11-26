@@ -1,6 +1,6 @@
 # Glossary
 
-Shared words, so both members (and the thesis) use the same meaning. Add terms as you meet them.
+Shared words, so all members (and the thesis) use the same meaning. Add terms as you meet them.
 
 ## 5G / network
 | Term | Meaning |

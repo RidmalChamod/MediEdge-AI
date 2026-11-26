@@ -42,10 +42,10 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 - Are there disconnected road pieces?
 
 ## Versions installed
-| | Member 1 | Member 2 |
-|---|---|---|
-| SUMO | | |
-| SUMO_HOME | | |
+| | Member 1 | Member 2 | Member 3 |
+|---|---|---|---|
+| SUMO | | | |
+| SUMO_HOME | | | |
 
 ## Problems and fixes
 _Write errors and fixes here._

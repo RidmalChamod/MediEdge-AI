@@ -8,7 +8,7 @@
 | **Phase meeting notes** | _to add_ |
 
 ## Goal
-Every tool installed and working on both members' machines, the raw data collected, and the repository
+Every tool installed and working on all members' machines, the raw data collected, and the repository
 and documentation ready so the team can work together from Phase 1.
 
 Work in parallel; nobody waits for anybody. Meet at the end of the week to verify everything is ready.
@@ -23,11 +23,11 @@ Open questions to discuss this phase: see [current.md](../../01-architecture/cur
 | # | Task | Owner | Done when | Issue |
 |---|---|---|---|---|
 | R1 | Repository structure and documentation system | | Docs structure in place (this) | |
-| R2 | Push to GitHub (private), add teammate, protect `main` | | Teammate can clone and open a PR | |
+| R2 | Push to GitHub (private), add teammates, protect `main` | | All members can clone and open a PR | |
 | R3 | Put original PDFs in `docs/01-architecture/source/` | | Both PDFs in the folder | |
 | R4 | Fill in `docs/00-project/team.md` and README team section | | Names, roles (when decided), supervisor | |
 | R5 | GitHub labels, milestones (one per phase), project board | | Board shows Phase 0 issues | |
-| R6 | Both members: Python `.venv` + `scripts/check_env.py` | | Output pasted in progress log | |
+| R6 | All members: Python `.venv` + `scripts/check_env.py` | | Output pasted in progress log | |
 
 ### Tools
 | # | Task | Priority | Owner | Done when | Issue |
@@ -49,7 +49,7 @@ The study area for D1–D3 must be decided first (the original plan mentions Kan
 |---|---|---|
 | Q1 | Study area | _new record when decided_ |
 | Q2 | How Python connects to SUMO + Simu5G | [0001](../../decisions/0001-simulation-toolchain.md) |
-| Q3 | Roles of the two members | [team.md](../../00-project/team.md) |
+| Q3 | Roles of the three members | [team.md](../../00-project/team.md) |
 
 ## Depends on
 Nothing. This is the first phase.

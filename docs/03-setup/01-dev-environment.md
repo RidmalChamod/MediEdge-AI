@@ -1,6 +1,6 @@
 # 01 — Development environment
 
-Goal: both members have the same environment, so a simulation that runs on one laptop runs on the other.
+Goal: all three members have the same environment, so a simulation that runs on one laptop runs on the others.
 
 ## Recommended layout
 
@@ -49,14 +49,14 @@ Install the **WSL** extension and open the folder with `code .` from inside WSL.
 
 ## Record what you installed
 
-| Item | Member 1 | Member 2 |
-|---|---|---|
-| OS / WSL distro | | |
-| Python | | |
-| OMNeT++ | | |
-| INET | | |
-| Simu5G | | |
-| SUMO | | |
+| Item | Member 1 | Member 2 | Member 3 |
+|---|---|---|---|
+| OS / WSL distro | | | |
+| Python | | | |
+| OMNeT++ | | | |
+| INET | | | |
+| Simu5G | | | |
+| SUMO | | | |
 
 ## Problems and fixes
-_Write every error you hit and how you solved it here. This saves the other member hours._
+_Write every error you hit and how you solved it here. This saves the other members hours._

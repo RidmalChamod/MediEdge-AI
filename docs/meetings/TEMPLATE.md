@@ -7,6 +7,7 @@
 ## Since last meeting
 - Member 1:
 - Member 2:
+- Member 3:
 
 ## Architecture
 Anything about the current architecture discussed? Proposed changes → decision record.

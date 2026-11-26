@@ -16,7 +16,7 @@ At the time of writing, recent releases pair as roughly:
 
 Use exactly the versions from the official table, then write them in decision record
 [0001](../decisions/0001-simulation-toolchain.md) and in the table in [01-dev-environment.md](01-dev-environment.md).
-**Both members must use the same versions.**
+**All members must use the same versions.**
 
 ## 2. OMNeT++ (in WSL2 Ubuntu)
 
@@ -77,12 +77,12 @@ Simu5G + SUMO coupling goes through **Veins** (`veins_inet`), which connects OMN
 Check the Veins version that matches your INET before starting Phase 1.
 
 ## Versions installed
-| | Member 1 | Member 2 |
-|---|---|---|
-| OMNeT++ | | |
-| INET | | |
-| Simu5G | | |
-| Example that ran | | |
+| | Member 1 | Member 2 | Member 3 |
+|---|---|---|---|
+| OMNeT++ | | | |
+| INET | | | |
+| Simu5G | | | |
+| Example that ran | | | |
 
 ## Problems and fixes
 _Write every build error and its fix here._

@@ -19,7 +19,7 @@
 | | | |
 
 ## Next
-- Push the repository to GitHub and invite the teammate
+- Push the repository to GitHub and invite the teammates
 - Agree roles and fill in [team.md](00-project/team.md)
 - Decide the study area
 - Install OMNeT++ + Simu5G and SUMO

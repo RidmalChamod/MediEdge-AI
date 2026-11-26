@@ -6,7 +6,7 @@ If a rule does not work for us, change it through a pull request like any other 
 ## 1. Golden rules
 1. **If it is not in the repo, it did not happen.** Decisions made in chat or calls are written into an issue, meeting note or decision record.
 2. **`main` always works.** Nobody pushes to `main` directly; everything goes through a pull request.
-3. **Every change is reviewed** by the other member.
+3. **Every change is reviewed** by at least one other member.
 4. **Documentation is part of the task.** A task is not done until its docs are updated.
 5. **Nothing is final until agreed.** Architecture, study area and parameters are decided by the team, then recorded.
 
@@ -35,7 +35,7 @@ Types: `feat`, `fix`, `data`, `docs`, `exp` (experiment), `refactor`, `test`, `c
 ## 5. Pull requests
 - Link the issue (`Closes #12`) so it closes automatically.
 - Describe what changed, how it was tested, and which docs were updated (the template asks).
-- The other member reviews: read it, run it if it is code, comment, then approve.
+- At least one other member reviews: read it, run it if it is code, comment, then approve.
 - Merge with **squash and merge**, then delete the branch.
 
 ## 6. Definition of done
