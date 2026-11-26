@@ -1,72 +1,157 @@
-# MediEdge AI
+<div align="center">
 
-**Route-Aware Edge-AI Service Continuity for Intelligent Ambulance Services**
-Final Year Project, Group 14, Faculty of Engineering, University of Peradeniya
+# 🚑 MediEdge AI
 
-## The problem in one paragraph
+### Route-Aware Edge-AI Service Continuity for Intelligent Ambulance Services
 
-An ambulance streams patient data (ECG, SpO2, BP, video) over 5G to an AI model running on an
-edge server next to the cell tower. When the ambulance hands over to the next tower, the model
-has to be copied, loaded and warmed up on the next edge server. That takes **25–67 seconds**,
-and the AI is unavailable for that whole time. MediEdge AI uses the ambulance's route to predict
-the next tower, pick the best edge server, and start preparing the model early enough that it
-is **ready before the ambulance arrives**.
+Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya
 
-**Research question:** Can we achieve zero AI downtime in a moving ambulance by using its route to prepare ahead?
+**Current phase:** Phase 0 — Foundation &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/STATUS.md)
 
-**Target:** zero AI downtime in at least 95% of trips, without dropping below the patient's minimum model accuracy.
+</div>
+
+---
+
+## The problem
+
+> *Heart attack. Racing to the hospital. A paramedic is alone with the patient.
+> The AI reads the heartbeat and guides the paramedic.
+> The ambulance passes a cell tower. **The AI goes silent.***
+
+The AI runs on an **edge server beside each cell tower**, not inside the ambulance. When the ambulance
+switches towers, the AI has to be copied, loaded and warmed up on the next server, which takes **25–67 seconds**.
+During that gap the paramedic has no AI support. Every second can cost a life.
+
+## Research question
+
+> **Can we achieve zero AI downtime in a moving ambulance by using its route to prepare ahead?**
+
+| # | Objective |
+|---|---|
+| 01 | **Predict the next tower** using the road map |
+| 02 | **Pre-load the AI** before the ambulance arrives |
+| 03 | **Pick the best edge server** from the available resources |
+| 04 | **Leave no AI gap** in 95%+ of trips |
+
+## How it works
+
+Four decisions, made in order. Each one removes a source of failure:
+
+| 1 · Predict | 2 · Choose | 3 · Time & size | 4 · Prepare |
+|---|---|---|---|
+| Which tower comes next? | Which edge server? | When to start, which model size? | Get the AI ready |
+| HMM probability model | LinUCB learner | Risk-aware readiness (95% sure) | Container lifecycle → READY |
+| *Handles: route* | *Handles: server load* | *Handles: timing & bandwidth* | *Result: ready on arrival* |
+
+When something unexpected happens, four specialist **AI agents** (Medical, Network, Resource, Coordinator)
+give advice, and after each trip they grade the outcome so the system learns.
 
 ## Architecture
 
-Not final; it can change in every phase. Current draft: Solution Architecture v3.
-See [docs/architecture/overview.md](docs/architecture/overview.md).
+> ⚠️ **Not final.** This is the current working draft (**v3.1**). It is reviewed in every phase and may change.
+> Details and history: [docs/01-architecture/](docs/01-architecture/)
 
-## Simulation toolchain
+| Layer | Name | Role | Tools |
+|---|---|---|---|
+| **L5** | **AI agents** | Clinical judgement and safety checks | Fine-tuned LLMs (LoRA) |
+| **L4** | **Decision** | Predict the next tower, pick the server, time the preparation | Python |
+| L3 | Orchestration · cloud | Start, move and stop AI containers | Kubernetes |
+| L2 | Virtualisation · edge | Run AI models on edge servers | Docker |
+| L1 | Network | 5G with a reserved emergency lane | OMNeT++ / Simu5G |
+| L0 | Physical | Ambulance, cell towers, edge servers | SUMO + real map data |
 
+**Bold = our contribution** (what we design and test). L0–L3 are standard building blocks we set up.
+
+```mermaid
+flowchart LR
+    subgraph SIM["Simulated world"]
+        SUMO["🚑 SUMO<br/>road simulator"]
+        S5G["📡 OMNeT++ / Simu5G<br/>5G simulator"]
+    end
+    subgraph SYS["Our system"]
+        L4["🧠 Decision (L4)<br/>predict → choose → time"]
+        L3["☁️ Orchestrator (L3)<br/>Kubernetes"]
+        L2["🖥️ Edge server (L2)<br/>Docker: AI READY"]
+    end
+    L5["🤖 AI Agents (L5)"]
+    SUMO -- "position" --> S5G
+    S5G -- "handovers + signal" --> L4
+    L4 -- "PREPARE" --> L3
+    L3 -- "pull, load, warm up" --> L2
+    L4 -. "exceptions" .-> L5
+    L5 -- "advice + trip grade" --> L4
 ```
-OpenStreetMap ──► SUMO (ambulance movement) ◄──TraCI──► OMNeT++ / Simu5G (5G towers, handovers)
-OpenCelliD    ──► real tower sites                              │
-RSRP readings ──► calibrate signal model                        ▼
-                                              Python: L4 decision engine + L5 agents
-```
 
-## Repository layout
+## Success targets
+
+| AI downtime during a switch | Ready before arrival | Wasted preparations | Patient's minimum accuracy |
+|:---:|:---:|:---:|:---:|
+| **0 s** | **≥ 95%** of trips | **Fewer** than baselines | **Always** kept |
+
+## Project plan
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundation: install tools and collect data | 🟡 In progress |
+| 1 | Road graph & simulator | ⚪ Not started |
+| 2 | Handover model (A3) | ⚪ Not started |
+| 3 | HMM build + validate | ⚪ Not started |
+| 4 | LinUCB edge scorer | ⚪ Not started |
+| 5 | L4 decision engine | ⚪ Not started |
+| 6 | LLM agents (LoRA) | ⚪ Not started |
+| 7 | Full evaluation | ⚪ Not started |
+| 8 | Conference paper draft | ⚪ Not started |
+| 9 | Thesis write-up | ⚪ Not started |
+
+Details per phase: [docs/02-phases/](docs/02-phases/)
+
+**Deliverables:** route-aware simulator · trained AI models & agents · evaluation results · conference paper · final year thesis
+
+## Repository structure
 
 ```
 MediEdge-AI/
-├── data/              raw/ (downloaded, not in git) and processed/ (small derived files)
-├── docs/              All documentation: start at docs/README.md
-│   ├── architecture/  System design
-│   ├── setup/         Tool installation guides (OMNeT++, Simu5G, SUMO, Python)
-│   ├── data/          How each dataset is collected and processed
-│   ├── decisions/     Decision records: why we chose what we chose
-│   ├── meetings/      Meeting notes
-│   └── roadmap.md     Phases and task checklist
-├── scripts/           Runnable scripts (data download, SUMO network build, env check)
-├── sim/               Simulator projects: sumo/ and omnetpp/
-└── src/mediedge/      Python package (L4 decision engine, L5 agents; grows from Phase 1)
+├── docs/                  📚 All documentation (start at docs/STATUS.md)
+│   ├── STATUS.md          Where the project is right now
+│   ├── 00-project/        Charter, team, glossary
+│   ├── 01-architecture/   Current architecture (not final), versions, changelog
+│   ├── 02-phases/         Plan · progress · review for every phase
+│   ├── 03-setup/          Tool installation guides
+│   ├── 04-data/           Dataset guides
+│   ├── 05-experiments/    Experiment log
+│   ├── decisions/         Why we chose what we chose
+│   └── meetings/          Meeting notes
+├── data/                  raw/ (not in git) · processed/
+├── scripts/               Data download, SUMO network build, environment check
+├── sim/                   SUMO and OMNeT++ projects
+├── src/mediedge/          Python code (L4 decision engine, L5 agents)
+├── CONTRIBUTING.md        How we work together
+└── CHANGELOG.md           Project milestones
 ```
 
-## Quick start
+## Getting started
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python scripts/check_env.py               # what is installed and what is missing
-```
-
-Then follow the Phase 0 checklist in [docs/roadmap.md](docs/roadmap.md).
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS.md](docs/STATUS.md).
+2. Set up your machine: [docs/03-setup/](docs/03-setup/).
+3. Python environment:
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1          # Linux/WSL: source .venv/bin/activate
+   pip install -r requirements.txt
+   python scripts/check_env.py
+   ```
 
 ## Team
 
 | Member | Role |
 |---|---|
-| Member 1 | _TBD_ |
-| Member 2 | _TBD_ |
+| _to add_ | _to be decided_ |
+| _to add_ | _to be decided_ |
 
-Supervisor(s): _TBD_
+**Supervisor(s):** _to add_
 
-## Working together
+---
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first commit: branch naming, commit messages and where documentation goes.
+<div align="center">
+MediEdge AI · Group 14 · University of Peradeniya · 2026
+</div>

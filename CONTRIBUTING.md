@@ -1,45 +1,71 @@
 # How we work
 
-Two people, one repository. These rules keep `main` working and the history readable.
+Rules for working together on MediEdge AI. Read this before your first commit.
+If a rule does not work for us, change it through a pull request like any other change.
 
-## Branches
+## 1. Golden rules
+1. **If it is not in the repo, it did not happen.** Decisions made in chat or calls are written into an issue, meeting note or decision record.
+2. **`main` always works.** Nobody pushes to `main` directly; everything goes through a pull request.
+3. **Every change is reviewed** by the other member.
+4. **Documentation is part of the task.** A task is not done until its docs are updated.
+5. **Nothing is final until agreed.** Architecture, study area and parameters are decided by the team, then recorded.
 
-- `main` always works. Nobody commits to it directly; everything goes through a pull request.
-- One branch per task, named `<type>/<short-name>`:
-  - `feat/hmm-route-planner`, `data/opencellid`, `docs/simu5g-setup`, `fix/osm-bbox`, `exp/trigger-ablation`
-- Keep branches short-lived (days, not weeks). Rebase or merge `main` in often.
+## 2. Tasks (GitHub Issues)
+- Every piece of work is a **GitHub issue** (template: *Task*), assigned to one owner.
+- Issues belong to the **milestone of their phase** (e.g. *Phase 0 — Foundation*).
+- The **project board** columns: `To do` → `In progress` → `In review` → `Done`.
+- Labels: `phase-N`, `docs`, `data`, `sim`, `L4`, `L5`, `bug`, `question`, `blocked`.
 
-## Commits
-
-Format: `<type>: <what changed>` in the imperative, under ~72 characters.
-
+## 3. Branches
+One branch per issue, named `<type>/<issue-number>-<short-name>`:
 ```
+docs/12-simu5g-setup     data/15-opencellid     feat/21-hmm-planner     fix/30-osm-download
+```
+Keep branches short-lived (days, not weeks). Update from `main` often.
+
+## 4. Commits
+Format: `<type>: <what changed>` in the imperative, under ~72 characters.
+```
+docs: add Simu5G install errors and fixes
 data: add OpenCelliD filter script
-docs: add Simu5G install guide for WSL2
 feat(l4): implement A3 serving-gNB tracker
 ```
-
 Types: `feat`, `fix`, `data`, `docs`, `exp` (experiment), `refactor`, `test`, `chore`.
 
-## Pull requests
+## 5. Pull requests
+- Link the issue (`Closes #12`) so it closes automatically.
+- Describe what changed, how it was tested, and which docs were updated (the template asks).
+- The other member reviews: read it, run it if it is code, comment, then approve.
+- Merge with **squash and merge**, then delete the branch.
 
-- The other member reviews every PR before it merges. A review is one careful read, not a formality.
-- The PR description says what changed, how it was tested, and links the roadmap task.
+## 6. Definition of done
+A task is done when **all** are true:
+- [ ] Its "done when" condition from the phase plan is met
+- [ ] Code / data / docs are merged into `main` through a reviewed PR
+- [ ] The phase `progress.md` has an entry
+- [ ] Related docs are updated (setup, data, decisions, architecture if needed)
+- [ ] The issue is closed
 
-## Documentation rules
-
-Documentation is part of the work, not something done at the end. The thesis is written from these files.
-
-| When you... | Write it in... |
+## 7. Documentation: where things go
+| When you... | Write it in |
 |---|---|
-| install or configure a tool | `docs/setup/` (exact versions, exact commands, errors you hit and how you fixed them) |
-| download or process a dataset | `docs/data/` (source, date, licence, steps, row counts) |
-| choose between two options | `docs/decisions/` (new numbered record, use the template) |
-| have a team or supervisor meeting | `docs/meetings/YYYY-MM-DD.md` (use the template) |
-| finish or start a task | tick it in `docs/roadmap.md` |
+| start / finish / get blocked on a task | phase `progress.md` + the issue |
+| install or configure a tool | `docs/03-setup/` (exact versions, commands, errors and fixes) |
+| download or process data | `docs/04-data/` (source, date, licence, steps, counts) |
+| choose between options | `docs/decisions/` (new numbered record) |
+| change how the system works | decision record + `docs/01-architecture/` (follow its README) |
+| run an experiment worth keeping | `docs/05-experiments/` |
+| have a meeting | `docs/meetings/YYYY-MM-DD-....md` (same day) |
+| finish a phase | phase `review.md`, `docs/STATUS.md`, `CHANGELOG.md`, README phase table |
 
-## Data and large files
+Writing style: short sentences, tables over long paragraphs, dates as `YYYY-MM-DD`, link instead of copying.
 
-- Never commit raw downloads (`data/raw/` is git-ignored). Commit the **script** that produces them and record the download date in `docs/data/`.
+## 8. Phases
+Each phase has a start meeting (review the architecture, write `plan.md`), a progress log, and an end review.
+Full cycle: [docs/02-phases/README.md](docs/02-phases/README.md).
+
+## 9. Data and large files
+- Never commit raw downloads (`data/raw/` is git-ignored). Commit the **script** that produces them and record the download in `docs/04-data/`.
 - Small processed files (< ~5 MB) may be committed to `data/processed/`.
-- Never commit API tokens. Put them in `.env` (git-ignored); see `.env.example`.
+- Never commit API tokens or passwords. Put them in `.env` (git-ignored); see `.env.example`.
+- Never commit personal data (e.g. raw GPS drive logs).

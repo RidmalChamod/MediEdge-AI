@@ -21,7 +21,7 @@ Open a new terminal and run `sumo --version`.
 
 ## Test with a downloaded map
 
-Needs an OSM file from [data guide 01](../data/01-osm-road-map.md) first.
+Needs an OSM file from [data guide 01](../04-data/01-osm-road-map.md) first.
 
 ```bash
 python scripts/sumo/build_sumo_net.py --name <area-name>          # add --lefthand if the area drives on the left

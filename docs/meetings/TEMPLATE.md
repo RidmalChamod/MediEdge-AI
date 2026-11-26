@@ -1,11 +1,15 @@
 # Meeting — YYYY-MM-DD
 
-- **Type:** Team | Supervisor
+- **Type:** Team | Supervisor | Phase start | Phase review
+- **Phase:**
 - **Attendees:**
 
 ## Since last meeting
 - Member 1:
 - Member 2:
+
+## Architecture
+Anything about the current architecture discussed? Proposed changes → decision record.
 
 ## Discussed / decided
 -
@@ -14,6 +18,6 @@
 -
 
 ## Action items
-| Task | Owner | Due |
-|---|---|---|
-| | | |
+| Task | Owner | Due | Issue |
+|---|---|---|---|
+| | | | |

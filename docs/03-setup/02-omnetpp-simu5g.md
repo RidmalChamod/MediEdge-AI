@@ -15,7 +15,7 @@ At the time of writing, recent releases pair as roughly:
 | 1.2.x | 4.5.x | 6.0.x |
 
 Use exactly the versions from the official table, then write them in decision record
-[0002](../decisions/0002-simulation-toolchain.md) and in the table in [01-dev-environment.md](01-dev-environment.md).
+[0001](../decisions/0001-simulation-toolchain.md) and in the table in [01-dev-environment.md](01-dev-environment.md).
 **Both members must use the same versions.**
 
 ## 2. OMNeT++ (in WSL2 Ubuntu)
@@ -69,7 +69,7 @@ Command line: `source setenv && make makefiles && make -j$(nproc) MODE=release`.
 
 1. In the IDE, open `simu5g/simulations/NR/` and pick a standalone NR example (e.g. `standalone/omnetpp.ini`).
 2. Right-click `omnetpp.ini` → *Run As → OMNeT++ Simulation*. Pick a config, press *Run*.
-3. Confirm it finishes without errors. Screenshot the Qtenv window and save it as `docs/setup/img/simu5g-first-run.png`.
+3. Confirm it finishes without errors. Screenshot the Qtenv window and save it as `docs/03-setup/img/simu5g-first-run.png`.
 4. Also run it headless (Cmdenv) and confirm `.sca` / `.vec` results appear in the `results/` folder.
 
 ## 6. Coming in Phase 1 (not needed this week)
