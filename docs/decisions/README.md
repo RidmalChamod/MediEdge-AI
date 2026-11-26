@@ -7,5 +7,4 @@ These records answer the examiner's favourite question: *"Why did you do it this
 
 | No. | Title | Status |
 |---|---|---|
-| [0001](0001-study-area-kandy.md) | Study area: Kandy city instead of Aveiro | Proposed |
 | [0002](0002-simulation-toolchain.md) | Simulation toolchain and versions | Open |

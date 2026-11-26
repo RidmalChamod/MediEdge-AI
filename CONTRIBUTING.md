@@ -6,7 +6,7 @@ Two people, one repository. These rules keep `main` working and the history read
 
 - `main` always works. Nobody commits to it directly; everything goes through a pull request.
 - One branch per task, named `<type>/<short-name>`:
-  - `feat/hmm-route-planner`, `data/opencellid-kandy`, `docs/simu5g-setup`, `fix/osm-bbox`, `exp/trigger-ablation`
+  - `feat/hmm-route-planner`, `data/opencellid`, `docs/simu5g-setup`, `fix/osm-bbox`, `exp/trigger-ablation`
 - Keep branches short-lived (days, not weeks). Rebase or merge `main` in often.
 
 ## Commits
@@ -14,7 +14,7 @@ Two people, one repository. These rules keep `main` working and the history read
 Format: `<type>: <what changed>` in the imperative, under ~72 characters.
 
 ```
-data: add OpenCelliD filter for Kandy bounding box
+data: add OpenCelliD filter script
 docs: add Simu5G install guide for WSL2
 feat(l4): implement A3 serving-gNB tracker
 ```
@@ -25,7 +25,6 @@ Types: `feat`, `fix`, `data`, `docs`, `exp` (experiment), `refactor`, `test`, `c
 
 - The other member reviews every PR before it merges. A review is one careful read, not a formality.
 - The PR description says what changed, how it was tested, and links the roadmap task.
-- If the PR changes a parameter in `config/params.yaml`, say why in the description.
 
 ## Documentation rules
 
@@ -42,10 +41,5 @@ Documentation is part of the work, not something done at the end. The thesis is 
 ## Data and large files
 
 - Never commit raw downloads (`data/raw/` is git-ignored). Commit the **script** that produces them and record the download date in `docs/data/`.
-- Small processed files (< ~5 MB, e.g. a CSV of 25 gNB positions) may be committed to `data/processed/`.
+- Small processed files (< ~5 MB) may be committed to `data/processed/`.
 - Never commit API tokens. Put them in `.env` (git-ignored); see `.env.example`.
-
-## Parameters
-
-All simulation numbers (gNB count, coverage radius, PRBs, safety margin, thresholds...) live in
-`config/params.yaml`. Code reads them from there; do not hard-code them. Random seed is 42 for all experiments.

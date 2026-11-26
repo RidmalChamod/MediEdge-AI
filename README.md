@@ -16,18 +16,10 @@ is **ready before the ambulance arrives**.
 
 **Target:** zero AI downtime in at least 95% of trips, without dropping below the patient's minimum model accuracy.
 
-## Architecture (six layers)
+## Architecture
 
-| Layer | Name | What it does | Ours? |
-|---|---|---|---|
-| L5 | Agent | 4 fine-tuned Llama 3.2 3B agents (Medical, Network, Resource, Coordinator) handle exceptions and feed L4 | **Contribution** |
-| L4 | Decision | HMM next-tower prediction, LinUCB edge scoring, risk-aware 95% readiness trigger | **Contribution** |
-| L3 | Orchestration | Starts, moves and stops AI containers; context transfer at handover | Building block |
-| L2 | Virtualisation | Containers and GPU memory on the edge servers | Building block |
-| L1 | Network | 5G RAN, A3 handover, emergency network slice (15 PRBs) | Building block |
-| L0 | Physical | Ambulance, Kandy road network, gNBs, edge servers, hospital, cloud | Building block |
-
-Full details: [docs/architecture/overview.md](docs/architecture/overview.md).
+Not final; it can change in every phase. Current draft: Solution Architecture v3.
+See [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Simulation toolchain
 
@@ -42,7 +34,6 @@ RSRP readings ──► calibrate signal model                        ▼
 
 ```
 MediEdge-AI/
-├── config/            Simulation parameters (single source of truth): params.yaml
 ├── data/              raw/ (downloaded, not in git) and processed/ (small derived files)
 ├── docs/              All documentation: start at docs/README.md
 │   ├── architecture/  System design
@@ -63,7 +54,6 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python scripts/check_env.py               # what is installed and what is missing
-python scripts/data/download_osm.py       # Kandy road map -> data/raw + data/processed
 ```
 
 Then follow the Phase 0 checklist in [docs/roadmap.md](docs/roadmap.md).

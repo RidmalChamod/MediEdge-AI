@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 PACKAGES = ["osmnx", "geopandas", "networkx", "pandas", "numpy", "sklearn",
-            "matplotlib", "yaml", "requests", "dotenv", "traci", "sumolib"]
+            "matplotlib", "requests", "dotenv", "traci", "sumolib"]
 COMMANDS = {
     "git": ["git", "--version"],
     "sumo": ["sumo", "--version"],

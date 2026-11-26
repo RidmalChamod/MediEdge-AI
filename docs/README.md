@@ -5,7 +5,7 @@ Start here. Each folder has one job.
 | Folder / file | Contents |
 |---|---|
 | [roadmap.md](roadmap.md) | Phases, task checklist, who is doing what |
-| [architecture/overview.md](architecture/overview.md) | The six-layer system design (summary of Solution Architecture v3) |
+| [architecture/overview.md](architecture/overview.md) | System design (not final) |
 | [setup/](setup/) | Installing tools: dev environment, OMNeT++ + Simu5G, SUMO |
 | [data/](data/) | Each dataset: source, licence, how it was collected, how it was processed |
 | [decisions/](decisions/) | Decision records: what we decided, the options, and why |
@@ -17,7 +17,7 @@ Start here. Each folder has one job.
 3. [SUMO](setup/03-sumo.md)
 
 ## Data guides
-1. [Kandy road map (OpenStreetMap)](data/01-osm-road-map.md)
+1. [Road map (OpenStreetMap)](data/01-osm-road-map.md)
 2. [Tower sites (OpenCelliD)](data/02-opencellid.md)
 3. [Signal strength / RSRP](data/03-rsrp-signal-data.md)
 

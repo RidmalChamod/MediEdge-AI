@@ -1,7 +1,7 @@
 # 03 — SUMO
 
 **Phase 0 task:** install SUMO and check it launches with a test road file.
-**Verification:** `sumo-gui` opens; `scripts/sumo/build_sumo_net.py` converts the Kandy OSM file into a SUMO network and runs test traffic without errors.
+**Verification:** `sumo-gui` opens; `scripts/sumo/build_sumo_net.py` converts the downloaded OSM file into a SUMO network and runs test traffic without errors.
 
 ## Install
 
@@ -19,27 +19,27 @@ sumo --version
 Download the Windows installer from https://sumo.dlr.de/docs/Downloads.php. Tick *"Set SUMO_HOME"*.
 Open a new terminal and run `sumo --version`.
 
-## Test with the Kandy map
+## Test with a downloaded map
 
-Needs the OSM file from [data guide 01](../data/01-osm-road-map.md) first.
+Needs an OSM file from [data guide 01](../data/01-osm-road-map.md) first.
 
 ```bash
-python scripts/sumo/build_sumo_net.py
-sumo-gui -c sim/sumo/kandy/kandy.sumocfg
+python scripts/sumo/build_sumo_net.py --name <area-name>          # add --lefthand if the area drives on the left
+sumo-gui -c sim/sumo/<area-name>/<area-name>.sumocfg
 ```
 
 What the script does:
-1. `netconvert` turns `data/raw/osm/kandy_drive.osm` into `sim/sumo/kandy/kandy.net.xml`
-   with **left-hand traffic** (`--lefthand`, Sri Lanka drives on the left), junction joining and traffic-light guessing.
-2. `randomTrips.py` creates 100 random car trips.
-3. Writes `kandy.sumocfg` and runs SUMO headless for 600 s, then prints a summary.
+1. `netconvert` turns `data/raw/osm/<area-name>.osm` into `sim/sumo/<area-name>/<area-name>.net.xml`
+   with junction joining and traffic-light guessing (`--lefthand` only if you pass it).
+2. `randomTrips.py` creates random car trips.
+3. Writes `<area-name>.sumocfg` and runs SUMO headless, then prints a summary.
 
 Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate them from the script.
 
 ## Things to look at in sumo-gui
-- Do the main roads (Peradeniya Rd, William Gopallawa Mawatha, around the lake) look right?
-- Are vehicles driving on the **left**?
-- Are there disconnected road pieces? (Note them; Phase 1 cleans the network.)
+- Do the main roads look right?
+- Are vehicles driving on the correct side of the road?
+- Are there disconnected road pieces?
 
 ## Versions installed
 | | Member 1 | Member 2 |

@@ -22,7 +22,7 @@ Two designs exist:
    − Decisions cannot change the network during a run (e.g. slice reservation must be modelled in Python).
 
 ## Decision
-_To decide with the supervisor. Suggested: start with option 3, keep option 1 as an extension if time allows._
+_To be decided by the team._
 
 ## Versions (fill in once installed)
 | Tool | Version | Notes |

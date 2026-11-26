@@ -1,14 +1,14 @@
-"""Build the Kandy SUMO network from the raw OSM file and run a short test.
+"""Build a SUMO network from a downloaded OSM file and run a short test.
 
 Requires SUMO installed and SUMO_HOME set. Run scripts/data/download_osm.py first.
 
 Outputs (git-ignored, regenerate any time)
-  sim/sumo/kandy/kandy.net.xml
-  sim/sumo/kandy/kandy.rou.xml
-  sim/sumo/kandy/kandy.sumocfg
+  sim/sumo/<name>/<name>.net.xml
+  sim/sumo/<name>/<name>.rou.xml
+  sim/sumo/<name>/<name>.sumocfg
 
 Usage
-  python scripts/sumo/build_sumo_net.py [--no-run]
+  python scripts/sumo/build_sumo_net.py --name <area-name> [--lefthand] [--seed N] [--no-run]
 """
 import argparse
 import os
@@ -19,14 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import _bootstrap  # noqa: E402,F401
-from mediedge.config import DATA_RAW, SIM_DIR, load_params  # noqa: E402
-
-RAW_OSM = DATA_RAW / "osm" / "kandy_drive.osm"
-OUT_DIR = SIM_DIR / "sumo" / "kandy"
-NET = OUT_DIR / "kandy.net.xml"
-TRIPS = OUT_DIR / "kandy.trips.xml"
-ROUTES = OUT_DIR / "kandy.rou.xml"
-CFG = OUT_DIR / "kandy.sumocfg"
+from mediedge.config import DATA_RAW, SIM_DIR  # noqa: E402
 
 
 def run(cmd: list) -> None:
@@ -36,44 +29,59 @@ def run(cmd: list) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--name", required=True, help="area name used with download_osm.py")
+    ap.add_argument("--lefthand", action="store_true", help="left-hand traffic (set if the study area drives on the left)")
+    ap.add_argument("--seed", type=int, help="random seed for test trips (optional)")
     ap.add_argument("--no-run", action="store_true", help="only build files, do not run SUMO")
     args = ap.parse_args()
+
+    raw_osm = DATA_RAW / "osm" / f"{args.name}.osm"
+    out_dir = SIM_DIR / "sumo" / args.name
+    net = out_dir / f"{args.name}.net.xml"
+    trips = out_dir / f"{args.name}.trips.xml"
+    routes = out_dir / f"{args.name}.rou.xml"
+    cfg = out_dir / f"{args.name}.sumocfg"
 
     sumo_home = os.environ.get("SUMO_HOME")
     if not sumo_home or not shutil.which("netconvert"):
         sys.exit("SUMO not found: install SUMO and set SUMO_HOME (see docs/setup/03-sumo.md)")
-    if not RAW_OSM.exists():
-        sys.exit(f"{RAW_OSM} missing: run scripts/data/download_osm.py first")
+    if not raw_osm.exists():
+        sys.exit(f"{raw_osm} missing: run scripts/data/download_osm.py first")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    seed = load_params()["seed"]
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-    run(["netconvert", "--osm-files", RAW_OSM, "-o", NET,
-         "--lefthand",                               # Sri Lanka drives on the left
-         "--geometry.remove", "--roundabouts.guess", "--ramps.guess",
-         "--junctions.join", "--tls.guess-signals", "--tls.discard-simple", "--tls.join",
-         "--keep-edges.by-vclass", "passenger",
-         "--remove-edges.isolated", "--output.street-names", "--output.original-names"])
+    netconvert = ["netconvert", "--osm-files", raw_osm, "-o", net,
+                  "--geometry.remove", "--roundabouts.guess", "--ramps.guess",
+                  "--junctions.join", "--tls.guess-signals", "--tls.discard-simple", "--tls.join",
+                  "--keep-edges.by-vclass", "passenger",
+                  "--remove-edges.isolated", "--output.street-names", "--output.original-names"]
+    if args.lefthand:
+        netconvert.append("--lefthand")
+    run(netconvert)
 
     random_trips = Path(sumo_home) / "tools" / "randomTrips.py"
-    run([sys.executable, random_trips, "-n", NET, "-o", TRIPS, "-r", ROUTES,
-         "-b", 0, "-e", 600, "-p", 6, "--seed", seed, "--validate"])
+    trips_cmd = [sys.executable, random_trips, "-n", net, "-o", trips, "-r", routes,
+                 "-b", 0, "-e", 600, "-p", 6, "--validate"]
+    if args.seed is not None:
+        trips_cmd += ["--seed", args.seed]
+    run(trips_cmd)
 
-    CFG.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+    seed_xml = (f'\n    <random_number><seed value="{args.seed}"/></random_number>'
+                if args.seed is not None else "")
+    cfg.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <input>
-        <net-file value="{NET.name}"/>
-        <route-files value="{ROUTES.name}"/>
+        <net-file value="{net.name}"/>
+        <route-files value="{routes.name}"/>
     </input>
-    <time><begin value="0"/><end value="900"/><step-length value="1"/></time>
-    <random_number><seed value="{seed}"/></random_number>
+    <time><begin value="0"/><end value="900"/><step-length value="1"/></time>{seed_xml}
 </configuration>
 """, encoding="utf-8")
-    print(f"[ok] wrote {CFG}")
+    print(f"[ok] wrote {cfg}")
 
     if not args.no_run:
-        run(["sumo", "-c", CFG, "--no-step-log", "--duration-log.statistics"])
-        print(f"\n[ok] SUMO test run finished. Open the GUI with:\n     sumo-gui -c {CFG}")
+        run(["sumo", "-c", cfg, "--no-step-log", "--duration-log.statistics"])
+        print(f"\n[ok] SUMO test run finished. Open the GUI with:\n     sumo-gui -c {cfg}")
 
 
 if __name__ == "__main__":
