@@ -20,14 +20,14 @@ Open questions to discuss this phase: see [current.md](../../01-architecture/cur
 ## Tasks
 
 ### Repository and documentation
-| # | Task | Owner | Done when | Issue |
-|---|---|---|---|---|
-| R1 | Repository structure and documentation system | | Docs structure in place (this) | |
-| R2 | Push to GitHub (private), add teammates, protect `main` | | All members can clone and open a PR | |
-| R3 | Put original PDFs in `docs/01-architecture/source/` | | Both PDFs in the folder | |
-| R4 | Fill in `docs/00-project/team.md` and README team section | | Names, roles (when decided), supervisor | |
-| R5 | GitHub labels, milestones (one per phase), project board | | Board shows Phase 0 issues | |
-| R6 | All members: Python `.venv` + `scripts/check_env.py` | | Output pasted in progress log | |
+| # | Task | Owner | Done when | Issue | Status |
+|---|---|---|---|---|---|
+| R1 | Repository structure and documentation system | `RidmalChamod` | Docs structure in place | | ✅ Done |
+| R2 | Push to GitHub (private), add teammates, protect `main` | `RidmalChamod` | All members can clone and open a PR | | 🟡 Pushed, protected, teammates invited; waiting for teammates to clone |
+| R3 | Put original PDFs in `docs/01-architecture/source/` | `RidmalChamod` | Both PDFs in the folder | PR #1 | ✅ Done |
+| R4 | Fill in `docs/00-project/team.md` and README team section | All | Names, roles (when decided), supervisor | | ⏳ |
+| R5 | GitHub labels, milestones (one per phase), project board | `RidmalChamod` | Board shows Phase 0 issues | | 🟡 Labels, milestones, board created; Phase 0 issues to add |
+| R6 | All members: Python `.venv` + `scripts/check_env.py` | All | Output pasted in progress log | | ⏳ |
 
 ### Tools
 | # | Task | Priority | Owner | Done when | Issue |

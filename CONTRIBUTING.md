@@ -14,7 +14,7 @@ If a rule does not work for us, change it through a pull request like any other 
 - Every piece of work is a **GitHub issue** (template: *Task*), assigned to one owner.
 - Issues belong to the **milestone of their phase** (e.g. *Phase 0 — Foundation*).
 - The **project board** columns: `To do` → `In progress` → `In review` → `Done`.
-- Labels: `phase-N`, `docs`, `data`, `sim`, `L4`, `L5`, `bug`, `question`, `blocked`.
+- Labels: `phase-0`, `docs`, `data`, `sim`, `L4`, `L5`, `bug`, `question`, `blocked`. Add a `phase-N` label when each new phase starts.
 
 ## 3. Branches
 One branch per issue, named `<type>/<issue-number>-<short-name>`:
