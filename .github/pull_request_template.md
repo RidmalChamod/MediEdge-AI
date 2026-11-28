@@ -5,10 +5,10 @@ Closes #
 ## How it was tested
 
 ## Docs updated
-- [ ] Phase `progress.md`
+- [ ] Phase file **Log** (`docs/phases/phase-N.md`)
 - [ ] Setup / data / experiment docs (if relevant)
 - [ ] Decision record (if a choice was made)
-- [ ] Architecture (if the design changed, following `docs/01-architecture/README.md`)
+- [ ] Architecture (if the design changed, following `docs/architecture/architecture.md`)
 - [ ] Not needed: reason:
 
 ## Checklist

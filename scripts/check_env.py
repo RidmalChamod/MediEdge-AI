@@ -54,7 +54,7 @@ def main() -> None:
     ok &= bool(sumo_home)
 
     print("\nNote: if OMNeT++ is installed in WSL, run this script inside WSL to detect it.")
-    print("\nAll good." if ok else "\nSome items missing: see docs/03-setup/.")
+    print("\nAll good." if ok else "\nSome items missing: see docs/setup.md.")
 
 
 if __name__ == "__main__":

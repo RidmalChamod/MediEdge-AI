@@ -14,7 +14,7 @@ If a rule does not work for us, change it through a pull request like any other 
 - Every piece of work is a **GitHub issue** (template: *Task*), assigned to one owner.
 - Issues belong to the **milestone of their phase** (e.g. *Phase 0 — Foundation*).
 - The **project board** columns: `To do` → `In progress` → `In review` → `Done`.
-- Labels: `phase-N`, `docs`, `data`, `sim`, `L4`, `L5`, `bug`, `question`, `blocked`.
+- Labels: `phase-0`, `docs`, `data`, `sim`, `L4`, `L5`, `bug`, `question`, `blocked`. Add a `phase-N` label when each new phase starts.
 
 ## 3. Branches
 One branch per issue, named `<type>/<issue-number>-<short-name>`:
@@ -42,30 +42,30 @@ Types: `feat`, `fix`, `data`, `docs`, `exp` (experiment), `refactor`, `test`, `c
 A task is done when **all** are true:
 - [ ] Its "done when" condition from the phase plan is met
 - [ ] Code / data / docs are merged into `main` through a reviewed PR
-- [ ] The phase `progress.md` has an entry
+- [ ] The phase file's **Log** has an entry
 - [ ] Related docs are updated (setup, data, decisions, architecture if needed)
 - [ ] The issue is closed
 
 ## 7. Documentation: where things go
 | When you... | Write it in |
 |---|---|
-| start / finish / get blocked on a task | phase `progress.md` + the issue |
-| install or configure a tool | `docs/03-setup/` (exact versions, commands, errors and fixes) |
-| download or process data | `docs/04-data/` (source, date, licence, steps, counts) |
-| choose between options | `docs/decisions/` (new numbered record) |
-| change how the system works | decision record + `docs/01-architecture/` (follow its README) |
-| run an experiment worth keeping | `docs/05-experiments/` |
+| start / finish / get blocked on a task | the issue + one line in the phase file's **Log** (`docs/phases/phase-N.md`) |
+| install or configure a tool | `docs/setup.md` (exact versions, commands, errors and fixes) |
+| download or process data | `docs/data.md` (source, date, licence, steps, counts) |
+| choose between options | `docs/decisions.md` (new numbered record) |
+| change how the system works | decision record + `docs/architecture/architecture.md` (follow "How to change the architecture") |
+| run an experiment worth keeping | `docs/experiments.md` |
 | have a meeting | `docs/meetings/YYYY-MM-DD-....md` (same day) |
-| finish a phase | phase `review.md`, `docs/STATUS.md`, `CHANGELOG.md`, README phase table |
+| finish a phase | the phase file's **Review**, status in `docs/README.md`, `CHANGELOG.md`, README phase table |
 
 Writing style: short sentences, tables over long paragraphs, dates as `YYYY-MM-DD`, link instead of copying.
 
 ## 8. Phases
-Each phase has a start meeting (review the architecture, write `plan.md`), a progress log, and an end review.
-Full cycle: [docs/02-phases/README.md](docs/02-phases/README.md).
+Each phase has one file with three sections: **Plan** (written at the start meeting, after reviewing the architecture), **Log** and **Review** (written at the end).
+Full cycle: [docs/phases/README.md](docs/phases/README.md).
 
 ## 9. Data and large files
-- Never commit raw downloads (`data/raw/` is git-ignored). Commit the **script** that produces them and record the download in `docs/04-data/`.
+- Never commit raw downloads (`data/raw/` is git-ignored). Commit the **script** that produces them and record the download in `docs/data.md`.
 - Small processed files (< ~5 MB) may be committed to `data/processed/`.
 - Never commit API tokens or passwords. Put them in `.env` (git-ignored); see `.env.example`.
 - Never commit personal data (e.g. raw GPS drive logs).

@@ -72,7 +72,7 @@ def build_graph(raw_osm: Path, name: str) -> None:
     print(f"[ok] saved {graphml}")
     print(f"     nodes: {G.number_of_nodes()}  edges: {G.number_of_edges()}  "
           f"total length: {total_km:.1f} km")
-    print("     -> record these numbers in docs/04-data/01-osm-road-map.md")
+    print("     -> record these numbers in docs/data.md (section 1)")
 
     fig, _ = ox.plot_graph(G, node_size=0, edge_linewidth=0.5, show=False, close=False,
                            bgcolor="white", edge_color="#333333")

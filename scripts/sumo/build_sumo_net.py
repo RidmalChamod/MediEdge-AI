@@ -44,7 +44,7 @@ def main() -> None:
 
     sumo_home = os.environ.get("SUMO_HOME")
     if not sumo_home or not shutil.which("netconvert"):
-        sys.exit("SUMO not found: install SUMO and set SUMO_HOME (see docs/03-setup/03-sumo.md)")
+        sys.exit("SUMO not found: install SUMO and set SUMO_HOME (see docs/setup.md section 3)")
     if not raw_osm.exists():
         sys.exit(f"{raw_osm} missing: run scripts/data/download_osm.py first")
 

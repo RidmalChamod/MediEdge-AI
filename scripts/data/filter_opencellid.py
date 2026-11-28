@@ -56,7 +56,7 @@ def main() -> None:
     print("By operator (MNC) and radio:\n" + area.groupby(["net", "radio"]).size().unstack(fill_value=0).to_string())
     if len(area):
         print(f"\nLast updated range: {area.updated.min():%Y-%m-%d} .. {area.updated.max():%Y-%m-%d}")
-    print("\n-> record these numbers in docs/04-data/02-opencellid.md")
+    print("\n-> record these numbers in docs/data.md (section 2)")
 
 
 if __name__ == "__main__":

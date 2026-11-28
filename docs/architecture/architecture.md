@@ -4,11 +4,11 @@
 |---|---|
 | **Version** | v3.1 |
 | **Status** | ⚠️ **Working draft, NOT FINAL.** Discussed and updated in every phase |
-| **Based on** | [v3](versions/v3.md) + changes from the proposal presentation |
+| **Based on** | [v3](v3.md) + changes from the proposal presentation |
 | **Last updated** | 2026-11-26 (Phase 0) |
 
 This page is a **map of how the system works right now**. Anything here can change after a phase
-discussion. When it changes, follow the process in [README.md](README.md).
+discussion. When it changes, follow [How to change the architecture](#how-to-change-the-architecture).
 
 ## What changed from v3
 
@@ -18,7 +18,7 @@ discussion. When it changes, follow the process in [README.md](README.md).
 | 2 | L3 Orchestration | Edge service lifecycle manager (simulated) | **Kubernetes in the cloud** starts, moves and stops the AI containers |
 | 3 | L2 Virtualisation | Containers on edge servers (simulated lifecycle) | **Docker containers** run the AI models on the edge servers |
 
-Everything else is unchanged from v3: see [versions/v3.md](versions/v3.md) for the full details.
+Everything else is unchanged from v3: see [v3.md](v3.md) for the full details.
 
 ## Layers (v3.1)
 
@@ -78,7 +78,41 @@ flowchart LR
 These are **not decided**. They are discussed in phase meetings, and each answer becomes a decision record.
 
 1. Study area (v3 says Aveiro; the Phase 0 plan mentions Kandy).
-2. How the Python decision engine connects to SUMO + Simu5G → [decision 0001](../decisions/0001-simulation-toolchain.md).
+2. How the Python decision engine connects to SUMO + Simu5G → [decision 0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators).
 3. Real Kubernetes/Docker deployment, or simulated container timing based on them?
 4. Which baselines (v3 list vs the presentation list A–E).
 5. Numeric parameters (towers, radius, edge servers, …): v3 values stay as reference until changed.
+
+---
+
+## How to change the architecture
+
+1. **Discuss** the change in a team or supervisor meeting (note it in `docs/meetings/`).
+2. **Write a decision record** in [decisions.md](../decisions.md): what changes, options considered, why.
+3. **Freeze the old version:** copy this page to `vX.Y.md` in this folder (do not edit frozen copies afterwards).
+4. **Update this page:** new version number, date, and the "What changed" table.
+5. **Add a row** to the version history below.
+6. **Update** the root `README.md` if the summary or diagram changed, and the status in [docs/README.md](../README.md).
+7. Do it all in **one pull request** so another member reviews it.
+
+### Version numbers
+- **Minor (v3.1 → v3.2):** a layer's tool or method changes, or parameters change.
+- **Major (v3.x → v4):** layers are added or removed, or the core idea of L4/L5 changes.
+
+## Version history
+
+Newest first. Every entry links to the decision record(s) and the phase where it was agreed.
+
+| Version | Date | Phase | Summary | Decision |
+|---|---|---|---|---|
+| v3.1 | 2026-11-26 | 0 | Working draft based on v3 plus changes shown in the proposal presentation: **simulated world** SUMO (ambulance movement) + OMNeT++ / Simu5G (5G towers, handovers), connected via TraCI, replacing the Python-only road/signal simulation of v3; **L3** Kubernetes in the cloud; **L2** Docker containers on the edge servers. Everything else unchanged from v3 | [0002](../decisions.md#0002--architecture-v31-as-the-working-draft) |
+| v3 | before 2026-11-25 | — | Original *Solution Architecture v3* document. Summary: [v3.md](v3.md) | — |
+
+## Original documents
+
+Kept unchanged in [source/](source/) for reference. When a new architecture document is written (e.g. v4), add it there and list it here.
+
+| File | What it is |
+|---|---|
+| [Solution_Architecture_v3.pdf](source/Solution_Architecture_v3.pdf) | Solution Architecture v3 |
+| [Proposal_Presentation_2026.pdf](source/Proposal_Presentation_2026.pdf) | FYP proposal presentation 2026 (Group 14) |
