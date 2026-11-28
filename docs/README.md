@@ -29,7 +29,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 
 ### Next
 - Teammates join; each member takes role A, B or C → [Phase 0 split](phases/phase-0.md#how-the-work-is-split)
-- Study area chosen: **Colombo, around the National Hospital** (exact box: task B2)
+- Study area chosen: **Colombo, 4 × 4 km box around the National Hospital** ([decision 0003](decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo))
 - Install OMNeT++ + Simu5G and SUMO on all laptops (a test run on 2026-11-28 worked, see the Phase 0 log)
 - Road map, tower data, RSRP model parameters
 

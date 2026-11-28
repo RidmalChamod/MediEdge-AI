@@ -17,7 +17,7 @@ Every tool installed and working on all members' machines, the raw data collecte
 and documentation ready so the team can work together from Phase 1.
 
 **Study area:** Colombo, around the National Hospital of Sri Lanka (chosen 2026-11-28 after a test run, see the Log).
-The exact bounding box is agreed by the team in task B2.
+Exact box (task B2): 4 × 4 km, N 6.9364, S 6.9002, E 79.8891, W 79.8529 → [decision 0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo).
 
 ### Architecture review
 Architecture recorded as v3 (original) and v3.1 (current working draft) → [decision 0002](../decisions.md#0002--architecture-v31-as-the-working-draft).
