@@ -119,8 +119,7 @@ MediEdge-AI/
 │   ├── setup.md           Tool installation guides
 │   ├── data.md            Dataset guides
 │   ├── experiments.md     Experiment log
-│   ├── decisions.md       Why we chose what we chose
-│   └── meetings/          Meeting notes
+│   └── decisions.md       Why we chose what we chose
 ├── data/                  raw/ (not in git) · processed/
 ├── scripts/               Data download, SUMO network build, environment check
 ├── sim/                   SUMO and OMNeT++ projects

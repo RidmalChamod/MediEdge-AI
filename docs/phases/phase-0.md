@@ -5,7 +5,6 @@
 | **Planned weeks** | ~1 week |
 | **Start date** | 2026-11-25 |
 | **Architecture version at start** | v3.1 |
-| **Phase meeting notes** | _to add_ |
 
 Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
 
@@ -100,7 +99,6 @@ _Fill in at the end-of-phase meeting._
 | | |
 |---|---|
 | **End date** | |
-| **Review meeting notes** | `docs/meetings/YYYY-MM-DD-...md` |
 | **Architecture version at end** | |
 
 ### Done

@@ -10,7 +10,7 @@ Update the status part at least once a week and at every phase change.
 | **Last updated** | 2026-11-28 |
 | **Current phase** | [Phase 0 — Foundation](phases/phase-0.md) |
 | **Architecture version** | [v3.1 (working draft, not final)](architecture/architecture.md) |
-| **Next meeting** | First team meeting: date to be agreed → [agenda](meetings/first-team-meeting.md) |
+| **Next meeting** | First team meeting: date to be agreed |
 
 Live task status (who is doing what) is on the **GitHub project board**. This page only gives the summary.
 
@@ -50,7 +50,6 @@ See [architecture open questions](architecture/architecture.md#open-questions-fo
 | [data.md](data.md) | Dataset guides: source, licence, steps, records | When collecting or processing data |
 | [experiments.md](experiments.md) | One entry per simulation experiment | Every run whose results we keep |
 | [decisions.md](decisions.md) | Decision records: what we chose and why | Every important choice |
-| [meetings/](meetings/) | Team and supervisor meeting notes, one file per meeting | Same day as the meeting |
 
 **New member?** Read only these four: root [README](../README.md), this page, [project.md](project.md) and the current phase file.
 Everything else, read when your task needs it.
@@ -65,15 +64,5 @@ Everything else, read when your task needs it.
 | installed a tool / hit an install error | [setup.md](setup.md) |
 | downloaded or processed data | [data.md](data.md) |
 | ran an experiment | [experiments.md](experiments.md) |
-| had a meeting | `meetings/YYYY-MM-DD-....md` |
+| agreed something in a meeting | a decision → [decisions.md](decisions.md); a task → GitHub issue |
 | finished a phase | the phase file's **Review**, the status above, root README phase table, `CHANGELOG.md` |
-
-## Meetings
-
-One file per meeting in [meetings/](meetings/), copied from [meetings/TEMPLATE.md](meetings/TEMPLATE.md).
-
-**File name:** `YYYY-MM-DD-team.md` or `YYYY-MM-DD-supervisor.md` (add `-phase-N-start` / `-phase-N-review` for phase meetings).
-
-- Write the notes the same day.
-- Every action item gets an owner, and becomes a GitHub issue if it is real work.
-- Every decision made in the meeting goes to [decisions.md](decisions.md) if it matters later.

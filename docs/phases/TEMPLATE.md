@@ -7,7 +7,6 @@
 | **Planned weeks** | |
 | **Start date** | |
 | **Architecture version at start** | vX.Y |
-| **Phase meeting notes** | `docs/meetings/YYYY-MM-DD-...md` |
 
 Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
 
@@ -52,7 +51,6 @@ _Fill in at the end-of-phase meeting._
 | | |
 |---|---|
 | **End date** | |
-| **Review meeting notes** | `docs/meetings/YYYY-MM-DD-...md` |
 | **Architecture version at end** | vX.Y |
 
 ### Done
