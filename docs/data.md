@@ -58,7 +58,31 @@ python scripts/sumo/build_sumo_net.py --name colombo --lefthand --seed 1
 - Roads that cross the box edge are kept **whole**, so some stick out a little past the box (OSM gives complete roads).
 - **2 test trips had no route:** 2 small road pieces are not connected to the main network. `--validate` removes such trips automatically.
 - **netconvert warnings** (sharp turns, junction joining, speed reduced at tight turns) are normal for OSM city data; the build ends with "Success".
-- The **hospital emergency entrance** is not marked yet (task B4).
+- **OSM `service` roads are not in the SUMO network** (SUMO's default types allow them only for delivery vehicles; 796 in the box), including the hospital driveways. See [Hospital entrance](#hospital-entrance).
+
+### Hospital entrance
+Where every ambulance trip ends. Chosen by RidmalChamod on 2026-11-28 (task B4, issue #15).
+
+| Item | Value |
+|---|---|
+| Gate | **Gate 1** on E. W. Perera Mawatha (Regent Street), next to the OSM "Accident Ward" |
+| Position | 6.918915 N, 79.867364 E |
+| SUMO destination | Regent Street at the gate, whichever direction is shorter: edge `390003247#0` at 284 m, or `-390003247#4` at 35 m |
+| Reachability | 97 / 100 random start roads (seed 1) reach the gate; routes 0.6–3.1 km, average 1.8 km. The other 3 start on the unconnected road pieces |
+
+How it was found: OSM has no tagged gate. Drivable roads cross the hospital outline (OSM way 355252669) at 6 places;
+Gate 1 is the one next to the "Accident Ward" node, confirmed as the emergency entrance by local knowledge.
+The 30 m driveway behind the gate is an OSM `service` road, which our SUMO network does not include, so trips end
+on Regent Street in front of the gate. This does not change the route or the 5G conditions along it.
+
+**Test ambulance** (`python scripts/sumo/test_ambulance.py`): SUMO vehicle class `emergency`, among the 100 test cars,
+from the farthest corner of the box (NW) to the gate: **3.6 km, 9.6 min** (average 22 km/h, top 61 km/h), arrived 14 m from Gate 1.
+Output in `results/ambulance_test/` (git-ignored).
+
+![Test ambulance route to Gate 1](img/ambulance-test-route.png)
+
+Not modelled yet (Phase 1): the ambulance still stops at red lights and waits in traffic like a normal car.
+Giving way to ambulances needs SUMO's "bluelight" device.
 
 ---
 
