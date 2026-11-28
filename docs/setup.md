@@ -52,6 +52,11 @@ pip install -r requirements.txt
 python scripts/check_env.py
 ```
 
+**Windows tips**
+- Activate the environment every time you start working: `.\.venv\Scripts\Activate.ps1`. The prompt then starts with `(.venv)`. If PowerShell blocks it, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- If `python` runs another project's virtual environment (check with `(Get-Command python).Source`), create ours with the full path to your Python, e.g. `C:\Python313\python.exe -m venv .venv`.
+- It's normal for `check_env.py` on Windows to show `sumo`, `netconvert` and `opp_run` as missing until §2 and §3 are done. OMNeT++ lives in WSL.
+
 ### 1.4 VS Code
 Install the **WSL** extension and open the folder with `code .` from inside WSL.
 
@@ -182,10 +187,10 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 
 ## 4. Record what you installed
 
-| Item | Member 1 | Member 2 | Member 3 |
+| Item | RidmalChamod | Member 2 | Member 3 |
 |---|---|---|---|
-| OS / WSL distro | | | |
-| Python | | | |
+| OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | | |
+| Python | 3.13.7 (Windows `.venv`) | | |
 | OMNeT++ | | | |
 | INET | | | |
 | Simu5G | | | |
@@ -200,7 +205,7 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 _Write every error you hit and how you solved it here. This saves the other members hours._
 
 ### Dev environment
--
+- **`python` used another project's venv** (prompt showed someone else's env). Fix: create `.venv` with the full Python path (see §1.3). *(RidmalChamod, 2026-11-28)*
 
 ### OMNeT++ / INET / Simu5G
 -
