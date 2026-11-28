@@ -25,13 +25,13 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 | Task | Owner | Notes |
 |---|---|---|
 | Teammates join: accept invite, clone, set up Python, practice PR on the team table in [project.md](project.md#team) | Teammates | See README "Getting started" |
-| Create Phase 0 issues on GitHub | `RidmalChamod` | Then assign owners at the first meeting |
+| Create Phase 0 issues on GitHub (E1–E6, A1–A4, B1–B4, C1–C3) | `RidmalChamod` | Then assign A, B and C |
 
 ### Next
-- First team meeting: agree roles, assign Phase 0 tasks, meeting time
-- Decide the study area
-- Install OMNeT++ + Simu5G and SUMO
-- Collect road map, tower data and signal data
+- Teammates join; each member takes role A, B or C → [Phase 0 split](phases/phase-0.md#how-the-work-is-split)
+- Study area chosen: **Colombo, around the National Hospital** (exact box: task B2)
+- Install OMNeT++ + Simu5G and SUMO on all laptops (a test run on 2026-11-28 worked, see the Phase 0 log)
+- Road map, tower data, RSRP model parameters
 
 ### Blockers
 _None._
