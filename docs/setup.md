@@ -64,81 +64,118 @@ Install the **WSL** extension and open the folder with `code .` from inside WSL.
 
 ## 2. OMNeT++ + INET + Simu5G
 
-**Phase 0 task:** download, build and run one basic Simu5G 5G (NR) simulation.
-**Verification:** an NR example runs to completion in Qtenv (GUI) and in Cmdenv (command line).
+**Phase 0 task:** build OMNeT++, INET and Simu5G in WSL2 Ubuntu and run one 5G (NR) example.
+**Verification:** the NR handover example runs to the end in Cmdenv (command line) and Qtenv (GUI).
 
-### 2.1 Pick matching versions first
+We use the **command line only** (no OMNeT++ IDE). All commands run in **Ubuntu** (type `wsl` in PowerShell).
+Build time: about 30 min (tested 2026-11-28, 8 cores / 9 GB RAM: OMNeT++ 9 min, INET 14 min, Simu5G 4 min).
 
-Simu5G only builds against specific OMNeT++ and INET versions. Before downloading anything, open the
-Simu5G download / install page (https://simu5g.org) and copy the compatibility row for the latest Simu5G release.
-At the time of writing, recent releases pair as roughly:
+How the parts fit: **OMNeT++** (simulation engine) → **INET** (network parts: IP, UDP, mobility) → **Simu5G** (5G parts: gNB, UE, radio channel, handover).
 
-| Simu5G | INET | OMNeT++ |
+### 2.1 Versions: all members use exactly these
+
+| Tool | Version | Why |
 |---|---|---|
-| 1.3.x | 4.5.x | 6.1.x |
-| 1.2.x | 4.5.x | 6.0.x |
+| OMNeT++ | **6.4.0** | Simu5G v1.8.1 needs 6.4.0 or 6.5.0; Veins 5.4 (possible SUMO link, §2.9) supports 6.4.0 |
+| INET | **4.7.0** | required by Simu5G v1.8.1 |
+| Simu5G | **v1.8.1** | newest release (2026-11-10) |
 
-Use exactly the versions from the official table, then write them in decision record
-[0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators) and in the table in [section 4](#4-record-what-you-installed).
-**All members must use the same versions.**
+Sources: release notes of [Simu5G v1.8.1](https://github.com/Unipisa/Simu5G/releases/tag/v1.8.1) and
+[Veins 5.4](https://github.com/sommer/veins/releases/tag/veins-5.4), checked 2026-11-28.
+Changing a version is a team decision: write a decision record first.
 
-### 2.2 OMNeT++ (in WSL2 Ubuntu)
+Everything goes into one folder:
+```
+~/simulators/
+├── downloads/       the two downloaded .tgz files
+├── omnetpp-6.4.0/
+├── inet-4.7.0/
+└── simu5g/
+```
 
+### 2.2 Ubuntu packages
+From OMNeT++'s install guide for Ubuntu 24.04 (`doc/guides/installguide`). Paste as **one line**; asks for your password:
 ```bash
-sudo apt update
-sudo apt install -y build-essential clang lld gdb bison flex perl python3 python3-pip python3-venv \
-  qt6-base-dev qt6-base-dev-tools libqt6opengl6-dev libxml2-dev zlib1g-dev doxygen graphviz \
-  libwebkit2gtk-4.1-0 xdg-utils
-# (the exact package list is in OMNeT++'s doc/InstallGuide.pdf for your Ubuntu version — follow that if it differs)
+sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y make diffutils pkg-config ccache clang lld gdb lldb bison flex perl sed gawk python3 python3-pip python3-venv python3-dev libxml2-dev zlib1g-dev doxygen graphviz xdg-utils libdw-dev qt6-base-dev qt6-base-dev-tools qmake6 libqt6svg6 qt6-wayland libwebkit2gtk-4.1-0
+```
 
-cd ~
-tar xvfz omnetpp-6.x.y-linux-x86_64.tgz      # downloaded from https://omnetpp.org/download/
-cd omnetpp-6.x.y
-python3 -m venv .venv && source .venv/bin/activate
+### 2.3 Download
+```bash
+mkdir -p ~/simulators/downloads && cd ~/simulators/downloads
+curl -L --http1.1 --retry 10 --retry-all-errors -C - -O https://github.com/omnetpp/omnetpp/releases/download/omnetpp-6.4.0/omnetpp-6.4.0-linux-x86_64.tgz
+curl -L --http1.1 --retry 10 --retry-all-errors -C - -O https://github.com/inet-framework/inet/releases/download/v4.7.0/inet-4.7.0-src.tgz
+```
+If a download stops, run the same line again: `-C -` continues where it stopped.
+
+### 2.4 OMNeT++
+```bash
+cd ~/simulators && tar xzf downloads/omnetpp-6.4.0-linux-x86_64.tgz
+cd omnetpp-6.4.0
+python3 -m venv .venv --upgrade-deps --clear --prompt "omnetpp/.venv"
+source .venv/bin/activate
 python3 -m pip install -r python/requirements.txt
+sed -i 's/^WITH_OSG=yes/WITH_OSG=no/' configure.user
 source setenv
 ./configure
 make -j$(nproc)
+opp_run -v
 ```
+- `WITH_OSG=no`: no 3D view (we only need 2D), so OpenSceneGraph is not needed.
+- `./configure` should say `checking for ccache... ccache` and find `libdw`; if not, redo §2.2.
+- Two compiler warnings ("set but not used") are normal.
 
-Add to `~/.bashrc` so every terminal has OMNeT++:
+### 2.5 INET
 ```bash
-source ~/omnetpp-6.x.y/setenv -f
-```
-Check: `opp_run -v` prints the version. `omnetpp` opens the IDE.
-
-### 2.3 INET
-
-Easiest: in the OMNeT++ IDE, on first start accept *"Install INET"* — but that may install a version
-newer than Simu5G supports. Safer: download the exact INET release tarball from
-https://github.com/inet-framework/inet/releases, extract into the workspace, then
-*File → Import → Existing projects into workspace*, and build (Ctrl+B). Command-line alternative:
-```bash
-cd ~/omnetpp-workspace/inet4.5
+cd ~/simulators && tar xzf downloads/inet-4.7.0-src.tgz
+cd inet-4.7.0
 source setenv
-make makefiles && make -j$(nproc) MODE=release
+make makefiles
+make -j$(nproc) MODE=release
+ls -lh src/libINET.so
 ```
+`MODE=release` = optimised for speed. Done when `src/libINET.so` exists (~118 MB).
 
-### 2.4 Simu5G
-
+### 2.6 Simu5G
 ```bash
-cd ~/omnetpp-workspace
-git clone https://github.com/Unipisa/Simu5G.git simu5g
-cd simu5g && git checkout v1.x.y          # the tag that matches your INET/OMNeT++
+cd ~/simulators
+git clone --branch v1.8.1 --depth 1 https://github.com/Unipisa/Simu5G.git simu5g
+cd simu5g
+source setenv
+make makefiles
+make -j$(nproc) MODE=release
+ls -lh src/libsimu5g.so
 ```
-In the IDE: import the project, make sure *Project → Properties → Project References* points to `inet4.5`, build.
-Command line: `source setenv && make makefiles && make -j$(nproc) MODE=release`.
+- The message *"You are in 'detached HEAD' state"* is normal: you have exactly v1.8.1.
+- A few compiler warnings inside Simu5G are normal. Done when `src/libsimu5g.so` exists (~32 MB).
 
-### 2.5 Run the test simulation
+### 2.7 Load the simulators in every terminal
+Run once; it adds 3 lines to `~/.bashrc`:
+```bash
+cat >> ~/.bashrc <<'EOF'
 
-1. In the IDE, open `simu5g/simulations/NR/` and pick a standalone NR example (e.g. `standalone/omnetpp.ini`).
-2. Right-click `omnetpp.ini` → *Run As → OMNeT++ Simulation*. Pick a config, press *Run*.
-3. Confirm it finishes without errors. Screenshot the Qtenv window and save it as `docs/img/simu5g-first-run.png`.
-4. Also run it headless (Cmdenv) and confirm `.sca` / `.vec` results appear in the `results/` folder.
+# MediEdge AI: load OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G v1.8.1 (docs/setup.md §2)
+source ~/simulators/omnetpp-6.4.0/setenv -q
+source ~/simulators/inet-4.7.0/setenv -q
+pushd ~/simulators/simu5g > /dev/null && source setenv > /dev/null; popd > /dev/null
+EOF
+```
+Open a **new** Ubuntu terminal and check: `opp_run -v` shows 6.4.0, `echo $SIMU5G_ROOT` shows `~/simulators/simu5g`.
+(Simu5G's `setenv` only works from inside its own folder, hence `pushd`/`popd`.)
 
-### 2.6 Coming in Phase 1 (not needed this week)
-Simu5G + SUMO coupling goes through **Veins** (`veins_inet`), which connects OMNeT++ to SUMO over TraCI.
-Check the Veins version that matches your INET before starting Phase 1.
+### 2.8 Run the test simulation
+The NR multi-cell handover example: 2 gNBs, 10 UEs, constant downlink traffic from a server, handover on, 20 s simulated.
+```bash
+cd ~/simulators/simu5g/simulations/nr/standalone_multicell
+./run -u Cmdenv -c CBR-DL -r 1     # command line: ~5 s, results in results/CBR-DL/ (.sca, .vec)
+./run -u Qtenv  -c CBR-DL -r 1     # GUI: press Run (▶) or Fast (⏩), close the window at the end
+```
+In Qtenv, the messages `MESA: error: ZINK: failed to choose pdev` / `libEGL warning` are harmless (WSL draws the window without the graphics card).
+
+![Simu5G NR multi-cell example in Qtenv](img/simu5g-first-run.png)
+
+### 2.9 Coming in Phase 1 (not needed now)
+SUMO ↔ Simu5G coupling: [Veins 5.4](https://github.com/sommer/veins/releases/tag/veins-5.4) supports OMNeT++ 6.4.0, INET 4.7.0 and SUMO 1.23–1.28,
+so it fits our versions. The coupling method is decided in task A4 ([decision 0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators)).
 
 ---
 
@@ -196,10 +233,10 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 |---|---|---|---|
 | OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | | |
 | Python | 3.13.7 (Windows `.venv`) | | |
-| OMNeT++ | | | |
-| INET | | | |
-| Simu5G | | | |
-| Simu5G example that ran | | | |
+| OMNeT++ | 6.4.0 (`~/simulators`, WSL) | | |
+| INET | 4.7.0 | | |
+| Simu5G | v1.8.1 | | |
+| Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | | |
 | SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | | |
 | SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | | |
 
@@ -213,7 +250,10 @@ _Write every error you hit and how you solved it here. This saves the other memb
 - **`python` used another project's venv** (prompt showed someone else's env). Fix: create `.venv` with the full Python path (see §1.3). *(RidmalChamod, 2026-11-28)*
 
 ### OMNeT++ / INET / Simu5G
--
+- **`./configure`: "pkg-config program not found".** Fix: install the packages in §2.2 (includes `pkg-config`). *(RidmalChamod, test run 2026-11-28)*
+- **Multi-line `apt-get` paste tried to install the wrong things.** Fix: paste the §2.2 command as one line. *(RidmalChamod, test run 2026-11-28)*
+- **Simu5G `setenv` failed when sourced from another folder** ("does not look like a Simu5G root directory"). Fix: source it from inside `~/simulators/simu5g` (the `.bashrc` lines in §2.7 do this). *(RidmalChamod, 2026-11-28)*
+- **Qtenv prints `MESA: error: ZINK…` / `libEGL warning`.** Harmless on WSL; the GUI works. *(RidmalChamod, 2026-11-28)*
 
 ### SUMO
 - **`apt-get install` failed in WSL: "Network is unreachable" / "Connection timed out".** Ubuntu tried IPv6 first, which the network does not have. Fix: add `-o Acquire::ForceIPv4=true -o Acquire::Retries=5` (already in §3.2); if it still fails, run the same line again. *(RidmalChamod, 2026-11-28)*
