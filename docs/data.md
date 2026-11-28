@@ -46,10 +46,19 @@ Use `--force` to download again.
 ### Download record
 | Date | Who | Area / bbox | Nodes | Edges | Total length (km) | Notes |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 2026-11-28 | RidmalChamod | `colombo`: 6.9364, 6.9002, 79.8891, 79.8529 | 3,356 | 7,124 | 514.5 | OSMnx graph. SUMO network (`build_sumo_net.py --lefthand --seed 1`): 4,011 edges, 1,901 junctions, 35 traffic lights, left-hand. Test traffic: 100 cars, 80 arrived, 20 still driving at 900 s, 0 stuck |
+
+Rebuild both in ~2 minutes (generated files are git-ignored):
+```bash
+python scripts/data/download_osm.py --name colombo --bbox 6.9364 6.9002 79.8891 79.8529
+python scripts/sumo/build_sumo_net.py --name colombo --lefthand --seed 1
+```
 
 ### Known issues
-_e.g. missing roads, wrong one-ways, disconnected parts. Fill in after checking in sumo-gui._
+- Roads that cross the box edge are kept **whole**, so some stick out a little past the box (OSM gives complete roads).
+- **2 test trips had no route:** 2 small road pieces are not connected to the main network. `--validate` removes such trips automatically.
+- **netconvert warnings** (sharp turns, junction joining, speed reduced at tight turns) are normal for OSM city data; the build ends with "Success".
+- The **hospital emergency entrance** is not marked yet (task B4).
 
 ---
 
