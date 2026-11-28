@@ -1,0 +1,97 @@
+# Phase 1 — Road graph & simulator: the Colombo simulation map
+
+> **DRAFT** (written 2026-11-29 by `RidmalChamod`). Goal, tasks and owners are proposals for the first team meeting.
+> Nothing here is decided until the team agrees; open values are listed, not chosen.
+
+| | |
+|---|---|
+| **Planned weeks** | ~2 (work plan: weeks 0–2) |
+| **Start date** | after the first team meeting |
+| **Architecture version at start** | v3.1 + decisions 0001, 0003–0005 |
+
+Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
+
+---
+
+## Plan
+
+### Goal
+A working **Colombo simulation map**: SUMO drives ambulances from patient locations to the National Hospital (Gate 1)
+inside the study area, Simu5G gives each ambulance a 5G connection over the planned tower layout, and every trip
+produces a **per-second trace** that the Python decision engine can read.
+
+### Architecture review
+Built on the Phase 0 decisions:
+[0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators) (hybrid: traces first, via Veins),
+[0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) (study area),
+[0004](../decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population) (HetNet layout),
+[0005](../decisions.md#0005--radio-model-and-parameters) (radio model).
+To discuss at the meeting: do these decisions make a new architecture version (v3.2)?
+
+### Tasks (draft)
+| # | Task | Priority | Owner | Done when (verification) | Issue |
+|---|---|---|---|---|---|
+| 1 | **Tower layout script:** macro hex grid (UMa, 500 m) + small cells in high-population zones (WorldPop) + optional 4G-only sites; every cell gets an ID | P1 | | Site list (ID, position, type, height, power) + map image; uniform-grid baseline too | # |
+| 2 | **Simu5G Colombo scenario:** network with the gNBs from task 1, `omnetpp.ini` with the decision-0005 values, Veins manager on the Colombo SUMO network (based on `nr/cars`) | P1 | | One car drives through the scenario with 5G; SINR levels checked (EXP-002) | # |
+| 3 | **Ambulance trips:** pickup points (patient homes, e.g. sampled from WorldPop) → Gate 1, with background traffic; SUMO ambulance type | P1 | | N trips generated and driven in SUMO without stuck vehicles | # |
+| 4 | **Trace export:** per trip and seed, one row per second: time, position, road, speed, serving cell, RSRP/SINR of nearby cells, handover events, delay | P1 | | CSV traces readable by Python; format documented | # |
+| 5 | **Road graph for the decision engine:** OSMnx graph (`colombo.graphml`) with travel times, matched to SUMO road IDs | P2 | | Route from any pickup point to Gate 1 computed in Python and in SUMO, same road sequence | # |
+| 6 | **Phase 0 leftovers:** E1–E6, Q5, PR reviews #20–#30 | P1 | Teammates | All merged; issues #5–#19 closed | #5–#19 |
+
+### Open values (to decide in this phase, with sources)
+- Small cells: population threshold and number; share of 4G-only sites; sectors per site.
+- Number of trips and seeds; background traffic level; time of day.
+- Ambulance behaviour: SUMO "bluelight" device (other cars give way) or not.
+- Which Simu5G statistics go into the trace, and the trace interval.
+
+### Depends on
+Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Simu5G #316 patch.
+
+### Risks
+| Risk | What we do if it happens |
+|---|---|
+| Simu5G too slow with ~80 sites × 3 sectors | Simulate only sites near each route; shorter trips; fewer seeds first |
+| Veins problems on the Colombo map | Fallback from decision 0001: SUMO trajectory → BonnMotion trace file |
+| Simu5G release changes the #316 code | Keep v1.8.1 + patch for the whole project unless the team decides to upgrade |
+| Teammates not set up yet | Phase 0 catch-up first (task 6); the leads help |
+
+---
+
+## Log
+
+Newest first. Short entries: what happened, who, links to the PR/issue.
+
+### 2026-11-29 — Draft plan
+- Draft written by `RidmalChamod` at the end of Phase 0; to be agreed at the first team meeting.
+
+---
+
+## Review
+
+_Fill in at the end-of-phase meeting._
+
+| | |
+|---|---|
+| **End date** | |
+| **Architecture version at end** | |
+
+### Done
+| Task | Result / evidence (link) |
+|---|---|
+| | |
+
+### Not done
+| Task | Why | Moved to |
+|---|---|---|
+| | | |
+
+### What we learned
+- 
+
+### Architecture changes from this phase
+| Change | Decision record | New version |
+|---|---|---|
+| | | |
+
+### Input for the thesis
+Results, figures or problems from this phase worth writing about.

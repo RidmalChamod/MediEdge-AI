@@ -6,7 +6,7 @@ Phase numbers follow the order of the work plan. Phase status is shown in the ro
 | Phase | Name | Weeks (plan) | File |
 |---|---|---|---|
 | 0 | Foundation: install tools and collect data | ~1 | [phase-0.md](phase-0.md) |
-| 1 | Road graph & simulator | 0–2 | |
+| 1 | Road graph & simulator | 0–2 | [phase-1.md](phase-1.md) (draft) |
 | 2 | Handover model (A3) | 1–3 | |
 | 3 | HMM build + validate | 2–5 | |
 | 4 | LinUCB edge scorer | 4–7 | |

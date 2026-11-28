@@ -43,9 +43,13 @@ Names go in the table below at the start of the phase.
 | # | Task | Owner | Status |
 |---|---|---|---|
 | R1 | Repository structure and documentation system | `RidmalChamod` | ✅ Done |
-| R2 | Push to GitHub (private), add teammates, protect `main` | `RidmalChamod` | 🟡 Teammates invited; waiting for them to clone |
+| R2 | Push to GitHub (private), add teammates, protect `main` | `RidmalChamod` | 🟡 Teammates invited; waiting for them to join |
 | R3 | Original PDFs in `docs/architecture/source/` | `RidmalChamod` | ✅ Done (PR #1) |
-| R5 | GitHub labels, milestones (one per phase), project board | `RidmalChamod` | 🟡 Created; Phase 0 issues to add |
+| R5 | GitHub labels, milestones (one per phase), project board | `RidmalChamod` | ✅ Done; 15 Phase 0 issues (#5–#19) on the board |
+
+> **Update 2026-11-29:** the teammates had not joined yet, so `RidmalChamod` did **all A, B and C tasks** (A1–A4, B1–B4, C1–C3)
+> step by step, each in its own PR (#20–#30). The teammates catch up with **E1–E6 and Q5**, and each reviews some of the
+> PRs by repeating the steps (see "How everyone learns all of Phase 0"). Roles A/B/C apply from Phase 1.
 
 #### E — Every member, on their own laptop
 | # | Task | Done when |
@@ -123,6 +127,23 @@ Nothing. This is the first phase.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-11-29 — Towers, radio model, Simu5G results, SUMO ↔ Simu5G (`RidmalChamod`)
+- **C1 OpenCelliD** (#16 → PR #26): 121 cells in the box (119 LTE, 2 GSM, 0 NR); filtered CSV committed.
+- **C2 Tower layout** (#17 → PR #27): OpenCelliD positions follow measurement trails, so not usable as positions →
+  [decision 0004](../decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population): HetNet grid, small cells where WorldPop population is high.
+- **C3 Radio model** (#18 → PR #28): [decision 0005](../decisions.md#0005--radio-model-and-parameters): 3GPP TR 38.901 UMa + UMi, Dialog 3.45 GHz, 20 MHz; every value with a source.
+- **A3 Simu5G results** (#10 → PR #29): [EXP-001](../experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay): each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay.
+- **A4 SUMO ↔ Simu5G** (#11 → PR #30): Veins 5.4 built; Simu5G v1.8.1 bug [#316](https://github.com/Unipisa/Simu5G/issues/316) fixed with our patch;
+  `nr/cars` runs with 8 cars → [decision 0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators): hybrid (traces first, live loop later).
+
+### 2026-11-28 — Environment, simulators, study area, road network, entrance (`RidmalChamod`)
+- **E3 Dev environment** (#6 → PR #20): Windows `.venv` (Python 3.13.7), `check_env.py`.
+- **B1 SUMO** (#12 → PR #21): SUMO 1.28.0 on Windows (pip) and WSL (PPA); `_bootstrap.py` finds pip SUMO.
+- **A1/A2 Simu5G** (#8, #9 → PR #22): clean install in `~/simulators` following the new guide (27 min); NR example in Cmdenv + Qtenv.
+- **B2 Study area** (#13 → PR #23): 4 × 4 km box, no sea → [decision 0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo).
+- **B3 Road network** (#14 → PR #24): 3,356 nodes / 7,124 edges / 514.5 km; SUMO network left-hand, 0 stuck cars.
+- **B4 Hospital entrance** (#15 → PR #25): Gate 1, Regent Street; test ambulance NW corner → gate, 3.6 km, 9.6 min.
+
 ### 2026-11-28 — Test run before the split (`RidmalChamod`)
 A trial of the whole phase, outside the repo, to see if the plan works. Results:
 - **Road map:** Colombo around the National Hospital (test box ~4 × 4 km): 3,399 junctions, 7,186 road segments, 516 km. `download_osm.py` worked.
@@ -156,30 +177,57 @@ A trial of the whole phase, outside the repo, to see if the plan works. Results:
 
 ## Review
 
-_Fill in at the end-of-phase meeting._
+Written 2026-11-29 by `RidmalChamod`. **Status: technically complete, waiting for PR reviews and the teammates' setup.**
+To confirm with the team at the first meeting.
 
 | | |
 |---|---|
-| **End date** | |
-| **Architecture version at end** | |
+| **End date** | 2026-11-29 (technical work); final when PRs #20–#30 are merged |
+| **Architecture version at end** | v3.1 + decisions 0001, 0003–0005 (whether this is a new version: Phase 1 meeting) |
 
 ### Done
 | Task | Result / evidence (link) |
 |---|---|
-| | |
+| E3 (own part) | Python 3.13.7 `.venv`, `check_env.py` → PR #20 |
+| B1 SUMO | SUMO 1.28.0 Windows + WSL, [setup.md §3](../setup.md#3-sumo) → PR #21 |
+| A1, A2 Simu5G | OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G v1.8.1, [setup.md §2](../setup.md#2-omnet--inet--simu5g), screenshot → PR #22 |
+| B2 Study area (Q1) | [decision 0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) → PR #23 |
+| B3 Road network | [data.md §1](../data.md#1-road-map-openstreetmap) → PR #24 |
+| B4 Hospital entrance | [data.md §1 Hospital entrance](../data.md#hospital-entrance), `scripts/sumo/test_ambulance.py` → PR #25 |
+| C1 OpenCelliD | [data.md §2](../data.md#2-tower-sites-opencellid), `data/processed/opencellid_colombo.csv` → PR #26 |
+| C2 Tower layout (Q3) | [decision 0004](../decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population), [data.md §4](../data.md#4-demand-data-worldpop-population) → PR #27 |
+| C3 Radio model (Q4) | [decision 0005](../decisions.md#0005--radio-model-and-parameters), [data.md §3](../data.md#3-signal-strength-rsrp-model-based) → PR #28 |
+| A3 Simu5G results | [EXP-001](../experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) → PR #29 |
+| A4 SUMO ↔ Simu5G (Q2) | [decision 0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators), [setup.md §2.9](../setup.md#29-veins-connect-sumo-to-simu5g), Simu5G patch → PR #30 |
 
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| | | |
+| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19) |
+| Merging PRs #20–#30 | `main` needs 1 approval per PR; merge in order #20 → #30 (each builds on the previous) | Teammates review when they join |
+| End-of-phase demo with a live repeat | Team not complete | First team meeting |
 
 ### What we learned
-- 
+- **OpenCelliD positions are not tower positions:** they follow the roads where contributors measured; useful only as a density check.
+- **SUMO drops OSM `service` roads** (driveways), so trips end on Regent Street in front of the hospital gate.
+- **Simu5G runs overwrite each other** in `results/<config>`: always use `--result-dir` per experiment.
+- **Each handover pauses data for ~80 ms**, and overload turns milliseconds into seconds: both matter for the decision engine.
+- **Simu5G v1.8.1 cannot handle cars that appear or leave during a run** (issue #316): our patch fixes it; check upstream before upgrading.
+- A first explanation (high SINR because interference was off) was wrong: test assumptions before writing them down.
+- Network problems in WSL (IPv6): `-o Acquire::ForceIPv4=true` for apt.
 
 ### Architecture changes from this phase
 | Change | Decision record | New version |
 |---|---|---|
 | v3 → v3.1 recorded | [0002](../decisions.md#0002--architecture-v31-as-the-working-draft) | v3.1 |
+| Study area: Colombo, 4 × 4 km | [0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | to discuss |
+| Tower layout: HetNet grid by population | [0004](../decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population) | to discuss |
+| Radio model: 3GPP UMa + UMi | [0005](../decisions.md#0005--radio-model-and-parameters) | to discuss |
+| Python ↔ simulators: hybrid via Veins | [0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators) | to discuss |
 
 ### Input for the thesis
-Results, figures or problems from this phase worth writing about.
+- Study-area comparison (decision 0003), demand maps (`docs/img/demand-maps.png`), OpenCelliD trail finding (decision 0004).
+- Radio parameter table with sources (decision 0005): the "simulation setup" table of the thesis.
+- EXP-001: handover interruption (~80 ms) and load effects; figure `docs/img/exp-001-sinr-delay.png`.
+- Simu5G #316 patch: a contribution to the simulator; mention in the implementation chapter.
+- Limitations: synthetic tower positions, uncalibrated 3GPP values, 20 MHz simulated bandwidth, WorldPop 2020 residential data.

@@ -2,6 +2,14 @@
 
 Project milestones, newest first. Detailed history is in each phase file's **Log** (`docs/phases/`) and in git.
 
+## 2026-11-29
+- **Phase 0 technically complete** (PRs #20–#30, waiting for reviews): tools installed and documented, Colombo road network,
+  hospital entrance, OpenCelliD and WorldPop data, first experiment (EXP-001).
+- Decisions: 0001 hybrid simulator coupling via Veins, 0003 study area (4 × 4 km, Colombo), 0004 HetNet tower layout,
+  0005 3GPP radio model.
+- Simu5G v1.8.1 patched for Veins cars (upstream issue #316).
+- Phase 1 draft plan started.
+
 ## 2026-11-28
 - Meeting notes folder removed: decisions go to `docs/decisions.md`, tasks to GitHub issues.
 - Documentation simplified: 37 files → 13. One file per topic (project, architecture, setup, data, decisions, experiments) and one file per phase (plan + log + review).
