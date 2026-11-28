@@ -9,7 +9,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 
 | No. | Title | Status | Date |
 |---|---|---|---|
-| [0001](#0001--how-the-python-system-connects-to-the-simulators) | How the Python system connects to the simulators | Open | 2026-11-25 |
+| [0001](#0001--how-the-python-system-connects-to-the-simulators) | How the Python system connects to the simulators | Accepted | 2026-11-29 |
 | [0002](#0002--architecture-v31-as-the-working-draft) | Architecture v3.1 as the working draft | Accepted | 2026-11-26 |
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
 | [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
@@ -19,9 +19,9 @@ These records answer the examiner's favourite question: *"Why did you do it this
 
 ## 0001 — How the Python system connects to the simulators
 
-- **Status:** Open
-- **Date:** 2026-11-25 (updated 2026-11-26)
-- **Decided by:** _team_
+- **Status:** Accepted
+- **Date:** 2026-11-25 (updated 2026-11-26; decided 2026-11-29)
+- **Decided by:** RidmalChamod (teammates review it in the PR)
 
 ### Context
 Architecture v3.1 ([decision 0002](#0002--architecture-v31-as-the-working-draft)) uses SUMO + OMNeT++/Simu5G for the simulated world.
@@ -37,19 +37,49 @@ Our L4/L5 system is written in Python. How the two are connected is not decided 
    − Decisions cannot change the network during a run.
 3. **Python-only network model** (as in v3), with SUMO for mobility only.
    + Simplest.
-   − Does not use Simu5G.
+   − Does not use Simu5G (no longer fits: decisions 0004/0005 use Simu5G).
+4. **Hybrid** (added 2026-11-29): option 2 for the main experiments, option 1 later only where feedback is needed.
+   + Results early, realism added where it matters.
+   − Two modes to maintain later.
+
+### Investigation (task A4, 2026-11-29)
+- Simu5G's own SUMO example (`simulations/nr/cars`) couples SUMO to Simu5G through **Veins**: Veins' `VeinsInetManager`
+  reads the vehicles from SUMO over TraCI every 0.1 s and creates/moves a Simu5G `NrCar` (a 5G UE) for each vehicle.
+  Simu5G's "Simu5G_Cars" feature (off by default) enables it.
+- [Veins 5.4](https://github.com/sommer/veins/releases/tag/veins-5.4) supports exactly our versions (OMNeT++ 6.4.0, INET 4.7.0, SUMO 1.23–1.28).
+- With Simu5G v1.8.1 the example failed: cars created during the run get no data bearer
+  (open issue [#316](https://github.com/Unipisa/Simu5G/issues/316)), and a car leaving the road crashes the simulation.
+  Cause: Simu5G 1.7's new bearer code only handles UEs present at initialization.
+  **Fixed with our own patch** (`sim/patches/simu5g-1.8.1-issue316.patch`, +46 lines): bearer definitions are created for
+  a late UE on first use, and the cleanup of a deleted UE checks for already-removed modules.
+- Test: the patched `nr/cars` example runs 100 s with 8 cars, 14 handovers, 0 % VoIP loss; the multicell example
+  gives identical results with and without the patch ([setup.md §2.9](setup.md#29-veins-connect-sumo-to-simu5g)).
 
 ### Decision
-_To be decided by the team._
+**Option 4 — hybrid** (added to the options above): trace replay first, live loop later.
+1. **Phases 1–4, trace stage:** SUMO + Veins + Simu5G run the Colombo ambulance trips together and record per-second
+   traces (position, serving cell, RSRP/SINR of nearby cells, handovers, delay). The Python decision engine (L4/L5)
+   reads these traces. Network and decision parts can be built in parallel.
+2. **Later, live loop (only where feedback is needed):** the Python engine connects during the run (e.g. as a second
+   TraCI client to SUMO) so decisions can change the simulation.
+3. **Coupling:** Veins 5.4 + Simu5G v1.8.1 with our #316 patch (until Simu5G releases a fix).
+4. **Fallback** if Veins causes further problems on the Colombo map: run SUMO alone, export the ambulance trajectory,
+   and let a normal Simu5G UE follow it (INET `BonnMotionMobility` trace file) — no Veins needed for the trace stage.
 
-### Tool versions (fill in once installed)
+### Consequences
+- Everyone applies the patch after installing Simu5G ([setup.md §2.9](setup.md#29-veins-connect-sumo-to-simu5g)); remove it when Simu5G fixes #316.
+- Phase 1 builds the Colombo Simu5G scenario on top of `nr/cars` (Veins manager + the HetNet layout of 0004/0005).
+- Single runs are not enough (EXP-001): trace generation uses several seeds per trip.
+
+### Tool versions
 | Tool | Version | Notes |
 |---|---|---|
-| OMNeT++ | | |
-| INET | | |
-| Simu5G | | |
-| SUMO | | |
-| Python | | |
+| OMNeT++ | 6.4.0 | WSL `~/simulators` |
+| INET | 4.7.0 | |
+| Simu5G | v1.8.1 + MediEdge #316 patch | `Simu5G_Cars` enabled |
+| Veins | 5.4 (+ veins_inet) | |
+| SUMO | 1.28.0 | WSL: PPA; Windows: pip `eclipse-sumo` |
+| Python | 3.13.7 (Windows), 3.12.3 (WSL) | |
 
 ---
 

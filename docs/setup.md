@@ -173,9 +173,46 @@ In Qtenv, the messages `MESA: error: ZINK: failed to choose pdev` / `libEGL warn
 
 ![Simu5G NR multi-cell example in Qtenv](img/simu5g-first-run.png)
 
-### 2.9 Coming in Phase 1 (not needed now)
-SUMO ↔ Simu5G coupling: [Veins 5.4](https://github.com/sommer/veins/releases/tag/veins-5.4) supports OMNeT++ 6.4.0, INET 4.7.0 and SUMO 1.23–1.28,
-so it fits our versions. The coupling method is decided in task A4 ([decision 0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators)).
+### 2.9 Veins: connect SUMO to Simu5G
+**Veins** moves Simu5G's 5G cars (`NrCar`) to where SUMO drives them, over TraCI ([decision 0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators)).
+[Veins 5.4](https://github.com/sommer/veins/releases/tag/veins-5.4) supports OMNeT++ 6.4.0, INET 4.7.0 and SUMO 1.23–1.28.
+Needs SUMO in WSL (§3.2). Build time: under 1 min with ccache (tested 2026-11-29).
+
+**1. Build Veins and veins_inet**
+```bash
+cd ~/simulators/downloads
+curl -L --http1.1 --retry 10 --retry-all-errors -C - -o veins-5.4.tar.gz https://github.com/sommer/veins/archive/refs/tags/veins-5.4.tar.gz
+cd ~/simulators && mkdir veins-5.4 && tar xzf downloads/veins-5.4.tar.gz -C veins-5.4 --strip-components=1
+cd veins-5.4 && ./configure && make -j$(nproc) MODE=release
+cd subprojects/veins_inet && ./configure --with-inet=$HOME/simulators/inet-4.7.0 && make -j$(nproc) MODE=release
+```
+
+**2. Patch Simu5G v1.8.1 and enable its "Cars" feature**
+Simu5G v1.8.1 cannot run cars created during the simulation (open issue
+[#316](https://github.com/Unipisa/Simu5G/issues/316)): no bearer for a new car, then a crash when a car leaves.
+Our patch fixes both ([`sim/patches/simu5g-1.8.1-issue316.patch`](../sim/patches/simu5g-1.8.1-issue316.patch), 3 files, +46 lines).
+Replace `<repo>` with the path of your MediEdge-AI clone (e.g. `/mnt/d/.../MediEdge-AI`):
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-issue316.patch
+opp_featuretool enable Simu5G_Cars
+make makefiles && make -j$(nproc) MODE=release
+```
+Check: `git diff --stat` shows 3 files; `opp_featuretool list` shows `+ Simu5G_Cars`. Undo: `git checkout .`
+Remove the patch once Simu5G releases a fix for #316.
+
+**3. Test: Simu5G's highway example with cars**
+```bash
+VEINS=~/simulators/veins-5.4
+cd ~/simulators/simu5g/simulations/nr/cars
+$VEINS/bin/veins_launchd -vv -c sumo > /tmp/launchd.log 2>&1 &     # starts SUMO when OMNeT++ connects
+opp_run -u Cmdenv -c VoIP-DL --result-dir=results/veins-test \
+  -l $SIMU5G_ROOT/src/simu5g -l $VEINS/src/veins -l $VEINS/subprojects/veins_inet/src/veins_inet \
+  -n $SIMU5G_ROOT/simulations:$SIMU5G_ROOT/emulation:$SIMU5G_ROOT/src:$INET_ROOT/src:$VEINS/src/veins:$VEINS/subprojects/veins_inet/src/veins_inet
+kill %1                                                            # stop veins_launchd
+```
+Expected (tested 2026-11-29): runs to `t=100s`; 8 cars, all on NR, 14 handovers, 0 % VoIP loss, ~4.6 ms delay.
+Without the patch it stops at t=0.15 s with *"SDAP TX: no DRB for QFI 0 … no default bearer is configured"*.
 
 ---
 
@@ -237,6 +274,8 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 | INET | 4.7.0 | | |
 | Simu5G | v1.8.1 | | |
 | Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | | |
+| Veins | 5.4 + veins_inet; Simu5G patched for #316, `Simu5G_Cars` on | | |
+| Veins example that ran | `nr/cars` VoIP-DL, Cmdenv | | |
 | SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | | |
 | SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | | |
 
@@ -254,6 +293,8 @@ _Write every error you hit and how you solved it here. This saves the other memb
 - **Multi-line `apt-get` paste tried to install the wrong things.** Fix: paste the §2.2 command as one line. *(RidmalChamod, test run 2026-11-28)*
 - **Simu5G `setenv` failed when sourced from another folder** ("does not look like a Simu5G root directory"). Fix: source it from inside `~/simulators/simu5g` (the `.bashrc` lines in §2.7 do this). *(RidmalChamod, 2026-11-28)*
 - **Qtenv prints `MESA: error: ZINK…` / `libEGL warning`.** Harmless on WSL; the GUI works. *(RidmalChamod, 2026-11-28)*
+- **Results overwritten:** every run writes to `results/<config>`, so a short Qtenv run replaced the Cmdenv results. Fix: `--result-dir=results/<experiment-name>` per run. *(RidmalChamod, 2026-11-29)*
+- **Veins cars: "SDAP TX: no DRB for QFI 0 … no default bearer is configured"** (Simu5G v1.8.1, issue #316), then a segmentation fault in `ConnectionControlEnb::otherLegOf` when a car leaves. Fix: the patch in §2.9. *(RidmalChamod, 2026-11-29)*
 
 ### SUMO
 - **`apt-get install` failed in WSL: "Network is unreachable" / "Connection timed out".** Ubuntu tried IPv6 first, which the network does not have. Fix: add `-o Acquire::ForceIPv4=true -o Acquire::Retries=5` (already in §3.2); if it still fails, run the same line again. *(RidmalChamod, 2026-11-28)*

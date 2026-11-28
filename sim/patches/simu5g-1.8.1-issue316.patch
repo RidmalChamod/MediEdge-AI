@@ -1,0 +1,112 @@
+diff --git a/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.cc b/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.cc
+index b94407a..a70c51a 100644
+--- a/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.cc
++++ b/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.cc
+@@ -270,6 +270,7 @@ void BearerConfigurator::configureDrbs()
+     // (see establishFromDefinition()/drbOfDefinition())
+     for (AuthoredBearer& ab : authoredBearers_)
+         computeUseSdapHeader(ab.desc);
++    drbsConfigured_ = true;   // MediEdge patch, Simu5G issue #316
+ }
+ 
+ // Whether the UE's stack contains SDAP. Structure, not configuration: the sdap
+@@ -837,8 +838,39 @@ void BearerConfigurator::validateStaticDrbs()
+     }
+ }
+ 
++// MediEdge patch, Simu5G issue #316: UEs created after initialization (e.g. cars added by Veins at run time) were
++// never covered by configureDrbs(), so no definition -- not even the default bearer --
++// existed for them. Expand the onDemandDrbs entries for such a UE the first time it is
++// looked up, exactly as configureDrbs() does for the UEs present at initialization.
++void BearerConfigurator::ensureDefinitionsForLateUe(const cModule *ueModule)
++{
++    if (!drbsConfigured_ || ueModule == nullptr)
++        return;
++    for (const AuthoredBearer& ab : authoredBearers_)
++        if (ab.ueModule == ueModule)
++            return;
++    std::map<cModule *, std::vector<MacNodeId>> ueNodeIds;
++    for (const auto& [nodeId, info] : binder_->getNodeInfoMap())
++        if (getNodeTypeById(nodeId) == UE && info.moduleRef == ueModule)
++            ueNodeIds[info.moduleRef].push_back(nodeId);
++    if (ueNodeIds.empty())
++        return;
++    std::string networkPrefix = std::string(getSystemModule()->getFullPath()) + ".";
++    std::map<cModule *, std::map<DrbId, DrbDesc>> drbsOfUe;   // late UEs get no static bearers
++    size_t first = authoredBearers_.size();
++    parseDrbDefinitions("onDemandDrbs", true, ueNodeIds, networkPrefix, drbsOfUe);
++    for (size_t i = first; i < authoredBearers_.size(); i++) {
++        AuthoredBearer& ab = authoredBearers_[i];
++        ab.sessionId = assignSession(ab);
++        computeUseSdapHeader(ab.desc);
++    }
++    EV_INFO << "BearerConfigurator: late UE " << ueModule->getFullPath() << ": "
++            << (authoredBearers_.size() - first) << " on-demand definitions added" << endl;
++}
++
+ const AuthoredBearer *BearerConfigurator::findDrbDefinition(const cModule *ueModule, SessionId session, const inet::Packet *pkt) const
+ {
++    const_cast<BearerConfigurator *>(this)->ensureDefinitionsForLateUe(ueModule);   // MediEdge patch, Simu5G issue #316
+     // First matching definition wins, in table order (staticDrbs records are retained
+     // ahead of onDemandDrbs ones); the default eps entry catches the flows no filter
+     // matched.
+@@ -857,6 +889,7 @@ const AuthoredBearer *BearerConfigurator::findDrbDefinition(const cModule *ueMod
+ 
+ const AuthoredBearer *BearerConfigurator::findDrbDefinitionForQfi(const cModule *ueModule, SessionId session, Qfi qfi) const
+ {
++    const_cast<BearerConfigurator *>(this)->ensureDefinitionsForLateUe(ueModule);   // MediEdge patch, Simu5G issue #316
+     // One walk, the shape findDrbDefinition() uses for packet filters: the definition
+     // that maps this QFI specifically wins immediately, in table order; failing that,
+     // the first default definition catches it. authoredBearers_ keeps static records
+diff --git a/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.h b/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.h
+index fe57bca..47dc9b3 100644
+--- a/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.h
++++ b/src/simu5g/corenetwork/bearerConfigurator/BearerConfigurator.h
+@@ -15,6 +15,7 @@
+ #include <map>
+ #include <memory>
+ #include <set>
++#include <deque>
+ #include <vector>
+ 
+ #include <inet/common/ModuleRefByPar.h>
+@@ -80,7 +81,9 @@ class BearerConfigurator : public cSimpleModule
+     // names whose bearers get ROHC (the rohcForDrbProfiles parameter)
+     std::set<std::string> rohcForDrbProfiles_;
+ 
+-    std::vector<AuthoredBearer> authoredBearers_;
++    // MediEdge patch, Simu5G issue #316: a deque, so records appended for late UEs keep earlier references valid
++    std::deque<AuthoredBearer> authoredBearers_;
++    bool drbsConfigured_ = false;   // MediEdge patch, Simu5G issue #316: set once configureDrbs() has run
+ 
+   protected:
+     void initialize(int stage) override;
+@@ -148,7 +151,9 @@ class BearerConfigurator : public cSimpleModule
+ 
+     // Every retained definition, in table order (staticDrbs before onDemandDrbs), of
+     // every UE; the records keep their addresses for the whole run
+-    virtual const std::vector<AuthoredBearer>& getBearerDefinitions() const { return authoredBearers_; }
++    virtual const std::deque<AuthoredBearer>& getBearerDefinitions() const { return authoredBearers_; }
++    // MediEdge patch, Simu5G issue #316: expand the onDemandDrbs entries for a UE registered after initialization
++    virtual void ensureDefinitionsForLateUe(const cModule *ueModule);
+ 
+     // The "epc" definition of the session of the UE that an uplink or downlink packet
+     // of the session matches: the first of the session's entries, in table order,
+diff --git a/src/simu5g/stack/rrc/ConnectionControlEnb.cc b/src/simu5g/stack/rrc/ConnectionControlEnb.cc
+index aa3bddf..82c07c6 100644
+--- a/src/simu5g/stack/rrc/ConnectionControlEnb.cc
++++ b/src/simu5g/stack/rrc/ConnectionControlEnb.cc
+@@ -337,7 +337,12 @@ void ConnectionControlEnb::releasePdcpEntities(MacNodeId legId)
+ 
+ MacNodeId ConnectionControlEnb::otherLegOf(MacNodeId legId)
+ {
+-    auto *reg = check_and_cast<Registration *>(binder_->getRrcByNodeId(legId)->getSubmodule("registration"));
++    // MediEdge patch, Simu5G issue #316 (UE deleted at run time): when a UE is deleted during the simulation (e.g. a Veins car leaving
++    // the road), its RRC may already be unregistered from the Binder: no other leg to report
++    cModule *rrc = binder_->getRrcByNodeId(legId);
++    if (rrc == nullptr || rrc->getSubmodule("registration") == nullptr)
++        return NODEID_NONE;
++    auto *reg = check_and_cast<Registration *>(rrc->getSubmodule("registration"));
+     return legId == reg->getLteNodeId() ? reg->getNrNodeId() : reg->getLteNodeId();
+ }
+ 
