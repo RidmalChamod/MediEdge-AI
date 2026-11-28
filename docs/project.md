@@ -98,8 +98,7 @@ and who reviews whose pull requests.
 | GitHub Issues | Every task (one issue per task) |
 | GitHub Pull Requests | Every change to the repository, reviewed by at least one other member |
 | GitHub Project board | Seeing who is doing what |
-| `docs/meetings/` | Notes of every team and supervisor meeting |
-| Chat (WhatsApp, etc.) | Quick questions only. **Anything decided in chat must be written in the repo** (issue, meeting note or decision record) |
+| Chat (WhatsApp, etc.) | Quick questions only. **Anything decided in chat or a meeting must be written in the repo** (issue or decision record) |
 
 ### Working agreements
 - Update the status in [docs/README.md](README.md) at least once a week.

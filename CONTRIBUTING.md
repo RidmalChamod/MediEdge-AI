@@ -4,7 +4,7 @@ Rules for working together on MediEdge AI. Read this before your first commit.
 If a rule does not work for us, change it through a pull request like any other change.
 
 ## 1. Golden rules
-1. **If it is not in the repo, it did not happen.** Decisions made in chat or calls are written into an issue, meeting note or decision record.
+1. **If it is not in the repo, it did not happen.** Decisions made in chat, calls or meetings are written into an issue or decision record.
 2. **`main` always works.** Nobody pushes to `main` directly; everything goes through a pull request.
 3. **Every change is reviewed** by at least one other member.
 4. **Documentation is part of the task.** A task is not done until its docs are updated.
@@ -55,7 +55,6 @@ A task is done when **all** are true:
 | choose between options | `docs/decisions.md` (new numbered record) |
 | change how the system works | decision record + `docs/architecture/architecture.md` (follow "How to change the architecture") |
 | run an experiment worth keeping | `docs/experiments.md` |
-| have a meeting | `docs/meetings/YYYY-MM-DD-....md` (same day) |
 | finish a phase | the phase file's **Review**, status in `docs/README.md`, `CHANGELOG.md`, README phase table |
 
 Writing style: short sentences, tables over long paragraphs, dates as `YYYY-MM-DD`, link instead of copying.

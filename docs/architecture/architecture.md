@@ -87,7 +87,7 @@ These are **not decided**. They are discussed in phase meetings, and each answer
 
 ## How to change the architecture
 
-1. **Discuss** the change in a team or supervisor meeting (note it in `docs/meetings/`).
+1. **Discuss** the change in a team or supervisor meeting.
 2. **Write a decision record** in [decisions.md](../decisions.md): what changes, options considered, why.
 3. **Freeze the old version:** copy this page to `vX.Y.md` in this folder (do not edit frozen copies afterwards).
 4. **Update this page:** new version number, date, and the "What changed" table.
