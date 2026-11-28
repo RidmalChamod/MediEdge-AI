@@ -113,10 +113,36 @@ Giving way to ambulances needs SUMO's "bluelight" device.
 - `lat, lon` are **estimated** from crowd-sourced measurements, not surveyed tower positions.
   Several cells of one tower often share nearly the same point.
 
+For our study area ([decision 0003](decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo)):
+```bash
+python scripts/data/filter_opencellid.py data/raw/opencellid/413.csv.gz --name colombo --bbox 6.9364 6.9002 79.8891 79.8529
+```
+The filtered file `data/processed/opencellid_colombo.csv` (121 rows, 11 KB) **is committed**, so teammates do not need an
+account or a download. Credit: "OpenCelliD Project, licensed under CC BY-SA 4.0". The raw `413.csv.gz` is git-ignored.
+
 ### Download record
 | Date | Who | File | Rows (export) | Rows (study area) | LTE | NR | Notes |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| 2026-11-28 | RidmalChamod | `413.csv.gz` (Sri Lanka, MCC 413) | 2,467 | 121 | 119 | 0 | + 2 GSM. About 82 sites. East half of the box almost empty (see below) |
+
+### What the data shows (study area)
+| Operator (MNC) | Cells | Approx. sites* |
+|---|---|---|
+| 01 – Mobitel | 39 | 30 |
+| 02 – Dialog | 53 | 31 |
+| 08 – Hutch | 29 | 21 |
+| **Total** | **121** | **82** |
+
+\* Cells of the same operator within 50 m merged into one site (one tower usually carries several cells).
+Operator names are from public MCC/MNC lists (e.g. [datasoap](https://www.datasoap.co.uk/hlr/asia/sri%20lanka%20(democratic%20socialist%20republic%20of)),
+[imei.info](https://www.imei.info/carriers/sri-lanka/dialog/)); one list gives Hutch as MNC 9, so treat the names as indicative.
+
+- **No 5G (NR) cells** in the box; Sri Lanka's commercial 5G started in December 2025 and crowd data is thin.
+- **Positions are rough:** all 121 are estimated (`changeable=1`); median 4 samples per cell, 61 cells have fewer than 5.
+- **Uneven coverage:** cells per quarter of the box: NW 76, SW 43, NE 2, **SE 0**. The empty east is a gap in the data, not a lack of towers.
+- Last updated between 2025-08-11 and 2026-06-03.
+
+→ OpenCelliD alone is not enough for the tower layout; how to build it is task C2 (Step 8).
 
 ---
 
