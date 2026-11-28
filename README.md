@@ -6,7 +6,7 @@
 
 Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya
 
-**Current phase:** Phase 0 — Foundation &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/STATUS.md)
+**Current phase:** Phase 0 — Foundation &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
 
 </div>
 
@@ -49,7 +49,7 @@ give advice, and after each trip they grade the outcome so the system learns.
 ## Architecture
 
 > ⚠️ **Not final.** This is the current working draft (**v3.1**). It is reviewed in every phase and may change.
-> Details and history: [docs/01-architecture/](docs/01-architecture/)
+> Details and history: [docs/architecture/architecture.md](docs/architecture/architecture.md)
 
 | Layer | Name | Role | Tools |
 |---|---|---|---|
@@ -103,7 +103,7 @@ flowchart LR
 | 8 | Conference paper draft | ⚪ Not started |
 | 9 | Thesis write-up | ⚪ Not started |
 
-Details per phase: [docs/02-phases/](docs/02-phases/)
+Details per phase: [docs/phases/](docs/phases/)
 
 **Deliverables:** route-aware simulator · trained AI models & agents · evaluation results · conference paper · final year thesis
 
@@ -111,15 +111,15 @@ Details per phase: [docs/02-phases/](docs/02-phases/)
 
 ```
 MediEdge-AI/
-├── docs/                  📚 All documentation (start at docs/STATUS.md)
-│   ├── STATUS.md          Where the project is right now
-│   ├── 00-project/        Charter, team, glossary
-│   ├── 01-architecture/   Current architecture (not final), versions, changelog
-│   ├── 02-phases/         Plan · progress · review for every phase
-│   ├── 03-setup/          Tool installation guides
-│   ├── 04-data/           Dataset guides
-│   ├── 05-experiments/    Experiment log
-│   ├── decisions/         Why we chose what we chose
+├── docs/                  📚 All documentation
+│   ├── README.md          Start here: project status + map of all docs
+│   ├── project.md         Charter, team, glossary
+│   ├── architecture/      Current architecture (not final), v3, original PDFs
+│   ├── phases/            One file per phase: plan · log · review
+│   ├── setup.md           Tool installation guides
+│   ├── data.md            Dataset guides
+│   ├── experiments.md     Experiment log
+│   ├── decisions.md       Why we chose what we chose
 │   └── meetings/          Meeting notes
 ├── data/                  raw/ (not in git) · processed/
 ├── scripts/               Data download, SUMO network build, environment check
@@ -131,8 +131,8 @@ MediEdge-AI/
 
 ## Getting started
 
-1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS.md](docs/STATUS.md).
-2. Set up your machine: [docs/03-setup/](docs/03-setup/).
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/README.md](docs/README.md).
+2. Set up your machine: [docs/setup.md](docs/setup.md).
 3. Python environment:
    ```bash
    python -m venv .venv
@@ -143,13 +143,7 @@ MediEdge-AI/
 
 ## Team
 
-| Member | Role |
-|---|---|
-| _to add_ | _to be decided_ |
-| _to add_ | _to be decided_ |
-| _to add_ | _to be decided_ |
-
-**Supervisor(s):** _to add_
+Members, roles and supervisor(s): [docs/project.md#team](docs/project.md#team).
 
 ---
 

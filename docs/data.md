@@ -1,0 +1,117 @@
+# Data
+
+Every dataset: source, licence, how to reproduce, and a record of each download.
+File locations are listed in [data/README.md](../data/README.md).
+
+1. [Road map (OpenStreetMap)](#1-road-map-openstreetmap)
+2. [Tower sites (OpenCelliD)](#2-tower-sites-opencellid)
+3. [Signal strength (RSRP) data](#3-signal-strength-rsrp-data)
+
+---
+
+## 1. Road map (OpenStreetMap)
+
+**Used by:** SUMO (ambulance movement) and the OSMnx road graph.
+
+### Source
+- OpenStreetMap, downloaded through the Overpass API.
+- Licence: **ODbL 1.0**. Credit in thesis/paper: "© OpenStreetMap contributors".
+
+### Study area
+To be decided by the team.
+
+| Item | Value |
+|---|---|
+| Area name | |
+| Bounding box (N, S, E, W) | |
+| Reason for choosing it | |
+
+### How to reproduce
+```bash
+python scripts/data/download_osm.py --name <area-name> --bbox NORTH SOUTH EAST WEST
+```
+The script:
+1. Downloads **one raw OSM file** with only drivable roads → `data/raw/osm/<area-name>.osm`.
+   The same file feeds both SUMO and OSMnx, so both simulators see the same roads.
+2. Builds the OSMnx graph from that file, adds speeds and travel times, projects to metres.
+3. Saves `data/processed/<area-name>.graphml` and a preview image `data/processed/<area-name>.png`.
+4. Prints node / edge counts and total road length.
+
+Use `--force` to download again.
+
+### Download record
+| Date | Who | Area / bbox | Nodes | Edges | Total length (km) | Notes |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+### Known issues
+_e.g. missing roads, wrong one-ways, disconnected parts. Fill in after checking in sumo-gui._
+
+---
+
+## 2. Tower sites (OpenCelliD)
+
+**Used by:** cell tower positions for the simulation. How they are used is to be decided by the team.
+
+### Source
+- OpenCelliD (https://opencellid.org), run by Unwired Labs.
+- Licence: **CC BY-SA 4.0**. Credit: "OpenCelliD Project, licensed under CC BY-SA 4.0".
+
+### Steps
+1. Create a free account at opencellid.org and copy your **API token**.
+   Put it in `.env` as `OPENCELLID_TOKEN=...` (never commit it).
+2. Go to *Downloads* and download the country file for the study area's **MCC** (mobile country code), `<MCC>.csv.gz`.
+   (The `getInArea` API only allows tiny areas, so the country file is the practical way.)
+3. Save it in `data/raw/opencellid/`.
+4. Filter to the study area:
+   ```bash
+   python scripts/data/filter_opencellid.py data/raw/opencellid/<MCC>.csv.gz --name <area-name> --bbox NORTH SOUTH EAST WEST
+   ```
+   Output: `data/processed/opencellid_<area-name>.csv` and a printed summary by radio type and operator.
+
+### Columns
+`radio, mcc, net, area, cell, unit, lon, lat, range, samples, changeable, created, updated, averageSignal`
+- `radio`: GSM / UMTS / LTE / NR (5G).
+- `net` (MNC): operator code.
+- `lat, lon` are **estimated** from crowd-sourced measurements, not surveyed tower positions.
+  Several cells of one tower often share nearly the same point.
+
+### Download record
+| Date | Who | File | Rows (export) | Rows (study area) | LTE | NR | Notes |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+---
+
+## 3. Signal strength (RSRP) data
+
+**Used by:** calibrating the signal model (how signal strength drops with distance).
+
+### Reality check
+The plan says "OpenSignalMap RSRP data". Be aware:
+- Opensignal (opensignal.com) publishes coverage **maps and reports**, not downloadable raw RSRP readings.
+- 5G (NR) coverage may be limited in the study area, so pure 5G RSRP samples may be scarce.
+
+Possible options:
+
+| Option | What you get | Effort |
+|---|---|---|
+| A. Own drive test | RSRP + GPS + serving cell ID every second along a real route | One phone, one trip |
+| B. OpenCelliD `averageSignal` column | Average signal per cell, often empty or 0 | Already downloaded |
+| C. Published measurement papers | A literature value | Reading |
+
+Which option to use: to be decided by the team.
+
+### Option A — drive-test procedure
+1. Android phone, location on, install a logging app that exports CSV with RSRP, cell ID and GPS
+   (e.g. *G-NetTrack Lite* or *Network Cell Info Lite*). Turn on logging at 1 s interval.
+2. Drive along a route in the study area (route to be decided by the team). Note the date, time and operator SIM.
+3. Export the log, save as `data/raw/rsrp/YYYY-MM-DD_<route>_<operator>.csv`.
+4. Write one row in the table below.
+
+Privacy: logs contain your GPS track. Keep raw logs out of git (already ignored) and share only processed data.
+
+### Collection record
+| Date | Who | Route | Operator | Radio (LTE/NR) | Samples | File |
+|---|---|---|---|---|---|---|
+| | | | | | | |
