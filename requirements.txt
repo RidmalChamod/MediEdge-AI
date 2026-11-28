@@ -13,3 +13,5 @@ python-dotenv>=1.0
 # SUMO Python bindings (TraCI / sumolib). Version should match your installed SUMO.
 traci
 sumolib
+# SUMO itself for Windows (sumo, netconvert, sumo-gui). SUMO_HOME = <.venv>\Lib\site-packages\sumo
+eclipse-sumo

@@ -17,7 +17,7 @@ Goal: all three members have the same environment, so a simulation that runs on 
 | What | Where | Why |
 |---|---|---|
 | OMNeT++ / INET / Simu5G | **WSL2 Ubuntu** (22.04 or 24.04) | Simu5G is developed and tested on Linux; builds are faster and fewer path problems than native Windows |
-| SUMO | WSL2 Ubuntu (same place as OMNeT++) | SUMO ↔ Simu5G coupling (Phase 1) is simplest when both are in one OS. Installing the Windows build as well is fine for `sumo-gui` |
+| SUMO | **Both:** Windows (pip, for our Python scripts) and WSL2 Ubuntu (for SUMO ↔ Simu5G later) | Our scripts run on Windows; the SUMO ↔ Simu5G link (Phase 1) is simplest when both are in Ubuntu. See §3 |
 | Python (data scripts, L4, L5) | Windows or WSL2, in a `.venv` | Either works; pick one and use it consistently |
 | Repository | Inside WSL (`~/projects/MediEdge-AI`) if you work mostly in WSL | Building from `/mnt/c` or `/mnt/d` is very slow |
 
@@ -147,19 +147,24 @@ Check the Veins version that matches your INET before starting Phase 1.
 **Phase 0 task:** install SUMO and check it launches with a test road file.
 **Verification:** `sumo-gui` opens; `scripts/sumo/build_sumo_net.py` converts the downloaded OSM file into a SUMO network and runs test traffic without errors.
 
-### 3.1 Install on WSL2 Ubuntu (recommended, same OS as Simu5G)
+### 3.1 Windows: comes with the Python environment
+SUMO is in `requirements.txt` (package `eclipse-sumo`), so `pip install -r requirements.txt` (§1.3) already installs it.
+Nothing else to do: our scripts find it automatically (`scripts/_bootstrap.py`).
+- Check: `python scripts/check_env.py` shows `sumo` and `netconvert` as `[ok]`.
+- Open the GUI: `sumo-gui` (with `.venv` activated).
+- The warning *"SUMO_HOME is not set properly, disabling XML validation"* when you start `sumo-gui` by hand is harmless.
+
+### 3.2 WSL2 Ubuntu: needed later to connect SUMO with Simu5G
+Run in Ubuntu, **one line at a time** (asks for your Ubuntu password):
 ```bash
-sudo add-apt-repository ppa:sumo/stable
-sudo apt update
-sudo apt install -y sumo sumo-tools sumo-doc
+sudo add-apt-repository -y ppa:sumo/stable
+sudo apt-get update
+sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y sumo sumo-tools
 echo 'export SUMO_HOME=/usr/share/sumo' >> ~/.bashrc
 source ~/.bashrc
-sumo --version
+sumo --version | head -1
 ```
-
-### 3.2 Install on Windows (optional, handy for sumo-gui)
-Download the Windows installer from https://sumo.dlr.de/docs/Downloads.php. Tick *"Set SUMO_HOME"*.
-Open a new terminal and run `sumo --version`.
+Use the same SUMO version as Windows (check both with `sumo --version`).
 
 ### 3.3 Test with a downloaded map
 
@@ -195,8 +200,8 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 | INET | | | |
 | Simu5G | | | |
 | Simu5G example that ran | | | |
-| SUMO | | | |
-| SUMO_HOME | | | |
+| SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | | |
+| SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | | |
 
 ---
 
@@ -211,4 +216,5 @@ _Write every error you hit and how you solved it here. This saves the other memb
 -
 
 ### SUMO
--
+- **`apt-get install` failed in WSL: "Network is unreachable" / "Connection timed out".** Ubuntu tried IPv6 first, which the network does not have. Fix: add `-o Acquire::ForceIPv4=true -o Acquire::Retries=5` (already in §3.2); if it still fails, run the same line again. *(RidmalChamod, 2026-11-28)*
+- **`build_sumo_net.py` needed `SUMO_HOME` on Windows.** Fixed: `scripts/_bootstrap.py` now finds the pip-installed SUMO automatically. *(RidmalChamod, 2026-11-28)*
