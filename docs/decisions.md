@@ -234,7 +234,10 @@ values are standard 3GPP assumptions, chosen also for simulation speed.
 ### Consequences
 - Throughput is lower than a real 100 MHz carrier (20 MHz simulated); RSRP and handover behaviour are not affected by bandwidth.
 - No Colombo measurements: state "standard 3GPP assumptions, not calibrated" as a limitation in the thesis.
-- The Phase 0 test example showed unrealistic SINR (40–60 dB) because interference was off; this decision switches it on.
+- Interference must be switched on explicitly (Simu5G default: off). *Correction (2026-11-29, EXP-001):* an earlier
+  version of this record said the high SINR (40–60 dB) in the Phase 0 example came from interference being off. That was
+  wrong: the example already had it on. The SINR is high there because of light load, only 2 cells and the 18 dBi default
+  antenna gain ([EXP-001](experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay)). Check SINR levels in the Colombo layout in Phase 1.
 - Phase 1 writes these values into the Simu5G `omnetpp.ini` of the Colombo scenario (check each parameter's unit in its NED file).
 
 ---
