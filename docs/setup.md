@@ -199,7 +199,7 @@ opp_featuretool enable Simu5G_Cars
 make makefiles && make -j$(nproc) MODE=release
 ```
 Check: `git diff --stat` shows 3 files; `opp_featuretool list` shows `+ Simu5G_Cars`. Undo: `git checkout .`
-Remove the patch once Simu5G releases a fix for #316.
+Remove the patch once Simu5G releases a fix for #316. The fix was shared upstream as a comment on the issue (2026-11-29).
 
 **3. Test: Simu5G's highway example with cars**
 ```bash
@@ -295,6 +295,8 @@ _Write every error you hit and how you solved it here. This saves the other memb
 - **Qtenv prints `MESA: error: ZINK…` / `libEGL warning`.** Harmless on WSL; the GUI works. *(RidmalChamod, 2026-11-28)*
 - **Results overwritten:** every run writes to `results/<config>`, so a short Qtenv run replaced the Cmdenv results. Fix: `--result-dir=results/<experiment-name>` per run. *(RidmalChamod, 2026-11-29)*
 - **Veins cars: "SDAP TX: no DRB for QFI 0 … no default bearer is configured"** (Simu5G v1.8.1, issue #316), then a segmentation fault in `ConnectionControlEnb::otherLegOf` when a car leaves. Fix: the patch in §2.9. *(RidmalChamod, 2026-11-29)*
+- **Cars shown as red "?" in Qtenv** (`nr/cars`): Qtenv cannot find Veins' car icons. Fix: before `opp_run`, add `export OMNETPP_IMAGE_PATH="$OMNETPP_IMAGE_PATH:$HOME/simulators/veins-5.4/images"`. Only cosmetic. *(RidmalChamod, 2026-11-29)*
+- **Cars never appear in Qtenv:** with ▶ Run every message is animated, so simulated time moves very slowly (the first car comes at t = 0.1 s). Fix: ⏩⏩ Express for 1–2 s, Stop, then ⏩ Fast. *(RidmalChamod, 2026-11-29)*
 
 ### SUMO
 - **`apt-get install` failed in WSL: "Network is unreachable" / "Connection timed out".** Ubuntu tried IPv6 first, which the network does not have. Fix: add `-o Acquire::ForceIPv4=true -o Acquire::Retries=5` (already in §3.2); if it still fails, run the same line again. *(RidmalChamod, 2026-11-28)*

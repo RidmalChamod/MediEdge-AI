@@ -68,6 +68,7 @@ Our L4/L5 system is written in Python. How the two are connected is not decided 
 
 ### Consequences
 - Everyone applies the patch after installing Simu5G ([setup.md §2.9](setup.md#29-veins-connect-sumo-to-simu5g)); remove it when Simu5G fixes #316.
+  The cause and the patch were reported upstream as a comment on [issue #316](https://github.com/Unipisa/Simu5G/issues/316) (RidmalChamod, 2026-11-29).
 - Phase 1 builds the Colombo Simu5G scenario on top of `nr/cars` (Veins manager + the HetNet layout of 0004/0005).
 - Single runs are not enough (EXP-001): trace generation uses several seeds per trip.
 

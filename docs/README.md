@@ -8,7 +8,7 @@ Update the status part at least once a week and at every phase change.
 | | |
 |---|---|
 | **Last updated** | 2026-11-29 |
-| **Current phase** | [Phase 0 — Foundation](phases/phase-0.md): technically complete, waiting for reviews · [Phase 1 — Road graph & simulator](phases/phase-1.md): draft plan |
+| **Current phase** | [Phase 0 — Foundation](phases/phase-0.md): done (teammates' setup still open) · [Phase 1 — Road graph & simulator](phases/phase-1.md): draft plan |
 | **Architecture version** | [v3.1 (working draft, not final)](architecture/architecture.md) + decisions 0001, 0003–0005 |
 | **Next meeting** | First team meeting: date to be agreed |
 
@@ -17,7 +17,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 ### Done
 - Repository, documentation system, GitHub labels, milestones, project board, 15 Phase 0 issues
 - Architecture recorded: v3 (original) and v3.1 (working draft)
-- **Phase 0 technical work** (all by `RidmalChamod`, PRs #20–#30), see the [Phase 0 review](phases/phase-0.md#review):
+- **Phase 0 technical work** (all by `RidmalChamod`, PRs #20–#31, reviewed and merged 2026-11-29), see the [Phase 0 review](phases/phase-0.md#review):
   - Tools: Python `.venv`, SUMO 1.28.0, OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G v1.8.1, Veins 5.4 ([setup.md](setup.md))
   - Data: Colombo road network, hospital Gate 1, OpenCelliD cells, WorldPop demand ([data.md](data.md))
   - Decisions: [0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators) simulator coupling,
@@ -29,7 +29,6 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
-| Review and merge PRs #20 → #30, **in this order** | Teammates (review), `RidmalChamod` (merge) | Each PR builds on the previous one; reviewing = repeating the steps |
 | Phase 0 catch-up: E1–E6 (#5, #6, #7), roles Q5 (#19) | Teammates | Follow [setup.md](setup.md) |
 | Plan Phase 1 | Team | Draft in [phase-1.md](phases/phase-1.md) |
 
@@ -38,7 +37,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 - Phase 1: the Colombo simulation map (tower layout, Simu5G Colombo scenario with Veins, ambulance trips, traces)
 
 ### Blockers
-- PRs #20–#30 cannot be merged until a teammate approves (`main` protection).
+_None._
 
 ### Open questions
 See [architecture open questions](architecture/architecture.md#open-questions-for-this-version) and [open decisions](decisions.md).

@@ -6,7 +6,7 @@
 
 Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya
 
-**Current phase:** Phase 0 — Foundation (technically complete) → Phase 1 (planning) &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
+**Current phase:** Phase 0 — Foundation (done) → Phase 1 (planning) &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
 
 </div>
 
@@ -92,7 +92,7 @@ flowchart LR
 
 | Phase | Name | Status |
 |---|---|---|
-| 0 | Foundation: install tools and collect data | 🟢 Technically complete (waiting for reviews) |
+| 0 | Foundation: install tools and collect data | 🟢 Done (teammates' setup still open) |
 | 1 | Road graph & simulator | 🟡 Planning (draft) |
 | 2 | Handover model (A3) | ⚪ Not started |
 | 3 | HMM build + validate | ⚪ Not started |
