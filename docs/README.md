@@ -25,6 +25,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
     [0004](decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population) tower layout,
     [0005](decisions.md#0005--radio-model-and-parameters) radio model
   - First experiment: [EXP-001](experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay)
+- **SparkX '26 Submission 1** (2026-11-29): problem and solution proposal in [submission_1/](submission_1/SparkX_ProjectProposal_MediEdgeAI.pdf), tag `submission-1`
 
 ### In progress
 | Task | Owner | Notes |
