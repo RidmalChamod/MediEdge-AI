@@ -18,13 +18,17 @@ File locations are listed in [data/README.md](../data/README.md).
 - Licence: **ODbL 1.0**. Credit in thesis/paper: "© OpenStreetMap contributors".
 
 ### Study area
-To be decided by the team.
+Chosen on 2026-11-28 → [decision 0003](decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo).
 
 | Item | Value |
 |---|---|
-| Area name | |
-| Bounding box (N, S, E, W) | |
-| Reason for choosing it | |
+| Area name | `colombo` (use as `--name` in the scripts) |
+| Bounding box (N, S, E, W) | **6.9364, 6.9002, 79.8891, 79.8529** |
+| Size | about 4 × 4 km (16 km²) |
+| Centre point | National Hospital of Sri Lanka, 6.9183 N, 79.8684 E (OSM); hospital is at 43 % from the west edge |
+| Reason for choosing it | Dense, well-connected city roads around the hospital; no sea inside; not too small (enough handovers), not too big (simulation time). See decision 0003 |
+
+[View the box on OpenStreetMap](https://www.openstreetmap.org/?minlon=79.8529&minlat=6.9002&maxlon=79.8891&maxlat=6.9364&box=yes)
 
 ### How to reproduce
 ```bash

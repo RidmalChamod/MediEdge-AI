@@ -77,7 +77,7 @@ flowchart LR
 ## Open questions for this version
 These are **not decided**. They are discussed in phase meetings, and each answer becomes a decision record.
 
-1. Study area (v3 says Aveiro; the Phase 0 plan mentions Kandy).
+1. ~~Study area (v3 says Aveiro; the Phase 0 plan mentions Kandy).~~ Decided: Colombo, 4 × 4 km around the National Hospital → [decision 0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo).
 2. How the Python decision engine connects to SUMO + Simu5G → [decision 0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators).
 3. Real Kubernetes/Docker deployment, or simulated container timing based on them?
 4. Which baselines (v3 list vs the presentation list A–E).
