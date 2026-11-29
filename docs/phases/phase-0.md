@@ -127,6 +127,11 @@ Nothing. This is the first phase.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-11-29 — All Phase 0 PRs merged
+- PRs #20–#31 reviewed by a teammate and merged into `main` in order; issues #8–#18 closed automatically.
+- Simu5G #316 fix shared upstream as a comment on [the issue](https://github.com/Unipisa/Simu5G/issues/316) (`RidmalChamod`).
+- Visual check: Simu5G `nr/cars` watched live in Qtenv (cars driving past the two gNBs), plus an animation coloured by serving cell.
+
 ### 2026-11-29 — Towers, radio model, Simu5G results, SUMO ↔ Simu5G (`RidmalChamod`)
 - **C1 OpenCelliD** (#16 → PR #26): 121 cells in the box (119 LTE, 2 GSM, 0 NR); filtered CSV committed.
 - **C2 Tower layout** (#17 → PR #27): OpenCelliD positions follow measurement trails, so not usable as positions →
@@ -177,12 +182,12 @@ A trial of the whole phase, outside the repo, to see if the plan works. Results:
 
 ## Review
 
-Written 2026-11-29 by `RidmalChamod`. **Status: technically complete, waiting for PR reviews and the teammates' setup.**
-To confirm with the team at the first meeting.
+Written 2026-11-29 by `RidmalChamod`. **Status: done.** PRs #20–#31 reviewed by a teammate and merged on 2026-11-29.
+Still open: the teammates' own setup (E1–E6) and the roles (Q5). To confirm with the team at the first meeting.
 
 | | |
 |---|---|
-| **End date** | 2026-11-29 (technical work); final when PRs #20–#30 are merged |
+| **End date** | 2026-11-29 (all PRs merged) |
 | **Architecture version at end** | v3.1 + decisions 0001, 0003–0005 (whether this is a new version: Phase 1 meeting) |
 
 ### Done
@@ -204,7 +209,6 @@ To confirm with the team at the first meeting.
 | Task | Why | Moved to |
 |---|---|---|
 | E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19) |
-| Merging PRs #20–#30 | `main` needs 1 approval per PR; merge in order #20 → #30 (each builds on the previous) | Teammates review when they join |
 | End-of-phase demo with a live repeat | Team not complete | First team meeting |
 
 ### What we learned
