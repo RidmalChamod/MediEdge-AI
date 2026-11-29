@@ -79,7 +79,7 @@ If we miss 95%, the baselines show which part failed.
 ### Members
 | Name | GitHub username | Role(s) | Main areas |
 |---|---|---|---|
-| | | To be decided by the team | |
+| Dilumi Vindya | `Dilumi26` | To be decided by the team | |
 | | | To be decided by the team | |
 | | | To be decided by the team | |
 
