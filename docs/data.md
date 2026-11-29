@@ -5,7 +5,7 @@ File locations are listed in [data/README.md](../data/README.md).
 
 1. [Road map (OpenStreetMap)](#1-road-map-openstreetmap)
 2. [Tower sites (OpenCelliD)](#2-tower-sites-opencellid)
-3. [Signal strength (RSRP) data](#3-signal-strength-rsrp-data)
+3. [Signal strength (RSRP): model-based](#3-signal-strength-rsrp-model-based)
 4. [Demand data (WorldPop population)](#4-demand-data-worldpop-population)
 
 ---
@@ -147,38 +147,21 @@ Operator names are from public MCC/MNC lists (e.g. [datasoap](https://www.dataso
 
 ---
 
-## 3. Signal strength (RSRP) data
+## 3. Signal strength (RSRP): model-based
 
-**Used by:** calibrating the signal model (how signal strength drops with distance).
+**Model-based: no measured RSRP data.** Signal strength (RSRP), SINR and handovers are **computed by Simu5G**
+with the 3GPP TR 38.901 channel model. All parameters and their sources: [decision 0005](decisions.md#0005--radio-model-and-parameters).
 
-### Reality check
-The plan says "OpenSignalMap RSRP data". Be aware:
-- Opensignal (opensignal.com) publishes coverage **maps and reports**, not downloadable raw RSRP readings.
-- 5G (NR) coverage may be limited in the study area, so pure 5G RSRP samples may be scarce.
+Why no measurements: no drive test is planned (chosen 2026-11-28, Phase 0 log); Opensignal publishes maps and reports,
+not raw readings; OpenCelliD's `averageSignal` is mostly empty and has no 5G cells in the box ([§2](#2-tower-sites-opencellid)).
 
-Possible options:
+In short (details in 0005):
+- Dialog 5G band, 3.45 GHz, 20 MHz simulated bandwidth.
+- Macro sites: 3GPP UMa (500 m apart, 25 m high, 49 dBm). Small cells: 3GPP UMi (10 m high, 44 dBm).
+- 3GPP shadowing, dynamic LOS/NLOS, Jakes fading (moving vehicle), interference from other cells **on**.
+- Ambulance UE: 23 dBm, 1.5 m, noise figure 9 dB.
 
-| Option | What you get | Effort |
-|---|---|---|
-| A. Own drive test | RSRP + GPS + serving cell ID every second along a real route | One phone, one trip |
-| B. OpenCelliD `averageSignal` column | Average signal per cell, often empty or 0 | Already downloaded |
-| C. Published measurement papers | A literature value | Reading |
-
-Which option to use: to be decided by the team.
-
-### Option A — drive-test procedure
-1. Android phone, location on, install a logging app that exports CSV with RSRP, cell ID and GPS
-   (e.g. *G-NetTrack Lite* or *Network Cell Info Lite*). Turn on logging at 1 s interval.
-2. Drive along a route in the study area (route to be decided by the team). Note the date, time and operator SIM.
-3. Export the log, save as `data/raw/rsrp/YYYY-MM-DD_<route>_<operator>.csv`.
-4. Write one row in the table below.
-
-Privacy: logs contain your GPS track. Keep raw logs out of git (already ignored) and share only processed data.
-
-### Collection record
-| Date | Who | Route | Operator | Radio (LTE/NR) | Samples | File |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+Limitation for the thesis: values are standard 3GPP assumptions, not calibrated with Colombo measurements.
 
 ---
 

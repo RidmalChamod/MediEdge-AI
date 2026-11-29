@@ -13,6 +13,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0002](#0002--architecture-v31-as-the-working-draft) | Architecture v3.1 as the working draft | Accepted | 2026-11-26 |
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
 | [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
+| [0005](#0005--radio-model-and-parameters) | Radio model and parameters | Accepted | 2026-11-29 |
 
 ---
 
@@ -169,6 +170,72 @@ OpenCelliD is used only as a density sanity check, not for positions.
 - Site positions are synthetic: state this as a limitation in the thesis, supported by the OpenCelliD density check.
 - WorldPop shows night-time (residential) population from 2020; daytime crowds (OSM shops/offices) could be tested later as a sensitivity experiment.
 - A layout script (grid + demand) is needed in Phase 1.
+- Macro spacing and small-cell type are now set by [0005](#0005--radio-model-and-parameters): UMa 500 m macro grid, UMi small cells.
+
+---
+
+## 0005 — Radio model and parameters
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Decided by:** RidmalChamod, with values proposed by Claude Code on request (teammates review it in the PR)
+
+### Context
+RSRP is model-based: no drive test (Phase 0 log, 2026-11-28). Simu5G computes signal strength, SINR and handovers with
+3GPP TR 38.901. Decision 0004 chose a HetNet layout (macro grid + small cells) but left the scenario and values open.
+The project's research focus is the **decision engine** (L4), so the radio model only has to be **standard and believable**;
+values are standard 3GPP assumptions, chosen also for simulation speed.
+
+### Options considered
+- Scenario: UMa (macro), UMi street canyon (small cells), RMa (rural, not a city). → UMa + UMi fits the HetNet of 0004.
+- Bandwidth: real 100 MHz (273 RBs) vs 20 MHz (51 RBs, ~5× faster, matches the 3GPP calibration setup). → 20 MHz.
+- gNB power: TR 38.901 calibration values (for 20 MHz) vs the same power density scaled to 100 MHz. → calibration values.
+
+### Decision
+
+**Spectrum** (one operator)
+| Parameter | Value | Simu5G | Source |
+|---|---|---|---|
+| Operator / band | Dialog, 3400–3500 MHz (5G, 3.5 GHz band) | — | Dec 2025 auction: Dialog and SLT-Mobitel 100 MHz each at 3.5 GHz ([FT.lk](https://www.ft.lk/front-page/Govt-raises-about-Rs-10-b-from-5G-spectrum-auction-Dialog-SLT-Mobitel-secure-licences/44-785838), [TelecomTV](https://www.telecomtv.com/content/5g/5g-arrives-in-sri-lanka-54568/)) |
+| Carrier frequency | 3.45 GHz | `carrierFrequency = 3.45GHz` | centre of Dialog's block |
+| Bandwidth (simulated) | 20 MHz, 30 kHz subcarrier spacing, 51 RBs | `numerologyIndex = 1`, `numBands = 51` | 3GPP TS 38.101-1 (Table 5.3.2-1); TR 38.901 Table 7.8-1 uses 20 MHz |
+
+**Layout and channel model** (3GPP TR 38.901 v16.1.0, [ETSI copy](https://www.etsi.org/deliver/etsi_tr/138900_138999/138901/16.01.00_60/tr_138901v160100p.pdf))
+| Parameter | Macro (UMa) | Small cell (UMi street canyon) | Simu5G | Source |
+|---|---|---|---|---|
+| Path loss model | TR 38.901 | TR 38.901 | `pathLossType = "Tr38901"` | Simu5G NR default |
+| Scenario | Urban macro | Urban micro | `scenario = "URBAN_MACROCELL"` / `"URBAN_MICROCELL"` | Table 7.2-1 |
+| Site spacing (ISD) | 500 m | in high-demand zones (0004) | layout script | Table 7.2-1 |
+| gNB height | 25 m | 10 m | `nodebHeight` | Table 7.2-1 |
+| Sectors per site | 3 | 3 | layout script | Table 7.2-1 |
+| Min. gNB–UE distance | 35 m | 10 m | layout script | Table 7.2-1 |
+| gNB transmit power | 49 dBm | 44 dBm | `eNodeBTxPower` / `microTxPower` | Table 7.8-1 (20 MHz) |
+| Shadowing σ (LOS / NLOS) | 4 / 6 dB | 4 / 7.82 dB | `shadowing = true` | Table 7.4.1-1 |
+| LOS / NLOS | dynamic, by 3GPP LOS probability | same | `dynamicLos = true` | TR 38.901 §7.4.2 |
+| Fading | Jakes (moving vehicle) | same | `fading = true`, `fadingType = "JAKES"` | Simu5G default |
+| Interference from other cells | on (DL and UL) | same | `downlinkInterference = true`, `uplinkInterference = true` | needed for realistic SINR (Simu5G default is off) |
+
+**Ambulance UE**
+| Parameter | Value | Simu5G | Source |
+|---|---|---|---|
+| Transmit power | 23 dBm (power class 3) | `ueTxPower` | TS 38.101-1 §6.2.1 |
+| Noise figure | 9 dB | `ueNoiseFigure` (declared with unit dBm in Simu5G) | TR 38.901 Table 7.8-1 |
+| Antenna height | 1.5 m | `ueHeight` | TR 38.901 Table 7.4.1-1 (range 1.5–22.5 m) |
+| Outdoors | yes | `insideBuilding = false` | ambulance on the road |
+
+**Kept at Simu5G defaults** (source still to confirm, e.g. against ITU-R M.2412, in Phase 1)
+| Parameter | Value | Simu5G |
+|---|---|---|
+| gNB antenna gain | macro 18 dBi, micro 5 dBi | `antennGainEnB`, `antennGainMicro` |
+| UE antenna gain | 0 dBi | `antennaGainUe` |
+| gNB noise figure | 5 dB | `bsNoiseFigure` |
+| Cable loss | 2 dB | `cableLoss` |
+
+### Consequences
+- Throughput is lower than a real 100 MHz carrier (20 MHz simulated); RSRP and handover behaviour are not affected by bandwidth.
+- No Colombo measurements: state "standard 3GPP assumptions, not calibrated" as a limitation in the thesis.
+- The Phase 0 test example showed unrealistic SINR (40–60 dB) because interference was off; this decision switches it on.
+- Phase 1 writes these values into the Simu5G `omnetpp.ini` of the Colombo scenario (check each parameter's unit in its NED file).
 
 ---
 

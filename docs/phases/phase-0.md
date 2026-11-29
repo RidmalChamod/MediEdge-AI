@@ -78,7 +78,7 @@ Names go in the table below at the start of the phase.
 |---|---|---|---|
 | C1 | Create an OpenCelliD account, download the Sri Lanka file (MCC 413) **once for the team**, and filter it to the agreed box (`scripts/data/filter_opencellid.py`) | P1 | Download record (rows, LTE/NR counts, operators) in [data.md §2](../data.md#2-tower-sites-opencellid) |
 | C2 | Plot the cells on the road map and check coverage. (The test run found OpenCelliD sparse: no 5G cells, empty areas.) Propose how we build the **tower layout** (e.g. OpenCelliD + grid, or full grid) | P1 | Map image + options written; the team decides together → decision record |
-| C3 | RSRP is **model-based** (no drive test). Find the 3GPP TR 38.901 scenario options and the list of radio parameters we must choose, each with a source | P2 | Parameter list with sources in [data.md §3](../data.md#3-signal-strength-rsrp-data); values decided by the team |
+| C3 | RSRP is **model-based** (no drive test). Find the 3GPP TR 38.901 scenario options and the list of radio parameters we must choose, each with a source | P2 | Parameter list with sources in [data.md §3](../data.md#3-signal-strength-rsrp-model-based); values decided by the team |
 
 #### Decisions — made together by all three
 | # | Question | Prepared by | Record |
