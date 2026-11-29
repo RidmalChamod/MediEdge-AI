@@ -6,6 +6,7 @@ File locations are listed in [data/README.md](../data/README.md).
 1. [Road map (OpenStreetMap)](#1-road-map-openstreetmap)
 2. [Tower sites (OpenCelliD)](#2-tower-sites-opencellid)
 3. [Signal strength (RSRP) data](#3-signal-strength-rsrp-data)
+4. [Demand data (WorldPop population)](#4-demand-data-worldpop-population)
 
 ---
 
@@ -88,7 +89,7 @@ Giving way to ambulances needs SUMO's "bluelight" device.
 
 ## 2. Tower sites (OpenCelliD)
 
-**Used by:** cell tower positions for the simulation. How they are used is to be decided by the team.
+**Used by:** a density check for the tower layout only, not for positions ([decision 0004](decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population)).
 
 ### Source
 - OpenCelliD (https://opencellid.org), run by Unwired Labs.
@@ -142,7 +143,7 @@ Operator names are from public MCC/MNC lists (e.g. [datasoap](https://www.dataso
 - **Uneven coverage:** cells per quarter of the box: NW 76, SW 43, NE 2, **SE 0**. The empty east is a gap in the data, not a lack of towers.
 - Last updated between 2025-08-11 and 2026-06-03.
 
-→ OpenCelliD alone is not enough for the tower layout; how to build it is task C2 (Step 8).
+→ OpenCelliD alone is not enough for the tower layout: see [decision 0004](decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population).
 
 ---
 
@@ -178,3 +179,32 @@ Privacy: logs contain your GPS track. Keep raw logs out of git (already ignored)
 | Date | Who | Route | Operator | Radio (LTE/NR) | Samples | File |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+---
+
+## 4. Demand data (WorldPop population)
+
+**Used by:** the tower layout: where to add small cells ([decision 0004](decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population)).
+
+### Source
+- WorldPop, *Sri Lanka 2020, constrained, UN-adjusted*, 100 m grid of people per cell:
+  `https://data.worldpop.org/GIS/Population/Global_2000_2020_Constrained/2020/BSGM/LKA/lka_ppp_2020_UNadj_constrained.tif` (2.5 MB).
+- Licence: **CC BY 4.0**. Credit: "WorldPop (www.worldpop.org), Sri Lanka 2020 constrained population".
+- "Constrained" = people are placed only where satellite imagery shows buildings. Values are modelled from census data, not counted.
+
+### Comparison (2026-11-29, study area, 250 m grid)
+| Proxy | Total in box | Dense where | West / east |
+|---|---|---|---|
+| **WorldPop 2020 population** (chosen) | ~176,000 people; median 7,600/km², max 54,000/km² | north and north-east | 46 % / 54 % |
+| OSM buildings | 10,429 | scattered hotspots, mostly east | 38 % / 62 % |
+| OSM shops / offices / amenities | 1,178 | west and centre | 72 % / 28 % |
+
+The three correlate weakly (−0.16 to 0.13). WorldPop was chosen because it uses the same method everywhere and does not
+depend on how completely volunteers mapped an area. Limitation: it shows where people **live** (2020), not daytime crowds.
+
+![Demand proxies in the study area](img/demand-maps.png)
+
+### Download record
+| Date | Who | File | Notes |
+|---|---|---|---|
+| 2026-11-29 | RidmalChamod | `lka_ppp_2020_UNadj_constrained.tif` | Used for the comparison above; save in `data/raw/worldpop/` when the layout script is written (Phase 1) |

@@ -12,6 +12,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0001](#0001--how-the-python-system-connects-to-the-simulators) | How the Python system connects to the simulators | Open | 2026-11-25 |
 | [0002](#0002--architecture-v31-as-the-working-draft) | Architecture v3.1 as the working draft | Accepted | 2026-11-26 |
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
+| [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
 
 ---
 
@@ -114,6 +115,60 @@ Measured from OpenStreetMap roads (drivable roads, both directions) and the Open
 - The box contains no sea; it contains part of Beira Lake (inland lake).
 - OpenCelliD has 0 NR (5G) cells in the box, so the tower layout must be modelled (task C2).
 - Changing the box later means re-running every data step: do it only with a new decision record.
+
+---
+
+## 0004 — Tower layout method: HetNet grid driven by population
+
+- **Status:** Accepted (method). Numbers still open, see below.
+- **Date:** 2026-11-29
+- **Decided by:** RidmalChamod (teammates review it in the PR)
+
+### Context
+The simulation needs 5G cell sites (gNBs) in the study area ([0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo)).
+OpenCelliD ([data.md §2](data.md#2-tower-sites-opencellid)) cannot give site positions:
+- 0 NR (5G) cells; 119 LTE cells, all with estimated positions (median 4 samples).
+- The points lie **along a few roads** (they are averages of where phones measured, not tower positions):
+  nearest-neighbour distance only ~100–120 m, and the east half of the box is almost empty.
+- It does show the real network **density**: LTE sites in the west half, per operator:
+
+| Operator | Sites (west half) | Density | Same density as a hex grid with spacing |
+|---|---|---|---|
+| Dialog | 31 | 3.9 / km² | ~550 m |
+| Mobitel | 28 | 3.5 / km² | ~575 m |
+| Hutch | 20 | 2.5 / km² | ~680 m |
+
+Real networks are not uniform: crowded areas have more sites, quiet areas fewer, and some areas have no 5G yet.
+
+### Options considered
+1. OpenCelliD positions directly — real data, but positions are measurement trails, east half empty.
+2. OpenCelliD + grid sites to fill gaps — keeps the wrong positions, mixes two methods.
+3. Regular hexagonal grid with a 3GPP TR 38.901 spacing (UMa 500 m / UMi 200 m) — standard and comparable, but uniform.
+4. Regular grid with the spacing taken from OpenCelliD density (~550 m) — calibrated, but a non-standard number from rough data.
+
+For "crowded", three demand proxies were compared on a 250 m grid ([data.md §4](data.md#4-demand-data-worldpop-population)):
+WorldPop 2020 population, OSM buildings, OSM shops/offices/amenities. They disagree (correlation −0.16 to 0.13):
+population = where people live; buildings depend on how completely volunteers mapped; POIs = daytime activity.
+
+### Decision
+**Heterogeneous network (HetNet) layout, single operator:**
+1. **Macro layer:** regular hexagonal grid over the whole box, with the 3GPP spacing of the scenario chosen in Q4 (task C3).
+2. **Small-cell layer:** extra small sites only in high-demand zones, where demand = **WorldPop 2020 population** (constrained, 100 m).
+3. **5G gaps (optional):** some macro sites are 4G-only, so not every place has 5G.
+4. **Baseline scenario:** the uniform macro grid alone is kept for comparison in experiments.
+
+OpenCelliD is used only as a density sanity check, not for positions.
+
+### Still open (decide in Step 9 / Phase 1, with sources)
+- Macro spacing and small-cell type (from the 3GPP scenario, decision Q4).
+- What counts as "high demand" (threshold) and how many small cells.
+- Share and placement of 4G-only sites (5G gaps).
+- Sectors per site.
+
+### Consequences
+- Site positions are synthetic: state this as a limitation in the thesis, supported by the OpenCelliD density check.
+- WorldPop shows night-time (residential) population from 2020; daytime crowds (OSM shops/offices) could be tested later as a sensitivity experiment.
+- A layout script (grid + demand) is needed in Phase 1.
 
 ---
 
