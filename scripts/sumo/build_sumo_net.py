@@ -1,6 +1,7 @@
 """Build a SUMO network from a downloaded OSM file and run a short test.
 
-Requires SUMO installed and SUMO_HOME set. Run scripts/data/download_osm.py first.
+Requires SUMO: pip `eclipse-sumo` (in requirements.txt) or a system install with SUMO_HOME set.
+Run scripts/data/download_osm.py first.
 
 Outputs (git-ignored, regenerate any time)
   sim/sumo/<name>/<name>.net.xml
