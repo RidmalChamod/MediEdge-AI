@@ -7,34 +7,38 @@ Update the status part at least once a week and at every phase change.
 
 | | |
 |---|---|
-| **Last updated** | 2026-11-28 |
-| **Current phase** | [Phase 0 — Foundation](phases/phase-0.md) |
-| **Architecture version** | [v3.1 (working draft, not final)](architecture/architecture.md) |
+| **Last updated** | 2026-11-29 |
+| **Current phase** | [Phase 0 — Foundation](phases/phase-0.md): technically complete, waiting for reviews · [Phase 1 — Road graph & simulator](phases/phase-1.md): draft plan |
+| **Architecture version** | [v3.1 (working draft, not final)](architecture/architecture.md) + decisions 0001, 0003–0005 |
 | **Next meeting** | First team meeting: date to be agreed |
 
 Live task status (who is doing what) is on the **GitHub project board**. This page only gives the summary.
 
 ### Done
-- Repository structure and documentation system (simplified on 2026-11-28 to fewer files)
+- Repository, documentation system, GitHub labels, milestones, project board, 15 Phase 0 issues
 - Architecture recorded: v3 (original) and v3.1 (working draft)
-- Repository on GitHub (private), `main` protected, teammates invited
-- Original PDFs in `docs/architecture/source/`
-- GitHub labels, milestones (Phase 0–9) and project board
+- **Phase 0 technical work** (all by `RidmalChamod`, PRs #20–#30), see the [Phase 0 review](phases/phase-0.md#review):
+  - Tools: Python `.venv`, SUMO 1.28.0, OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G v1.8.1, Veins 5.4 ([setup.md](setup.md))
+  - Data: Colombo road network, hospital Gate 1, OpenCelliD cells, WorldPop demand ([data.md](data.md))
+  - Decisions: [0001](decisions.md#0001--how-the-python-system-connects-to-the-simulators) simulator coupling,
+    [0003](decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) study area,
+    [0004](decisions.md#0004--tower-layout-method-hetnet-grid-driven-by-population) tower layout,
+    [0005](decisions.md#0005--radio-model-and-parameters) radio model
+  - First experiment: [EXP-001](experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay)
 
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
-| Teammates join: accept invite, clone, set up Python, practice PR on the team table in [project.md](project.md#team) | Teammates | See README "Getting started" |
-| Create Phase 0 issues on GitHub (E1–E6, A1–A4, B1–B4, C1–C3) | `RidmalChamod` | Then assign A, B and C |
+| Review and merge PRs #20 → #30, **in this order** | Teammates (review), `RidmalChamod` (merge) | Each PR builds on the previous one; reviewing = repeating the steps |
+| Phase 0 catch-up: E1–E6 (#5, #6, #7), roles Q5 (#19) | Teammates | Follow [setup.md](setup.md) |
+| Plan Phase 1 | Team | Draft in [phase-1.md](phases/phase-1.md) |
 
 ### Next
-- Teammates join; each member takes role A, B or C → [Phase 0 split](phases/phase-0.md#how-the-work-is-split)
-- Study area chosen: **Colombo, 4 × 4 km box around the National Hospital** ([decision 0003](decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo))
-- Install OMNeT++ + Simu5G and SUMO on all laptops (a test run on 2026-11-28 worked, see the Phase 0 log)
-- Road map, tower data, RSRP model parameters
+- First team meeting: roles A/B/C, review the Phase 0 decisions, agree the Phase 1 tasks
+- Phase 1: the Colombo simulation map (tower layout, Simu5G Colombo scenario with Veins, ambulance trips, traces)
 
 ### Blockers
-_None._
+- PRs #20–#30 cannot be merged until a teammate approves (`main` protection).
 
 ### Open questions
 See [architecture open questions](architecture/architecture.md#open-questions-for-this-version) and [open decisions](decisions.md).
