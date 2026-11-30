@@ -266,14 +266,14 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 
 ## 4. Record what you installed
 
-| Item | RidmalChamod | Member 2 | Member 3 |
+| Item | RidmalChamod | Dilumi26 | Member 3 |
 |---|---|---|---|
-| OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | | |
-| Python | 3.13.7 (Windows `.venv`) | | |
-| OMNeT++ | 6.4.0 (`~/simulators`, WSL) | | |
-| INET | 4.7.0 | | |
-| Simu5G | v1.8.1 | | |
-| Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | | |
+| OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | Windows 11 + WSL2 Ubuntu 24.04.5 | |
+| Python | 3.13.7 (Windows `.venv`) | 3.14.0 (Windows `.venv`) | |
+| OMNeT++ | 6.4.0 (`~/simulators`, WSL) | 6.4.0 (`~/simulators`, WSL) | |
+| INET | 4.7.0 | 4.7.0 | |
+| Simu5G | v1.8.1 | v1.8.1 | |
+| Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | |
 | Veins | 5.4 + veins_inet; Simu5G patched for #316, `Simu5G_Cars` on | | |
 | Veins example that ran | `nr/cars` VoIP-DL, Cmdenv | | |
 | SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | | |
@@ -296,6 +296,7 @@ _Write every error you hit and how you solved it here. This saves the other memb
 - **Results overwritten:** every run writes to `results/<config>`, so a short Qtenv run replaced the Cmdenv results. Fix: `--result-dir=results/<experiment-name>` per run. *(RidmalChamod, 2026-11-29)*
 - **Veins cars: "SDAP TX: no DRB for QFI 0 … no default bearer is configured"** (Simu5G v1.8.1, issue #316), then a segmentation fault in `ConnectionControlEnb::otherLegOf` when a car leaves. Fix: the patch in §2.9. *(RidmalChamod, 2026-11-29)*
 - **Cars shown as red "?" in Qtenv** (`nr/cars`): Qtenv cannot find Veins' car icons. Fix: before `opp_run`, add `export OMNETPP_IMAGE_PATH="$OMNETPP_IMAGE_PATH:$HOME/simulators/veins-5.4/images"`. Only cosmetic. *(RidmalChamod, 2026-11-29)*
+- **Laptop with 8 GB RAM (WSL gets ~5 GB):** `make -j$(nproc)` runs too many compile jobs for that memory, and INET can fail with `Killed` (out of memory). Fix: build with `make -j4` (or `-j2` if it still fails); `make` continues where it stopped. Worked for OMNeT++, INET and Simu5G with 5 GB RAM + 8 GB swap. *(Dilumi26, 2026-11-30)*
 - **Cars never appear in Qtenv:** with ▶ Run every message is animated, so simulated time moves very slowly (the first car comes at t = 0.1 s). Fix: ⏩⏩ Express for 1–2 s, Stop, then ⏩ Fast. *(RidmalChamod, 2026-11-29)*
 
 ### SUMO
