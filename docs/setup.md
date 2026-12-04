@@ -276,8 +276,8 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 | Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | |
 | Veins | 5.4 + veins_inet; Simu5G patched for #316, `Simu5G_Cars` on | | |
 | Veins example that ran | `nr/cars` VoIP-DL, Cmdenv | | |
-| SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | | |
-| SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | | |
+| SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`); `sumo-gui` opens Colombo network | |
+| SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | Windows: automatic (`.venv`); WSL: `/usr/share/sumo` | |
 
 ---
 
