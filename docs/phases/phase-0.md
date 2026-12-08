@@ -127,10 +127,18 @@ Nothing. This is the first phase.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
-### 2026-12-08 — Dilumi's Phase 0 catch-up done (`Dilumi26`)
-- E1–E6 done: repo read, added to the team table (PR #33), Python environment, SUMO (E4, PR #36), OMNeT++ + INET + Simu5G (E5, PR #35), low-RAM build tip (E6).
+### 2026-12-08 — Roles agreed, member 3 joined (`RidmalChamod`)
 - Q5 roles agreed for Phase 1 (see [phase-1.md](phase-1.md#log)).
-- Member 3, Samadhini Perera (`samadhiniperera`), joined the same day and starts E1–E6.
+- Member 3, Samadhini Perera (`samadhiniperera`), joined and starts E1–E6.
+
+### 2026-12-08 — Catch-up E1–E6 done (`Dilumi26`)
+- **E1** (#5): read the README, docs/README.md, project.md and this file.
+- **E2** (#5 → PR #33): added to the team table in project.md.
+- **E3** (#6): Windows `.venv` (Python 3.14.0), `check_env.py` all packages OK; OMNeT++ is in WSL (E5).
+- **E4** (#7 → PR #36): SUMO 1.28.0 (Windows pip + WSL PPA); `sumo-gui` opens the Colombo network.
+- **E5** (#7 → PR #35): OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G v1.8.1 in WSL; `nr/standalone_multicell` CBR-DL runs in Cmdenv and Qtenv.
+- **E6** (#7 → PR #35): low-RAM build tip in setup.md §5.
+- Extra: Veins 5.4 + the #316 patch installed (WSL, 4.8 GB RAM, built with `-j2`); `nr/cars` VoIP-DL runs (8 cars, 0 % VoIP loss, ~4.6 ms).
 
 ### 2026-11-29 — All Phase 0 PRs merged
 - PRs #20–#31 reviewed by a teammate and merged into `main` in order; issues #8–#18 closed automatically.
