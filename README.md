@@ -4,7 +4,7 @@
 
 ### Route-Aware Edge-AI Service Continuity for Intelligent Ambulance Services
 
-Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya
+<!-- Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya -->
 
 **Current phase:** Phase 0 — Foundation (done) → Phase 1 (planning) &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
 
