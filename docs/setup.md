@@ -266,7 +266,7 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 
 ## 4. Record what you installed
 
-| Item | RidmalChamod | Dilumi26 | Member 3 |
+| Item | RidmalChamod | Dilumi26 | samadhiniperera |
 |---|---|---|---|
 | OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | Windows 11 + WSL2 Ubuntu 24.04.5 | |
 | Python | 3.13.7 (Windows `.venv`) | 3.14.0 (Windows `.venv`) | |

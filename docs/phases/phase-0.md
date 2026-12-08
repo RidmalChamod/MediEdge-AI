@@ -127,6 +127,10 @@ Nothing. This is the first phase.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-08 — Roles agreed, member 3 joined (`RidmalChamod`)
+- Q5 roles agreed for Phase 1 (see [phase-1.md](phase-1.md#log)).
+- Member 3, Samadhini Perera (`samadhiniperera`), joined and starts E1–E6.
+
 ### 2026-12-08 — Catch-up E1–E6 done (`Dilumi26`)
 - **E1** (#5): read the README, docs/README.md, project.md and this file.
 - **E2** (#5 → PR #33): added to the team table in project.md.
@@ -217,7 +221,7 @@ Still open: the teammates' own setup (E1–E6) and the roles (Q5). To confirm wi
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19) |
+| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19). `Dilumi26` done and Q5 agreed 2026-12-08; `samadhiniperera` joined 2026-12-08, catch-up in progress |
 | End-of-phase demo with a live repeat | Team not complete | First team meeting |
 
 ### What we learned

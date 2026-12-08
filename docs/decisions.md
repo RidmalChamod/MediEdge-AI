@@ -14,7 +14,8 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
 | [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
 | [0005](#0005--radio-model-and-parameters) | Radio model and parameters | Accepted | 2026-11-29 |
-| [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Proposed | 2026-12-05 |
+| [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
+| [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 
 ---
 
@@ -276,9 +277,9 @@ values are standard 3GPP assumptions, chosen also for simulation speed.
 
 ## 0006 — Agents decide the proactive preparation on every trip
 
-- **Status:** Proposed (to confirm with the team and the supervisor)
-- **Date:** 2026-12-05
-- **Decided by:** RidmalChamod
+- **Status:** Accepted
+- **Date:** 2026-12-05 (proposed); accepted 2026-12-08
+- **Decided by:** team (proposed by RidmalChamod)
 
 ### Context
 The problem we solve: a **medical AI service built by someone else** (e.g. a hospital or government) monitors the patient
@@ -313,10 +314,64 @@ Architecture v3 already answers this problem (proactive preparation, minimal int
 - Agents need training data per decision type (v3: 2,500 oracle-labelled examples per agent from the simulation).
 - Experiments use fixed settings (e.g. temperature 0) and several seeds, because LLM output can vary.
 - Whether this is a new architecture version (v3.2) is for the team to decide.
+- **Names (2026-12-08):** v3's own L5 "Medical Agent" is renamed the **Triage Agent**: it judges how urgent the patient is
+  (CRITICAL / ELEVATED / STABLE) and grades each trip's decisions. The third-party service is the **Medical AI service**.
+  "Medical Agent" is no longer used for our own agent.
 - Open, to discuss separately:
-  - Name clash: v3's own L5 "Medical Agent" vs the third-party medical AI service; one of them should be renamed.
   - The third-party service is a black box with state (patient context), so v3's model-variant selector may not apply.
   - Video-call continuity is not yet a metric.
+
+---
+
+## 0007 — L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed
+
+- **Status:** Accepted
+- **Date:** 2026-12-08
+- **Decided by:** team; confirmed by the supervisor on 2026-12-08 (outside the repository; recorded by RidmalChamod)
+
+### Context
+Architecture v3.1 ([decision 0002](#0002--architecture-v31-as-the-working-draft)) puts **Docker** on the edge servers (L2) and
+**Kubernetes** in the cloud (L3), but leaves open whether they run for real or as simulated timing
+([architecture.md](architecture/architecture.md#open-questions-for-this-version), question 3).
+The edge workload is the third-party Medical AI service ([0006](#0006--agents-decide-the-proactive-preparation-on-every-trip)).
+
+Problems with real Docker/Kubernetes in the main experiments:
+- **Two clocks:** SUMO/Simu5G run in simulated time, containers in real time. If the simulation runs faster than real time,
+  every preparation looks too late; if slower, every preparation looks instant. Results would be wrong.
+- **Scale:** e.g. 50 trips × 15 scenarios × 9 methods × 5 seeds ≈ 33,750 trips; at ~10 min real time each ≈ 5,600 hours.
+  (Rough example with v3's lists; the real numbers are still open.)
+- **Hardware:** v3 assumes 6 edge servers with 8–16 GB GPUs; the team has laptops (one with 8 GB RAM).
+- **Realism on one machine:** transfers between "edges" go through memory and images get cached, so timings are too fast.
+- **Repeatability:** real timings vary run to run, so methods cannot be compared under identical conditions.
+- **Moving a running service:** Kubernetes restarts containers elsewhere; moving a running, stateful GPU container needs
+  checkpoint/restore tools that are new and limited, a research topic of its own.
+- **No real service:** the third-party Medical AI service is not available; a stand-in container is needed anyway.
+- **Effort:** a GPU Kubernetes cluster can take 2–4 weeks to set up, time taken from L4/L5 (our contribution).
+
+### Options considered
+1. **Real Docker + Kubernetes for all experiments** — most realistic in principle; all the problems above.
+2. **Simulated L2/L3 only, with timings from the literature** — fast and repeatable; timings not our own, no proof of realism.
+3. **Measure once with real Docker, simulate for the experiments, validate on a small real testbed** — realistic timings,
+   fast repeatable experiments, and evidence that the simulation matches reality.
+
+### Decision
+**Option 3**, in four steps:
+1. **Measure (real Docker, once):** a stand-in Medical AI service container (~3 GB image, uses the GPU, holds patient state).
+   On a GPU machine, measure each step about 20 times: image pull, load, GPU initialisation, warm-up, state save and restore.
+   Record mean and spread (the spread feeds σ_prep_time of v3's risk-aware trigger).
+2. **Simulate (all experiments):** L2/L3 are a simulated lifecycle in Python on the simulation clock
+   (v3 states: PULLING → LOADING → GPU_INIT → WARMING_UP → READY, plus state transfer), using the measured times.
+3. **Validate (real Kubernetes, small):** two nodes as Edge E1 and E2; run about 5–10 trips in real time, with our agents
+   sending PREPARE; compare the real interruption times with the simulated ones.
+4. **Demo (optional):** the same two-node setup shows one live preparation and handover.
+
+### Consequences
+- No extra phase: measurement (~1 week) in Phase 4–5; the simulated lifecycle in Phase 5 (the "prepare" step);
+  validation (~1–2 weeks) and demo in Phase 7. Add these tasks when those phase plans are written.
+- Needs access to **GPU machines** (lab PCs or cloud credit) for steps 1 and 3: ask the faculty early.
+- Thesis: state that L2/L3 are simulated with measured timings and validated on a small testbed; the stand-in container is a
+  limitation (the real service may differ in size and start-up time).
+- Answers open question 3 in [architecture.md](architecture/architecture.md#open-questions-for-this-version).
 
 ---
 
