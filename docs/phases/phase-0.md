@@ -129,7 +129,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 
 ### 2026-12-08 — Dilumi's Phase 0 catch-up done (`Dilumi26`)
 - E1–E6 done: repo read, added to the team table (PR #33), Python environment, SUMO (E4, PR #36), OMNeT++ + INET + Simu5G (E5, PR #35), low-RAM build tip (E6).
-- Q5 roles agreed for Phase 1 (see [phase-1.md](phase-1.md#log)). Member 3 has not joined yet.
+- Q5 roles agreed for Phase 1 (see [phase-1.md](phase-1.md#log)).
+- Member 3, Samadhini Perera (`samadhiniperera`), joined the same day and starts E1–E6.
 
 ### 2026-11-29 — All Phase 0 PRs merged
 - PRs #20–#31 reviewed by a teammate and merged into `main` in order; issues #8–#18 closed automatically.
@@ -212,7 +213,7 @@ Still open: the teammates' own setup (E1–E6) and the roles (Q5). To confirm wi
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19). `Dilumi26` done and Q5 agreed 2026-12-08; member 3 still to join |
+| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19). `Dilumi26` done and Q5 agreed 2026-12-08; `samadhiniperera` joined 2026-12-08, catch-up in progress |
 | End-of-phase demo with a live repeat | Team not complete | First team meeting |
 
 ### What we learned

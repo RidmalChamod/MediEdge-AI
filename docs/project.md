@@ -79,9 +79,9 @@ If we miss 95%, the baselines show which part failed.
 ### Members
 | Name | GitHub username | Role(s) | Main areas |
 |---|---|---|---|
-| Dilumi Vindya | `Dilumi26` | To be decided by the team | |
-| | | To be decided by the team | |
-| | | To be decided by the team | |
+| Ridmal Chamod | `RidmalChamod` | Phase 1: tasks 2, 4, 5 | Simulators (Simu5G, Veins), traces, road graph |
+| Dilumi Vindya | `Dilumi26` | Phase 1: tasks 1, 3 | Tower layout, ambulance trips (SUMO) |
+| Samadhini Perera | `samadhiniperera` | Joined 2026-12-08: Phase 0 catch-up (E1–E6) | To be decided by the team |
 
 ### Supervisor(s)
 | Name | Role | How / when we meet |
@@ -89,8 +89,9 @@ If we miss 95%, the baselines show which part failed.
 | | | |
 
 ### Responsibilities
-Roles are not split yet. When they are, write them here: who owns which layer, tool or dataset,
-and who reviews whose pull requests.
+Roles are agreed per phase and recorded in each phase plan ([phases/](phases/)).
+Phase 1: `RidmalChamod` and `Dilumi26` share the tasks and review each other's pull requests;
+`samadhiniperera` does the Phase 0 catch-up first.
 
 ### How we communicate
 | Channel | Used for |
