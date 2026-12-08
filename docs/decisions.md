@@ -14,6 +14,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
 | [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
 | [0005](#0005--radio-model-and-parameters) | Radio model and parameters | Accepted | 2026-11-29 |
+| [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Proposed | 2026-12-05 |
 
 ---
 
@@ -270,6 +271,52 @@ values are standard 3GPP assumptions, chosen also for simulation speed.
   wrong: the example already had it on. The SINR is high there because of light load, only 2 cells and the 18 dBi default
   antenna gain ([EXP-001](experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay)). Check SINR levels in the Colombo layout in Phase 1.
 - Phase 1 writes these values into the Simu5G `omnetpp.ini` of the Colombo scenario (check each parameter's unit in its NED file).
+
+---
+
+## 0006 — Agents decide the proactive preparation on every trip
+
+- **Status:** Proposed (to confirm with the team and the supervisor)
+- **Date:** 2026-12-05
+- **Decided by:** RidmalChamod
+
+### Context
+The problem we solve: a **medical AI service built by someone else** (e.g. a hospital or government) monitors the patient
+and advises the paramedics. It must run at the **edge**, because the cloud is too slow. As the ambulance moves, the edge
+changes, so the service must be **prepared at the next edge before the ambulance arrives**, with no interruption.
+Other services (e.g. a doctor–patient video call) must not drop either. We do not build the medical AI; we build the
+infrastructure that keeps it running.
+
+Architecture v3 already answers this problem (proactive preparation, minimal interruption). In v3 the L4 algorithms
+(HMM, LinUCB, trigger) make the preparation decisions, and the L5 agents are invoked only on exceptions E1–E10
+(2–5 times per trip). The research focus is the agent layer, so the question is whether the agents should decide routinely.
+
+### Options considered
+1. **Keep v3 as written:** algorithms decide; agents only on exceptions.
+   + Fast, deterministic. − Agents play a small part in the main result.
+2. **Agents decide alone:** no algorithms.
+   − LLMs are weak at probabilities and numbers; no tools to check the facts.
+3. **Hybrid: agents decide on every trip, using the algorithms as tools.** The Network Agent uses the HMM (next gNB) and ETA,
+   the Resource Agent checks edge load and GPU, the Coordinator decides which edge to prepare and when.
+   + Agents are central, decisions rest on the algorithms' numbers. − More agent calls per trip.
+
+### Decision
+**Option 3.** No change to the v3 layers.
+- The agents decide **which edge to prepare, for which upcoming gNB, and when**, on every trip; the L4 algorithms are their tools.
+- The agents can live anywhere (cloud or edge): the decisions are made seconds ahead (preparation takes several seconds,
+  dwell time per cell ≥ 15 s), so LLM response time (~0.2–2 s) is acceptable.
+- The network still performs the handover itself (A3); the agents decide the preparation, not which gNB the ambulance connects to.
+- v3's safeguards stay: hard-constraint validator on every Coordinator plan, safe fallback (algorithm choice or on-board model), decision logger.
+
+### Consequences
+- Evaluation compares: no preparation · algorithms only (v3 method F) · **agents + algorithms (proposed)**.
+- Agents need training data per decision type (v3: 2,500 oracle-labelled examples per agent from the simulation).
+- Experiments use fixed settings (e.g. temperature 0) and several seeds, because LLM output can vary.
+- Whether this is a new architecture version (v3.2) is for the team to decide.
+- Open, to discuss separately:
+  - Name clash: v3's own L5 "Medical Agent" vs the third-party medical AI service; one of them should be renamed.
+  - The third-party service is a black box with state (patient context), so v3's model-variant selector may not apply.
+  - Video-call continuity is not yet a metric.
 
 ---
 
