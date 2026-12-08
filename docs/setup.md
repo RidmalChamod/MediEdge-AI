@@ -268,16 +268,16 @@ Generated `.net.xml` / `.rou.xml` files are git-ignored: anyone can regenerate t
 
 | Item | RidmalChamod | Dilumi26 | samadhiniperera |
 |---|---|---|---|
-| OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | Windows 11 + WSL2 Ubuntu 24.04.5 | |
-| Python | 3.13.7 (Windows `.venv`) | 3.14.0 (Windows `.venv`) | |
-| OMNeT++ | 6.4.0 (`~/simulators`, WSL) | 6.4.0 (`~/simulators`, WSL) | |
-| INET | 4.7.0 | 4.7.0 | |
-| Simu5G | v1.8.1 | v1.8.1 | |
-| Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | |
+| OS / WSL distro | Windows 11 + WSL2 Ubuntu 24.04.2 | Windows 11 + WSL2 Ubuntu 24.04.5 | Windows 11 + WSL2 Ubuntu 24.04.1 |
+| Python | 3.13.7 (Windows `.venv`) | 3.14.0 (Windows `.venv`) | 3.12.3 (Windows `.venv`) |
+| OMNeT++ | 6.4.0 (`~/simulators`, WSL) | 6.4.0 (`~/simulators`, WSL) | 6.4.0 (`~/simulators`, WSL) |
+| INET | 4.7.0 | 4.7.0 | 4.7.0 |
+| Simu5G | v1.8.1 | v1.8.1 | v1.8.1 |
+| Simu5G example that ran | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv | `nr/standalone_multicell` CBR-DL, Cmdenv + Qtenv |
 | Veins | 5.4 + veins_inet; Simu5G patched for #316, `Simu5G_Cars` on | | |
 | Veins example that ran | `nr/cars` VoIP-DL, Cmdenv | | |
-| SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`); `sumo-gui` opens Colombo network | |
-| SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | Windows: automatic (`.venv`); WSL: `/usr/share/sumo` | |
+| SUMO | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`) | 1.28.0 (Windows: pip `eclipse-sumo`; WSL: `ppa:sumo/stable`); `sumo-gui` opens Colombo network | 1.28.0 (Windows: pip `eclipse-sumo`); `sumo-gui` opens Colombo network |
+| SUMO_HOME | Windows: automatic (`scripts/_bootstrap.py`); WSL: `/usr/share/sumo` | Windows: automatic (`.venv`); WSL: `/usr/share/sumo` | Windows: `C:\Program Files (x86)\SUMO\` (separate SUMO install) |
 
 ---
 
@@ -287,6 +287,7 @@ _Write every error you hit and how you solved it here. This saves the other memb
 
 ### Dev environment
 - **`python` used another project's venv** (prompt showed someone else's env). Fix: create `.venv` with the full Python path (see §1.3). *(RidmalChamod, 2026-11-28)*
+- **`wsl` in the VS Code terminal closed at once, or got `.venv\Scripts\activate` typed into it** (VS Code's Python extension activates the venv in every new terminal). Fix: do the WSL builds in the Ubuntu app from the Start menu. *(samadhiniperera, 2026-12-08)*
 
 ### OMNeT++ / INET / Simu5G
 - **`./configure`: "pkg-config program not found".** Fix: install the packages in §2.2 (includes `pkg-config`). *(RidmalChamod, test run 2026-11-28)*
@@ -298,6 +299,9 @@ _Write every error you hit and how you solved it here. This saves the other memb
 - **Cars shown as red "?" in Qtenv** (`nr/cars`): Qtenv cannot find Veins' car icons. Fix: before `opp_run`, add `export OMNETPP_IMAGE_PATH="$OMNETPP_IMAGE_PATH:$HOME/simulators/veins-5.4/images"`. Only cosmetic. *(RidmalChamod, 2026-11-29)*
 - **Laptop with 8 GB RAM (WSL gets ~5 GB):** `make -j$(nproc)` runs too many compile jobs for that memory, and INET can fail with `Killed` (out of memory). Fix: build with `make -j4` (or `-j2` if it still fails); `make` continues where it stopped. Worked for OMNeT++, INET and Simu5G with 5 GB RAM + 8 GB swap. *(Dilumi26, 2026-11-30)*
 - **Cars never appear in Qtenv:** with ▶ Run every message is animated, so simulated time moves very slowly (the first car comes at t = 0.1 s). Fix: ⏩⏩ Express for 1–2 s, Stop, then ⏩ Fast. *(RidmalChamod, 2026-11-29)*
+- **WSL gets only half the laptop's RAM by default** (3.7 GB + 1 GB swap on an 8 GB laptop): too little for INET. Fix: in PowerShell, ``Set-Content -Path "$env:USERPROFILE\.wslconfig" -Value "[wsl2]`nmemory=5GB`nswap=8GB`nprocessors=4"``, then `wsl --shutdown`; check with `free -h`. With `make -j2`, all three built without `Killed`. *(samadhiniperera, 2026-12-08)*
+- **`curl` download from GitHub stuck at 0 bytes, then "Connection reset by peer".** Fix: force IPv4 with `curl -4 -L ...`. *(samadhiniperera, 2026-12-08)*
+- **Commands pasted with Ctrl+V in the Ubuntu window got `^[[200~` at the start and `~` at the end.** Fix: paste with right-click or Ctrl+Shift+V. *(samadhiniperera, 2026-12-08)*
 
 ### SUMO
 - **`apt-get install` failed in WSL: "Network is unreachable" / "Connection timed out".** Ubuntu tried IPv6 first, which the network does not have. Fix: add `-o Acquire::ForceIPv4=true -o Acquire::Retries=5` (already in §3.2); if it still fails, run the same line again. *(RidmalChamod, 2026-11-28)*
