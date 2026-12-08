@@ -31,12 +31,12 @@ To discuss at the meeting: do these decisions make a new architecture version (v
 ### Tasks (draft)
 | # | Task | Priority | Owner | Done when (verification) | Issue |
 |---|---|---|---|---|---|
-| 1 | **Tower layout script:** macro hex grid (UMa, 500 m) + small cells in high-population zones (WorldPop) + optional 4G-only sites; every cell gets an ID | P1 | | Site list (ID, position, type, height, power) + map image; uniform-grid baseline too | # |
-| 2 | **Simu5G Colombo scenario:** network with the gNBs from task 1, `omnetpp.ini` with the decision-0005 values, Veins manager on the Colombo SUMO network (based on `nr/cars`) | P1 | | One car drives through the scenario with 5G; SINR levels checked (EXP-002) | # |
-| 3 | **Ambulance trips:** pickup points (patient homes, e.g. sampled from WorldPop) → Gate 1, with background traffic; SUMO ambulance type | P1 | | N trips generated and driven in SUMO without stuck vehicles | # |
-| 4 | **Trace export:** per trip and seed, one row per second: time, position, road, speed, serving cell, RSRP/SINR of nearby cells, handover events, delay | P1 | | CSV traces readable by Python; format documented | # |
-| 5 | **Road graph for the decision engine:** OSMnx graph (`colombo.graphml`) with travel times, matched to SUMO road IDs | P2 | | Route from any pickup point to Gate 1 computed in Python and in SUMO, same road sequence | # |
-| 6 | **Phase 0 leftovers:** E1–E6, Q5, PR reviews #20–#30 | P1 | Teammates | All merged; issues #5–#19 closed | #5–#19 |
+| 1 | **Tower layout script:** macro hex grid (UMa, 500 m) + small cells in high-population zones (WorldPop) + optional 4G-only sites; every cell gets an ID | P1 | `Dilumi26` | Site list (ID, position, type, height, power) + map image; uniform-grid baseline too | # |
+| 2 | **Simu5G Colombo scenario:** network with the gNBs from task 1, `omnetpp.ini` with the decision-0005 values, Veins manager on the Colombo SUMO network (based on `nr/cars`) | P1 | `RidmalChamod` | One car drives through the scenario with 5G; SINR levels checked (EXP-002) | # |
+| 3 | **Ambulance trips:** pickup points (patient homes, e.g. sampled from WorldPop) → Gate 1, with background traffic; SUMO ambulance type | P1 | `Dilumi26` | N trips generated and driven in SUMO without stuck vehicles | # |
+| 4 | **Trace export:** per trip and seed, one row per second: time, position, road, speed, serving cell, RSRP/SINR of nearby cells, handover events, delay | P1 | `RidmalChamod` | CSV traces readable by Python; format documented | # |
+| 5 | **Road graph for the decision engine:** OSMnx graph (`colombo.graphml`) with travel times, matched to SUMO road IDs | P2 | `RidmalChamod` | Route from any pickup point to Gate 1 computed in Python and in SUMO, same road sequence | # |
+| 6 | **Phase 0 leftovers:** E1–E6, Q5, PR reviews #20–#30 | P1 | `Dilumi26` ✅ done 2026-12-08 (member 3 when they join) | All merged; issues #5–#19 closed | #5–#19 |
 
 ### Open values (to decide in this phase, with sources)
 - Small cells: population threshold and number; share of 4G-only sites; sectors per site.
@@ -60,6 +60,17 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
+
+### 2026-12-08 — Task 6: Dilumi's Phase 0 catch-up done (`Dilumi26`)
+- E1–E6 done (see the [Phase 0 log](phase-0.md#log)). Dilumi starts Task 1 (tower layout script) next.
+
+### 2026-12-08 — Owners agreed (`RidmalChamod`, `Dilumi26`)
+- `RidmalChamod`: tasks 2, 4, 5 (Simu5G scenario, trace export, road graph): continues the Simu5G/Veins work from Phase 0 and needs more RAM.
+- `Dilumi26`: tasks 1, 3, 6 (tower layout, ambulance trips, Phase 0 catch-up): new areas, Python + SUMO, run on an 8 GB laptop.
+- Until task 1 is done, task 2 starts with a plain macro grid (the baseline). Each member reviews the other's PRs by repeating the steps.
+- Decision 0006 accepted by the team; our "Medical Agent" is renamed the Triage Agent.
+- Decision 0007 (L2/L3: measure with real Docker, simulate, validate on a small Kubernetes testbed) confirmed by the supervisor.
+  Action: ask the faculty for GPU machine access (needed in Phases 4–5 and 7).
 
 ### 2026-11-29 — Draft plan
 - Draft written by `RidmalChamod` at the end of Phase 0; to be agreed at the first team meeting.
