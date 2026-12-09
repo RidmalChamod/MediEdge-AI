@@ -10,6 +10,9 @@ matplotlib>=3.8
 requests>=2.31
 python-dotenv>=1.0
 
+# Phase 1 – tower layout (reads the WorldPop GeoTIFF)
+rasterio>=1.3
+
 # SUMO Python bindings (TraCI / sumolib). Version should match your installed SUMO.
 traci
 sumolib
