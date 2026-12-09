@@ -61,6 +61,12 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-09 — Task 1: tower layout script (`Dilumi26`)
+- `scripts/sim/tower_layout.py` (#40): HetNet = 67 macro (UMa, 500 m hex grid) + 25 small cells (UMi, WorldPop ≥ P90),
+  3 sectors each → 92 sites / 276 cells; baseline = 67 sites / 201 cells. Macro density 4.2 sites/km² (OpenCelliD Dialog: 3.9).
+- Small-cell values proposed in [decision 0008](../decisions.md#0008--small-cell-layer-values); site lists and map in
+  [data.md §5](../data.md#5-tower-layout-synthetic-hetnet-sites). Task 2 (#41) can now use `towers_hetnet.csv`.
+
 ### 2026-12-08 — Member 3 joined (`samadhiniperera`)
 - Samadhini Perera joined the team. She does the Phase 0 catch-up (E1–E6) first; Phase 1 tasks stay with `RidmalChamod` and `Dilumi26`.
 

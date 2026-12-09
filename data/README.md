@@ -13,6 +13,9 @@ raw/opencellid/<MCC>.csv.gz              manual download (docs/data.md section 2
 raw/rsrp/<date>_<route>_<op>.csv         drive test (docs/data.md section 3)
 processed/<area-name>.graphml            scripts/data/download_osm.py
 processed/opencellid_<area-name>.csv     scripts/data/filter_opencellid.py
+raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   manual download (docs/data.md section 4)
+processed/towers_hetnet.csv              scripts/sim/tower_layout.py
+processed/towers_uniform.csv             scripts/sim/tower_layout.py
 ```
 
 Every dataset has a guide in [docs/data.md](../docs/data.md) recording its source, licence, download date and row counts.
