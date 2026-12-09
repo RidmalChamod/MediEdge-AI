@@ -61,6 +61,15 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-09 — Task 3: ambulance trips (`Dilumi26`)
+- `scripts/sumo/make_ambulance_trips.py` (#42): 30 WorldPop-weighted pickups per seed → Gate 1, bluelight ambulances,
+  background traffic at two levels. 3 seeds × 2 levels: **180/180 ambulances arrive**, 0 ambulance teleports,
+  median 3.1–3.2 min. Values proposed in [decision 0009](../decisions.md#0009--ambulance-trip-values);
+  details in [data.md §6](../data.md#6-ambulance-trips-sumo).
+- Found and fixed a SUMO deadlock at De Soysa (Lipton) Circus and Union Place (tiny roundabouts with traffic lights):
+  `sim/sumo/colombo/fixes.nod.xml`, applied by `build_sumo_net.py` ([data.md §1](../data.md#known-issues)).
+  **Everyone rebuilds the network once** (Windows and WSL).
+
 ### 2026-12-09 — Task 1: tower layout script (`Dilumi26`)
 - `scripts/sim/tower_layout.py` (#40): HetNet = 67 macro (UMa, 500 m hex grid) + 25 small cells (UMi, WorldPop ≥ P90),
   3 sectors each → 92 sites / 276 cells; baseline = 67 sites / 201 cells. Macro density 4.2 sites/km² (OpenCelliD Dialog: 3.9).
