@@ -61,6 +61,12 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-09 — Task 2: Simu5G Colombo scenario runs with 3 test gNBs (`RidmalChamod`, #41)
+- New scenario [`sim/omnetpp/colombo/`](../../sim/omnetpp/colombo/README.md): Simu5G + Veins on the Colombo SUMO network, decision 0005 values, one ambulance NW corner → Gate 1, light downlink stream.
+- 3 **test** gNBs placed by hand along the route (~1.5 km apart), until task 1 delivers the tower layout.
+- First run: serving cell 1 → 2 → 1 → 2 → 3 (one ping-pong); delay 2.5 ms, 35–39 ms at each handover; loss 0.2 %. SINR is too high to trust (median 36.6 dB, max 90 dB: only 3 cells, almost no load).
+- Still open: EXP-002 (SINR check with the real towers; Simu5G defaults not covered by 0005, listed in the scenario README).
+
 ### 2026-12-08 — Member 3 joined (`samadhiniperera`)
 - Samadhini Perera joined the team. She does the Phase 0 catch-up (E1–E6) first; Phase 1 tasks stay with `RidmalChamod` and `Dilumi26`.
 

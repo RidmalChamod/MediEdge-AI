@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SUMO side of the Simu5G Colombo scenario (task 2, #41).
+     colombo.net.xml is copied here from sim/sumo/colombo/ (git-ignored), because Veins only copies files from this folder. -->
+<configuration>
+    <input>
+        <net-file value="colombo.net.xml"/>
+        <route-files value="ambulance.rou.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="1800"/>
+        <step-length value="1"/>
+    </time>
+</configuration>
