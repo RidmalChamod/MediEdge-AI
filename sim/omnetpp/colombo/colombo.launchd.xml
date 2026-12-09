@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- Files that Veins sends to veins_launchd for each run (names only, no "/" allowed). -->
+<launch>
+    <copy file="colombo.net.xml"/>
+    <copy file="ambulance.rou.xml"/>
+    <copy file="colombo.sumocfg" type="config"/>
+</launch>
