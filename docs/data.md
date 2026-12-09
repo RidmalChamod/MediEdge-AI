@@ -49,6 +49,7 @@ Use `--force` to download again.
 | Date | Who | Area / bbox | Nodes | Edges | Total length (km) | Notes |
 |---|---|---|---|---|---|---|
 | 2026-11-28 | RidmalChamod | `colombo`: 6.9364, 6.9002, 79.8891, 79.8529 | 3,356 | 7,124 | 514.5 | OSMnx graph. SUMO network (`build_sumo_net.py --lefthand --seed 1`): 4,011 edges, 1,901 junctions, 35 traffic lights, left-hand. Test traffic: 100 cars, 80 arrived, 20 still driving at 900 s, 0 stuck |
+| 2026-12-09 | Dilumi26 | same file (not downloaded again) | — | — | — | SUMO network rebuilt with `fixes.nod.xml` (see Known issues): 3,994 edges, 1,886 junctions, 36 traffic lights |
 
 Rebuild both in ~2 minutes (generated files are git-ignored):
 ```bash
@@ -61,6 +62,20 @@ python scripts/sumo/build_sumo_net.py --name colombo --lefthand --seed 1
 - **2 test trips had no route:** 2 small road pieces are not connected to the main network. `--validate` removes such trips automatically.
 - **netconvert warnings** (sharp turns, junction joining, speed reduced at tight turns) are normal for OSM city data; the build ends with "Success".
 - **OSM `service` roads are not in the SUMO network** (SUMO's default types allow them only for delivery vehicles; 796 in the box), including the hospital driveways. See [Hospital entrance](#hospital-entrance).
+- **Deadlock at De Soysa (Lipton) Circus and Union Place (fixed 2026-12-09, `Dilumi26`, task 3 #42):** OSM maps both,
+  ~300 m west of Gate 1, as tiny roundabouts (~30 m across) with traffic lights on their nodes. In SUMO, cars inside
+  the ring wait at the lights and block each other: with the ambulance trips, 108 vehicles got stuck and were
+  teleported even in light traffic (1 car / 4 s), and one ambulance needed 32 min for 1 km.
+  **Fix:** [`sim/sumo/colombo/fixes.nod.xml`](../sim/sumo/colombo/fixes.nod.xml) joins each roundabout and the
+  traffic-light node next to it into one junction with one traffic light; `build_sumo_net.py` applies it after the OSM
+  import (`netconvert -s <net> -n fixes.nod.xml`). Result: 0 teleports at 1 car / 4 s and 1 car / 2 s (seed 1).
+  - Network after the fix: **3,994 edges** (17 short roundabout edges removed, no new ones), **1,886 junctions**,
+    **36 traffic lights**, 330.3 km of edges (330.4 before); coordinates (`netOffset`, `convBoundary`) and all other edge IDs,
+    including the Gate 1 edges, unchanged. The Phase 0 test ambulance still arrives (NW corner, 3.55 km).
+  - The joins must give `x`/`y` (centre of the joined nodes): without them netconvert 1.28 places the joined junction
+    at y = -1073741824, which breaks the network boundary (used by Veins).
+  - **Rebuild the network once** after pulling this change (command above), also in WSL for Veins/Simu5G.
+  - Limitation: the two roundabouts are modelled as signalised junctions (no circulating traffic).
 
 ### Hospital entrance
 Where every ambulance trip ends. Chosen by RidmalChamod on 2026-11-28 (task B4, issue #15).

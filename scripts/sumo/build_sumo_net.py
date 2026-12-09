@@ -8,6 +8,8 @@ Outputs (git-ignored, regenerate any time)
   sim/sumo/<name>/<name>.rou.xml
   sim/sumo/<name>/<name>.sumocfg
 
+Network fixes: if sim/sumo/<name>/fixes.nod.xml exists, it is applied after the OSM import (docs/data.md section 1).
+
 Usage
   python scripts/sumo/build_sumo_net.py --name <area-name> [--lefthand] [--seed N] [--no-run]
 """
@@ -59,6 +61,18 @@ def main() -> None:
     if args.lefthand:
         netconvert.append("--lefthand")
     run(netconvert)
+
+    # Optional fixes (e.g. junctions that deadlock in SUMO): sim/sumo/<name>/fixes.nod.xml, see docs/data.md section 1
+    fixes = out_dir / "fixes.nod.xml"
+    if fixes.exists():
+        raw_net = out_dir / f"{args.name}.raw.net.xml"
+        net.replace(raw_net)
+        fix_cmd = ["netconvert", "-s", raw_net, "-n", fixes, "-o", net]
+        if args.lefthand:
+            fix_cmd.append("--lefthand")
+        run(fix_cmd)
+        raw_net.unlink()
+        print(f"[ok] applied {fixes.name}")
 
     random_trips = Path(sumo_home) / "tools" / "randomTrips.py"
     trips_cmd = [sys.executable, random_trips, "-n", net, "-o", trips, "-r", routes,
