@@ -35,6 +35,8 @@ sim/sumo/**/tripinfo*.xml
 sim/sumo/**/*.sumocfg
 # copy of sim/sumo/<area>/<area>.net.xml (Veins needs it next to the scenario)
 sim/omnetpp/**/*.net.xml
+# gNBs generated from the tower layout (scripts/sim/make_simu5g_cells.py)
+sim/omnetpp/**/generated/
 
 # OMNeT++ build output
 out/
