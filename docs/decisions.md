@@ -17,6 +17,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
+| [0009](#0009--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Proposed | 2026-12-09 |
 
 ---
 
@@ -431,6 +432,87 @@ changing the method.
   (OpenCelliD check: Dialog 3.9 sites/km² in the west half, [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population)).
 - The layout script (`scripts/sim/tower_layout.py`, task 1, #40) implements these rules and exports `towers_hetnet.csv` and `towers_uniform.csv`.
 - When accepted, mark 0004 as "Accepted" (values now set by 0008).
+
+---
+
+## 0009 — Antenna gain, noise and cell range expansion
+
+- **Status:** Proposed
+- **Date:** 2026-12-09
+- **Decided by:** RidmalChamod, with values proposed by Claude Code on request (teammates review it in the PR)
+
+### Context
+[0005](#0005--radio-model-and-parameters) kept four values at Simu5G defaults "until a source is confirmed": gNB antenna
+gain (macro 18 dBi, small cell 5 dBi), UE antenna gain 0 dBi, gNB noise figure 5 dB, cable loss 2 dB; thermal noise
+(−104.5 dBm) was not listed. The first Colombo HetNet run (task 2, #41, 2026-12-09; 84 cells near the route, no
+background load) showed the problem: **the ambulance was never served by a small cell**. A small cell's signal was
+~18 dB weaker than a macro's at the same distance (44 vs 49 dBm, 5 vs 18 dBi), so the small cells only added
+interference (DL SINR min −12.3 dB vs −3.6 dB in the uniform layout).
+
+How Simu5G v1.8.1 uses these values (checked in the code):
+- Received power = Tx power − path loss − cable loss + gNB gain + UE gain − sector pattern, computed with the **full**
+  Tx power on every resource block; SINR = that power ÷ (thermal noise + noise figure + interference).
+  So `thermalNoise` must be the noise over the **whole channel**.
+- Handover: the UE moves to the cell with the best beacon SINR if it beats the serving cell by a hysteresis of
+  (SINR ÷ 10) dB; there is no time-to-trigger and no per-cell offset.
+
+### What 3GPP uses
+| Item | Value | Source |
+|---|---|---|
+| gNB antenna (NR, UMa **and** UMi) | element gain 8 dBi; 10 elements per sector → 8 + 10·log10(10) = **18 dBi** | TR 38.901 v16.1.0 Table 7.3-1, Table 7.8-1 ("(M,N,P) = (10,1,1)") |
+| UE antenna | 1 element, isotropic (0 dBi) | TR 38.901 Table 7.8-1 |
+| LTE HetNet antennas | macro 15 dB incl. cable loss (46 dBm); pico 5 dB, omni (30 dBm) | TR 36.839 v11.1.0 Table 5.2.3.1; TR 36.814 Table A.2.1.1.2-3 |
+| Feeder (cable) loss | 2 dB (ITU scenarios) | TR 36.814 v9.0.0, Annex A.2.2 |
+| Handover offset / time-to-trigger | A3 offset −1 … 3 dB; TTT 40 … 480 ms | TR 36.839 Table 5.3.2.1 |
+| Cell range expansion (CRE) | bias of 4–6 dB *worsens* HetNet mobility unless macro interference is coordinated (eICIC) | TR 36.839 §5.5.6.2 |
+| Thermal noise density | −174 dBm/Hz (kT at 290 K) | physics; used by all 3GPP evaluations |
+
+Simu5G's 18 dBi macro default is exactly the TR 38.901 array; its 5 dBi small-cell value is the LTE omni pico
+(TR 36.814), which does not match our 3-sector UMi small sites (0005, 0008).
+
+### Options considered
+1. **Antenna gain.**
+   a. Keep Simu5G defaults (18 / 5 dBi) — LTE pico antenna on an NR 3-sector site; small cells never serve.
+   b. **TR 38.901: 18 dBi for macro and small cells** — the same standard as our path loss, powers and sectors.
+   c. TR 36.839 LTE HetNet (15 / 5 dB, cable loss included) — LTE, omni picos; does not match 0005.
+2. **CRE (handover bias towards small cells).**
+   a. **None (0 dB)** — no Simu5G change; TR 36.839 shows CRE without eICIC makes mobility worse.
+   b. 3–6 dB bias — more small-cell use; needs a Simu5G patch (a per-cell offset, like `cellIndividualOffset` in
+      TS 38.331) and more interference at the small-cell edge.
+3. **Thermal noise.** a. Keep −104.5 dBm (= kTB of ~9 MHz, a 10 MHz LTE carrier). b. **−101.4 dBm** = −174 dBm/Hz +
+   10·log10(51 RB × 12 × 30 kHz = 18.36 MHz), our simulated channel (0005).
+
+### Test (2026-12-09, HetNet, one run, no background load)
+Only the small-cell antenna gain changed (option 1a → 1b):
+
+| | 5 dBi (Simu5G default) | **18 dBi (TR 38.901)** |
+|---|---|---|
+| Small cells serving | never | 4 times: S10-3 1 s, S11-3 2 s, S21-3 6 s, **S21-2 50 s** (~11 % of the trip) |
+| Handovers | 13 | 19 (one ping-pong) |
+| DL SINR median / worst 5 % / min | 45.3 / 21.6 / −12.3 dB | 46.4 / 21.6 / −12.3 dB |
+| Packets lost at handovers (no X2) | 37 (0.29 %) | 46 (0.33 %) |
+
+### Decision (proposed)
+| Parameter | Value | Simu5G | Source |
+|---|---|---|---|
+| gNB antenna gain, macro and small cell | **18 dBi** | `antennGainEnB` (small cells: remove the 5 dBi override) | TR 38.901 Table 7.3-1, 7.8-1 |
+| UE antenna gain | 0 dBi (unchanged) | `antennaGainUe` | TR 38.901 Table 7.8-1 |
+| Cable loss | 2 dB (unchanged) | `cableLoss` | TR 36.814 A.2.2 |
+| gNB noise figure | 5 dB (unchanged) | `bsNoiseFigure` | Simu5G default; used only for the uplink, which our experiments do not measure |
+| Thermal noise | **−101.4 dBm** | `thermalNoise` | −174 dBm/Hz over 18.36 MHz |
+| CRE | **none (0 dB)** | — | TR 36.839 §5.5.6.2 |
+| Handover rule | Simu5G's (best SINR + hysteresis SINR/10, no TTT) | `hysteresisFactor = 10` | Simu5G default; differs from 3GPP A3 + TTT |
+
+### Consequences
+- `make_simu5g_cells.py` stops writing `antennGainEnB = 5dBi` for small cells; `omnetpp.ini` gets
+  `thermalNoise = -101.4dBm` (all channel models). Noise 3.1 dB higher lowers SNR slightly; SINR is mostly
+  interference-limited, so the effect is small.
+- Small cells now serve part of the trip, so HetNet vs uniform (EXP-002) compares two real layouts.
+- Short small-cell visits (1–2 s) appear: with Simu5G's rule (no time-to-trigger) these are optimistic or extra handovers.
+  State it as a limitation; a time-to-trigger patch is possible later if ping-pongs distort the results.
+- The SINR is still too high (median ~46 dB) because the cells carry no other traffic: background load is the next
+  step (TR 36.839 calibrates with 100 % cell load), and is a separate decision.
+- CRE stays possible as a later sensitivity experiment (needs a patch).
 
 ---
 
