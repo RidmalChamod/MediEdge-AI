@@ -67,6 +67,12 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 - First run: serving cell 1 → 2 → 1 → 2 → 3 (one ping-pong); delay 2.5 ms, 35–39 ms at each handover; loss 0.2 %. SINR is too high to trust (median 36.6 dB, max 90 dB: only 3 cells, almost no load).
 - Still open: EXP-002 (SINR check with the real towers; Simu5G defaults not covered by 0005, listed in the scenario README).
 
+### 2026-12-09 — Task 1: tower layout script (`Dilumi26`)
+- `scripts/sim/tower_layout.py` (#40): HetNet = 67 macro (UMa, 500 m hex grid) + 25 small cells (UMi, WorldPop ≥ P90),
+  3 sectors each → 92 sites / 276 cells; baseline = 67 sites / 201 cells. Macro density 4.2 sites/km² (OpenCelliD Dialog: 3.9).
+- Small-cell values proposed in [decision 0008](../decisions.md#0008--small-cell-layer-values); site lists and map in
+  [data.md §5](../data.md#5-tower-layout-synthetic-hetnet-sites). Task 2 (#41) can now use `towers_hetnet.csv`.
+
 ### 2026-12-08 — Member 3 joined (`samadhiniperera`)
 - Samadhini Perera joined the team. She does the Phase 0 catch-up (E1–E6) first; Phase 1 tasks stay with `RidmalChamod` and `Dilumi26`.
 

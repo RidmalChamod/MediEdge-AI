@@ -16,6 +16,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0005](#0005--radio-model-and-parameters) | Radio model and parameters | Accepted | 2026-11-29 |
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
+| [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
 
 ---
 
@@ -372,6 +373,64 @@ Problems with real Docker/Kubernetes in the main experiments:
 - Thesis: state that L2/L3 are simulated with measured timings and validated on a small testbed; the stand-in container is a
   limitation (the real service may differ in size and start-up time).
 - Answers open question 3 in [architecture.md](architecture/architecture.md#open-questions-for-this-version).
+
+---
+
+## 0008 — Small-cell layer values
+
+- **Status:** Proposed
+- **Date:** 2026-12-09
+- **Decided by:** Dilumi26 (teammates review it in the PR)
+
+### Context
+[0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) chose a HetNet layout (macro grid + small cells
+where population is high) but left four values open: sectors per site, the "high demand" threshold, the number of
+small cells, and the share of 4G-only sites. [0005](#0005--radio-model-and-parameters) fixed the macro grid
+(UMa, 500 m) and the small-cell type (UMi). The macro grid alone gives 67 sites × 3 sectors = 201 cells.
+
+WorldPop 2020 in the study area ([data.md §4](data.md#4-demand-data-worldpop-population)), summed into 250 m cells (256 cells; computed by the layout script):
+
+| Threshold (people/km²) | Cells above it | Share of all people in them |
+|---|---|---|
+| P75: 15,600 | 64 | 58 % |
+| P80: 18,200 | 52 | 51 % |
+| P85: 21,000 | 39 | 41 % |
+| **P90: 26,900** | **26** | **30 %** |
+| P95: 30,300 | 13 | 17 % |
+
+Total ~176,000 people; median 7,400/km², max 54,400/km².
+
+### Options considered
+1. **3GPP HetNet density:** 2–4 small cells per macro sector (3GPP TR 36.814) or 3 micro sites per macro site
+   (3GPP TR 38.913, dense urban). Standard, but ~220–900 small cells in our box: far too slow for Simu5G on our
+   laptops (Phase 1 risk), and spread everywhere instead of where people are.
+2. **Small cells only in population hotspots**, as in the 3GPP small-cell studies (3GPP TR 36.872: small cells
+   in hotspot areas). Threshold options:
+   - P75: over half the box gets small cells, so it is no longer a hotspot layer.
+   - **P90:** ~10 % of the area holding 30 % of the people.
+   - P95: only 13 cells; leaves out much of the dense north and north-east.
+
+### Decision
+| Value | Choice | Source |
+|---|---|---|
+| Sectors per site | 3 (macro and small cells) | [0005](#0005--radio-model-and-parameters), TR 38.901 Table 7.2-1 |
+| Hotspot threshold | 250 m cells with ≥ P90 population density (≈ 26,900 people/km²) | WorldPop 2020; own choice (table above) |
+| Small-cell spacing | ≥ 200 m between small cells | UMi ISD, TR 38.901 Table 7.2-1 |
+| Small cell to macro site | ≥ 75 m | TR 36.814 (minimum macro–pico distance) |
+| Number of small cells | At most one UMi site per hotspot cell, placed from the most populated cell down while the spacing rules hold: **25 small sites (75 cells)**; 1 hotspot cell skipped by the spacing rules | layout script |
+| 4G-only sites | 0 % (all sites 5G); the site list keeps a `tech` column so 5G gaps can be tested later | No public data on Dialog's 5G coverage (launched Dec 2025) |
+
+The threshold, spacing and 4G-only share are parameters of the layout script, so they can be changed without
+changing the method.
+
+### Consequences
+- Fewer small cells than the 3GPP HetNet studies: state as a limitation in the thesis; a denser layout (P75/P80)
+  can be run later as a sensitivity experiment.
+- Small cells follow night-time (residential) population, as in 0004.
+- Result: HetNet 92 sites / 276 cells (67 macro + 25 small); baseline 67 sites / 201 cells. Macro density 4.2 sites/km²
+  (OpenCelliD check: Dialog 3.9 sites/km² in the west half, [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population)).
+- The layout script (`scripts/sim/tower_layout.py`, task 1, #40) implements these rules and exports `towers_hetnet.csv` and `towers_uniform.csv`.
+- When accepted, mark 0004 as "Accepted" (values now set by 0008).
 
 ---
 
