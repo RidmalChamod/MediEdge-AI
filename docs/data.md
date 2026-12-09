@@ -191,3 +191,4 @@ depend on how completely volunteers mapped an area. Limitation: it shows where p
 | Date | Who | File | Notes |
 |---|---|---|---|
 | 2026-11-29 | RidmalChamod | `lka_ppp_2020_UNadj_constrained.tif` | Used for the comparison above; save in `data/raw/worldpop/` when the layout script is written (Phase 1) |
+| 2026-12-09 | Dilumi26 | `lka_ppp_2020_UNadj_constrained.tif` (2,596,492 bytes) | Saved in `data/raw/worldpop/` (git-ignored) for the tower layout script (Phase 1 task 1, #40) |
