@@ -201,6 +201,19 @@ make makefiles && make -j$(nproc) MODE=release
 Check: `git diff --stat` shows 3 files; `opp_featuretool list` shows `+ Simu5G_Cars`. Undo: `git checkout .`
 Remove the patch once Simu5G releases a fix for #316. The fix was shared upstream as a comment on the issue (2026-11-29).
 
+**2b. Patch: per-base-station radio values (needed for small cells)**
+In Simu5G v1.8.1 the UE computes its serving downlink with its *own* `scenario`, `nodebHeight` and `antennGainEnB`,
+so small cells (UMi, 10 m, decision 0005) were modelled like macro cells. Our patch makes the UE use the
+**transmitting gNB's** values, and the interference sum the interfering gNB's antenna gain
+([`sim/patches/simu5g-1.8.1-per-bs-radio.patch`](../sim/patches/simu5g-1.8.1-per-bs-radio.patch), 1 file + header, +34 lines):
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-per-bs-radio.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git diff --stat` now shows 5 files. Tested 2026-12-09: the task 2 test scenario (all macro) gives bit-identical
+results; UMa and UMi path loss match TR 38.901 Table 7.4.1-1 (0.00 dB) for LOS/NLOS at 50–400 m. *(RidmalChamod)*
+
 **3. Test: Simu5G's highway example with cars**
 ```bash
 VEINS=~/simulators/veins-5.4
