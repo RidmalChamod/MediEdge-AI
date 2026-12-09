@@ -214,6 +214,21 @@ cd src && make -j$(nproc) MODE=release
 Check: `git diff --stat` now shows 5 files. Tested 2026-12-09: the task 2 test scenario (all macro) gives bit-identical
 results; UMa and UMi path loss match TR 38.901 Table 7.4.1-1 (0.00 dB) for LOS/NLOS at 50–400 m. *(RidmalChamod)*
 
+**2c. Patch: X2 optional (needed for the tower-layout scenarios)**
+In Simu5G v1.8.1 a handover forwards the downlink over X2 and the new gNB waits for the End Marker relayed over X2.
+Without an X2 link the simulation crashes (*"Address contains no value"*) or the downlink is held forever, and
+X2 links to every neighbour make INET's network setup take many minutes. Our patch makes X2 optional
+([`sim/patches/simu5g-1.8.1-x2-optional.patch`](../sim/patches/simu5g-1.8.1-x2-optional.patch), 7 files, +48 lines):
+without an X2 link a handover has no data forwarding (the packets are dropped and counted in the scalar
+`droppedNoX2`) and no End Marker wait. It also adds `handoverToX2NeighboursOnly` (UE, default `false`, not used now).
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-x2-optional.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git diff --stat` now shows 12 files. Tested 2026-12-09: the task 2 test scenario (with X2) gives bit-identical
+results; `Hetnet` and `Uniform` (no X2) reach Gate 1 with 13 handovers and ~3 packets lost per handover. *(RidmalChamod)*
+
 **3. Test: Simu5G's highway example with cars**
 ```bash
 VEINS=~/simulators/veins-5.4
