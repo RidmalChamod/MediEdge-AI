@@ -18,6 +18,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Proposed | 2026-12-09 |
+| [0011](#0011--background-load-level) | Background load level | Proposed (level open) | 2026-12-10 |
 
 ---
 
@@ -513,6 +514,74 @@ Only the small-cell antenna gain changed (option 1a → 1b):
 - The SINR is still too high (median ~46 dB) because the cells carry no other traffic: background load is the next
   step (TR 36.839 calibrates with 100 % cell load), and is a separate decision.
 - CRE stays possible as a later sensitivity experiment (needs a patch).
+
+---
+
+## 0011 — Background load level
+
+- **Status:** Proposed (method proposed; **level open for the team**)
+- **Date:** 2026-12-10
+- **Decided by:** (team: RidmalChamod, Dilumi26, samadhiniperera), with the method and tests by Claude Code on request
+
+### Context
+Without other users the cells are empty: they send almost nothing, so they barely interfere and the ambulance's
+downlink SINR is ~46 dB (task 2, #41). Real Colombo cells carry traffic. Simu5G counts interference from another
+cell only on the resource blocks (RBs) that cell is using, so the load sets the interference. In our set-up it
+also sets competition: background users share the cell's scheduler with the ambulance.
+
+### What 3GPP uses
+| Item | Value | Source |
+|---|---|---|
+| Cell load in HetNet mobility studies | **100 %** (calibration) and 50 % | TR 36.839 v11.1.0 Table 5.3.2.1, Table 5.2.4.1 |
+| Definition of load | share of RBs in use | TR 36.839 Table 5.2.4.1, NOTE |
+
+### Options considered
+1. **Method.**
+   a. **Background UEs with constant traffic and a fixed channel quality (CQI 7)**: the load follows the traffic;
+      the ambulance keeps its real channel. Tested: the same load in every cell (±0.1 RB).
+   b. Background UEs with their real channel: the load jumps between ~10 % and ~80 % (busy cells lower each other's
+      CQI, which needs more RBs, which adds interference). Tested and rejected: not repeatable.
+   c. Simu5G background cells (`BackgroundScheduler`, interference only, no competition): not tested.
+2. **UEs per cell.** **3** (tested). More UEs cost run time, not load: 10 UEs took 359 s per 20 s simulated, 3 took 51 s.
+3. **Level** (packet size every 2 ms per background UE, 3 UEs per cell).
+   a. 0 %: fastest; unrealistic SINR.
+   b. ~30 % (900 B): light, off-peak.
+   c. ~50 % (1500 B): TR 36.839's lower level.
+   d. ~75 % (2400 B): closest to TR 36.839's 100 %; the ambulance's stream breaks down (see the test).
+   e. Two levels (e.g. 30 % and 75 %) as a sensitivity study: twice the runs.
+
+### Test (2026-12-10, full trip to Gate 1, one run each, method 1a, 3 UEs per cell)
+HetNet still with 5 dBi small cells (before [0010](#0010--antenna-gain-noise-and-cell-range-expansion)), so no
+small cell served the ambulance.
+
+| | No load (HetNet, 0010 test) | U30 (uniform) | U50 (uniform) | U80 (uniform) | H50 (HetNet) |
+|---|---|---|---|---|---|
+| Packet size | — | 900 B | 1500 B | 2400 B | 1500 B |
+| **RBs in use** (of 51) | ~0 % | 15.0 = **29 %** | 24.2 = **47 %** | 38.1 = **75 %** | 24.2 = **47 %** (all 84 cells) |
+| Ambulance SINR median / worst 5 % | 45.3 / 21.6 dB | 11.5 / −8.2 dB | 7.2 / −7.4 dB | 4.2 / −11.5 dB | 5.4 / −8.1 dB |
+| Handovers (ping-pong) | 13 | 13 (2) | 11 (0) | 18 (3) | 14 (1) |
+| Delay median / p99 | — | 2.5 / 11.5 ms | 3.5 / 36 ms | 4.0 ms / 27 s | 3.5 ms / 16 s |
+| Packets lost | 0.3 % | 7.3 % | 13.1 % | **44.5 %** | 8.7 % |
+| Run time (4 in parallel) | — | 36 min | 55 min | 82 min | 91 min |
+
+- RB use is linear in the packet size, so other levels can be set without a new calibration.
+- The RB use does not depend on the antenna gain (the background CQI is fixed), so it stays valid after 0010; the
+  ambulance's results will change.
+- At 75 % the ambulance's data waits up to 30 s. Simu5G's default scheduler (`MAXCI`, best channel first) serves the
+  background UEs (CQI 7) before the ambulance whenever its channel is worse. This is a likely cause, not yet checked.
+  The scheduler was not chosen in [0005](#0005--radio-model-and-parameters).
+
+### Decision (proposed)
+- Method 1a, 3 background UEs per cell (`make_simu5g_cells.py --bg-ues 3`): placed at random (seed 1) in each
+  cell's sector, 35–250 m from a macro, 10–100 m from a small cell.
+- **Level: to be chosen by the team** (option 3a–e). Set it as `packetSizeDl` in `omnetpp.ini` (now `ask`).
+
+### Consequences
+- EXP-002 runs use the chosen level; with load, a uniform trip takes ~23 min and a HetNet trip ~50 min run alone
+  (more at higher load).
+- Results must state the load, the method, and that background users take RBs from the ambulance.
+- Open point: the scheduler (Simu5G default `MAXCI`). Whether the ambulance gets priority over other users is a
+  design question for a later decision.
 
 ---
 
