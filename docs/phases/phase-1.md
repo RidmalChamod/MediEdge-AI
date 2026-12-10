@@ -67,6 +67,15 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 - [EXP-002](../experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform), 3 seeds per layout: SINR now realistic (median 8.6 dB Uniform, 3.9 dB HetNet); HetNet worse than Uniform (more interference, small cells serve ~10 % of the trip). Run time ~25 / ~50 min per trip.
 - Open: packet loss 5–39 % under load (radio decoding failures), too high to be realistic; investigate before task 4 (#43).
 
+### 2026-12-09 — Task 3: ambulance trips (`Dilumi26`)
+- `scripts/sumo/make_ambulance_trips.py` (#42): 30 WorldPop-weighted pickups per seed → Gate 1, bluelight ambulances,
+  background traffic at two levels. 3 seeds × 2 levels: **180/180 ambulances arrive**, 0 ambulance teleports,
+  median 3.1–3.2 min. Values proposed in [decision 0009](../decisions.md#0009--ambulance-trip-values);
+  details in [data.md §6](../data.md#6-ambulance-trips-sumo).
+- Found and fixed a SUMO deadlock at De Soysa (Lipton) Circus and Union Place (tiny roundabouts with traffic lights):
+  `sim/sumo/colombo/fixes.nod.xml`, applied by `build_sumo_net.py` ([data.md §1](../data.md#known-issues)).
+  **Everyone rebuilds the network once** (Windows and WSL).
+
 ### 2026-12-09 — Task 2: Simu5G Colombo scenario runs with 3 test gNBs (`RidmalChamod`, #41)
 - New scenario [`sim/omnetpp/colombo/`](../../sim/omnetpp/colombo/README.md): Simu5G + Veins on the Colombo SUMO network, decision 0005 values, one ambulance NW corner → Gate 1, light downlink stream.
 - 3 **test** gNBs placed by hand along the route (~1.5 km apart), until task 1 delivers the tower layout.

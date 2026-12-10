@@ -17,6 +17,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
+| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Proposed | 2026-12-09 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 
@@ -433,6 +434,61 @@ changing the method.
   (OpenCelliD check: Dialog 3.9 sites/km² in the west half, [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population)).
 - The layout script (`scripts/sim/tower_layout.py`, task 1, #40) implements these rules and exports `towers_hetnet.csv` and `towers_uniform.csv`.
 - When accepted, mark 0004 as "Accepted" (values now set by 0008).
+
+---
+
+## 0009 — Ambulance trip values
+
+- **Status:** Proposed
+- **Date:** 2026-12-09
+- **Decided by:** Dilumi26 (teammates review it in the PR)
+
+### Context
+Phase 1 task 3 ([#42](https://github.com/RidmalChamod/MediEdge-AI/issues/42)) generates the ambulance trips that
+task 4 turns into per-second 5G traces. Open values (phase-1 plan): number of trips and seeds, background traffic
+level, time of day, ambulance right of way. "Done when": all trips reach Gate 1 with no stuck vehicles.
+
+Measured with `scripts/sumo/make_ambulance_trips.py` on the Colombo network (after the Lipton Circus fix,
+[data.md §1](data.md#known-issues)), 30 trips × 3 seeds per level:
+
+| Background (one new car every …) | Cars | Background avg speed | Ambulances arrived | Ambulance travel (median, max) | Teleports |
+|---|---|---|---|---|---|
+| 4 s (3 seeds) | ~960 | 35 km/h | 90/90 | 3.1 min, 6.6 min | 1 (0.03 %) |
+| 2 s (3 seeds) | ~1,910 | 34.5 km/h | 90/90 | 3.2 min, 6.6 min | 4 (0.07 %) |
+| 1.5 s (seed 1) | ~2,500 | 34 km/h | 30/30 | 3.6 min, 7.1 min | 1 |
+| 1 s (seed 1) | ~3,640 | 32 km/h | 30/30 | 3.9 min, 7.0 min | 31 (jams) |
+
+Before the network fix, even 1 car / 4 s gave 108 teleports and one ambulance needed 32 min for 1 km.
+
+### Options considered
+- **Trips:** few (10) = too few for the decision engine; many (100+) = long Simu5G runs (task 4) on our laptops.
+- **Traffic level:** one level, or two (off-peak / peak). Above 1 car / 1.5 s the SUMO network starts to jam
+  (teleports), so heavier traffic is not usable.
+- **Right of way:** ambulance as a normal car, or SUMO's bluelight device (other cars make a rescue lane, the ambulance
+  may cross red lights slowly).
+
+### Decision
+| Value | Choice | Source / reason |
+|---|---|---|
+| Trips per seed | 30 (route to the gate ≥ 500 m) | Own choice: enough trips to compare, still fast in Simu5G |
+| Seeds | 3 (1, 2, 3): different pickups and traffic per seed | Common practice: repeat with different random seeds |
+| Pickups | Sampled from WorldPop 2020, weighted by population; snapped to the nearest road (≤ 300 m) | Patients live where people live ([data.md §4](data.md#4-demand-data-worldpop-population)) |
+| Departures | One ambulance every 60 s after a 600 s warm-up | Traffic is flowing when the first ambulance starts |
+| Traffic: off-peak | One new background car every 4 s (`--period 4`) | Real Colombo: ~22 km/h average traffic speed ([World Bank, *Sri Lanka: Toward an Urban Transport Strategy for Colombo*](https://documents1.worldbank.org/curated/en/476731468101389366/pdf/262970Colombo1UT1Strategy1final.pdf)); ~27 km/h off-peak on Galle Road (Ministry of Highways survey, quoted in the same literature). SUMO at this level: 35 km/h |
+| Traffic: peak (morning peak) | One new background car every 2 s (`--period 2`) | Real Colombo: 10–15 km/h in peak periods on main arterial roads ([World Bank, *Sri Lanka: Toward an Urban Transport Strategy for Colombo*](https://documents1.worldbank.org/curated/en/476731468101389366/pdf/262970Colombo1UT1Strategy1final.pdf)); ~14 km/h at peak on Galle Road. SUMO cannot reach this without jamming: 2 s is the heaviest level that still flows (34.5 km/h) |
+| Right of way | Bluelight device on (`has.bluelight.device`); may cross red at ≤ 20 km/h after waiting | The Motor Traffic Act defines *emergency service vehicles* (ambulance: red light) and exempts motor ambulances from speed limits on an emergency (s. 140; [Motor Traffic (Amendment) Act No. 18 of 2017](https://www.srilankalaw.lk/YearWisePdf/2017/18-2017_E.pdf)). No section requiring other drivers to give way was found; in practice ambulances pass red lights and drivers are asked to make way ([1990 Suwaseriya, FT.lk](https://www.ft.lk/news/1990-Suwaseriya-appeals-to-motorists-to-give-way-to-ambulances/56-722981)). SUMO docs "Emergency vehicles" |
+| "No stuck vehicles" | Every ambulance arrives, **0 ambulance teleports**, background teleports < 0.1 % | Measured: 0 ambulance teleports; 5 of 6 background teleports are sublane junction collisions, not stuck cars |
+
+### Consequences
+- 2 levels × 3 seeds × 30 trips = **180 ambulance trips** for task 4 (trace export).
+- **Background traffic is much faster than real Colombo traffic:** SUMO 34–35 km/h vs. ~22 km/h average and
+  10–15 km/h at peak on main roads (World Bank, above). The network jams above 1 car / 1.5 s instead of slowing
+  down. Peak and off-peak give almost the same ambulance travel times
+  (median 3.2 vs 3.1 min). State as a limitation; the 5G signal along a trip depends more on the route than on the
+  traffic level.
+- The bluelight device needs SUMO's sublane model (`lateral-resolution 0.8`): slower runs and a few junction collisions
+  between background cars (SUMO teleports one of them).
+- All values are script options, so other levels or more trips can be run later without changing the method.
 
 ---
 

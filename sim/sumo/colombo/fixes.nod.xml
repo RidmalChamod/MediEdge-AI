@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Network fixes for the Colombo SUMO network, applied by scripts/sumo/build_sumo_net.py after the OSM import
+  (netconvert -s colombo.net.xml -n fixes.nod.xml). See docs/data.md section 1, "Known issues".
+
+  De Soysa (Lipton) Circus and Union Place, ~300 m west of Gate 1, are mapped in OSM as two tiny roundabouts
+  (~30 m across) with traffic lights on their nodes. In SUMO, cars inside the ring wait at the lights and block
+  each other (deadlock): 108 teleports even in light traffic (task 3, #42). Each roundabout and the traffic-light
+  node next to it is joined into ONE junction with one traffic light. Only the 15 roundabout edges disappear;
+  all other edge IDs (including the Gate 1 edges) and the coordinates stay the same.
+
+  x / y: SUMO network coordinates (centre of the joined nodes). They must be given: without them netconvert
+  places the joined junction at an invalid y (-1073741824), which breaks the network boundary used by Veins.
+-->
+<nodes>
+    <!-- Union Place roundabout + traffic light 664420352 -->
+    <join nodes="13692124480 619732375 619732378 619732382 619732387 619732389 664420249 664420352" x="1702.88" y="2392.11"/>
+    <!-- De Soysa (Lipton) Circus roundabout + traffic light 2083191643 -->
+    <join nodes="13692201508 13692201509 619732393 619732410 619732438 619732442 619732443 646762530 2083191643" x="1802.11" y="2394.70"/>
+</nodes>
