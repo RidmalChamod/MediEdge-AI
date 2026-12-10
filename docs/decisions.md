@@ -12,12 +12,12 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0001](#0001--how-the-python-system-connects-to-the-simulators) | How the Python system connects to the simulators | Accepted | 2026-11-29 |
 | [0002](#0002--architecture-v31-as-the-working-draft) | Architecture v3.1 as the working draft | Accepted | 2026-11-26 |
 | [0003](#0003--study-area-4--4-km-box-around-the-national-hospital-colombo) | Study area: 4 × 4 km box around the National Hospital, Colombo | Accepted | 2026-11-28 |
-| [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values open) | 2026-11-29 |
+| [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) | Tower layout method: HetNet grid driven by population | Accepted (values in 0008) | 2026-11-29 |
 | [0005](#0005--radio-model-and-parameters) | Radio model and parameters | Accepted | 2026-11-29 |
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
-| [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
-| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Proposed | 2026-12-09 |
+| [0008](#0008--small-cell-layer-values) | Small-cell layer values | Accepted | 2026-12-10 |
+| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted | 2026-12-10 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 
@@ -158,7 +158,7 @@ Measured from OpenStreetMap roads (drivable roads, both directions) and the Open
 
 ## 0004 — Tower layout method: HetNet grid driven by population
 
-- **Status:** Accepted (method). Numbers still open, see below.
+- **Status:** Accepted (method). Numbers set by [0008](#0008--small-cell-layer-values) (accepted 2026-12-10).
 - **Date:** 2026-11-29
 - **Decided by:** RidmalChamod (teammates review it in the PR)
 
@@ -198,6 +198,8 @@ population = where people live; buildings depend on how completely volunteers ma
 OpenCelliD is used only as a density sanity check, not for positions.
 
 ### Still open (decide in Step 9 / Phase 1, with sources)
+All settled: macro spacing and small-cell type in [0005](#0005--radio-model-and-parameters), the rest in
+[0008](#0008--small-cell-layer-values) (accepted 2026-12-10).
 - Macro spacing and small-cell type (from the 3GPP scenario, decision Q4).
 - What counts as "high demand" (threshold) and how many small cells.
 - Share and placement of 4G-only sites (5G gaps).
@@ -381,9 +383,9 @@ Problems with real Docker/Kubernetes in the main experiments:
 
 ## 0008 — Small-cell layer values
 
-- **Status:** Proposed
-- **Date:** 2026-12-09
-- **Decided by:** Dilumi26 (teammates review it in the PR)
+- **Status:** Accepted
+- **Date:** 2026-12-09 (proposed); accepted 2026-12-10
+- **Decided by:** team (proposed by Dilumi26)
 
 ### Context
 [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) chose a HetNet layout (macro grid + small cells
@@ -439,9 +441,9 @@ changing the method.
 
 ## 0009 — Ambulance trip values
 
-- **Status:** Proposed
-- **Date:** 2026-12-09
-- **Decided by:** Dilumi26 (teammates review it in the PR)
+- **Status:** Accepted
+- **Date:** 2026-12-09 (proposed); accepted 2026-12-10
+- **Decided by:** team (proposed by Dilumi26)
 
 ### Context
 Phase 1 task 3 ([#42](https://github.com/RidmalChamod/MediEdge-AI/issues/42)) generates the ambulance trips that

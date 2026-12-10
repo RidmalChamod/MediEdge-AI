@@ -50,7 +50,7 @@ python scripts/sim/make_simu5g_cells.py --layout hetnet --bg-ues 3     # and --l
 ```
 Radio values: antenna gain, noise and cable loss in [decision 0010](../../../docs/decisions.md#0010--antenna-gain-noise-and-cell-range-expansion);
 background load ~50 % in [decision 0011](../../../docs/decisions.md#0011--background-load-level).
-One trip takes ~25 min (Uniform) or ~50 min (HetNet). Results: [EXP-002](../../../docs/experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform):
+One trip takes ~35 min (Uniform) or ~70 min (HetNet). Results: [EXP-002](../../../docs/experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform):
 SINR median 8.6 dB (Uniform) / 3.9 dB (HetNet).
 
 **Open:** packet loss of 5–39 % under load (radio decoding failures), too high to be realistic; to investigate before task 4.

@@ -64,7 +64,7 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 ### 2026-12-10 — Task 2: tower layout in Simu5G, EXP-002 (`RidmalChamod`, #41)
 - `scripts/sim/make_simu5g_cells.py` builds the Simu5G cells from the task 1 layout (HetNet 84 cells, Uniform 42, near the route), with background UEs for load; Simu5G patches 2b (per-gNB radio) and 2c (X2 optional) in [setup.md](../setup.md).
 - Decisions 0010 (18 dBi for all gNBs, thermal noise −101.4 dBm, no CRE) and 0011 (load ~50 %) accepted by the team.
-- [EXP-002](../experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform), 3 seeds per layout: SINR now realistic (median 8.6 dB Uniform, 3.9 dB HetNet); HetNet worse than Uniform (more interference, small cells serve ~10 % of the trip). Run time ~25 / ~50 min per trip.
+- [EXP-002](../experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform), 3 seeds per layout: SINR now realistic (median 8.6 dB Uniform, 3.9 dB HetNet); HetNet worse than Uniform (more interference, small cells serve ~10 % of the trip). Run time ~35 / ~70 min per trip.
 - Open: packet loss 5–39 % under load (radio decoding failures), too high to be realistic; investigate before task 4 (#43).
 
 ### 2026-12-09 — Task 3: ambulance trips (`Dilumi26`)

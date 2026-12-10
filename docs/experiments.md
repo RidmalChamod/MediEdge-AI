@@ -111,6 +111,8 @@ Commands (WSL, in `sim/omnetpp/colombo`, after `make_simu5g_cells.py --layout un
 scenario README. `--repeat=3` is needed: `omnetpp.ini` defines one repetition.
 Load = mean `avgServedBlocksDl` over all gNBs ÷ 51. Ping-pong = back to the previous cell within 2 s. Loss = packets
 not received of ~26,900 sent. Raw results: WSL `~/results/exp-002/{Uniform,Hetnet}/run-{0,1,2}.{sca,vec}` (not in git).
+SUMO network built before #51 (junction fix near Gate 1). With the fixed network the same seed gives a slightly
+different drive (same route and arrival time; SUMO's random driver variation changes), so reruns are not bit-identical.
 The analysis scripts are not in the repository yet (they become part of the task 4 export).
 
 ### Results
@@ -148,8 +150,8 @@ some short small-cell visits (S10-2, S21-3). It is not the scheduler starving th
    when the data is sent (busy neighbours change their RBs every TTI), and the handover rule (one beacon per second,
    no time-to-trigger) sometimes keeps the ambulance on a bad cell. **To investigate before task 4 (#43)**, whose
    traces would carry the same losses.
-4. **Run time:** ~25 min (uniform) and ~50 min (HetNet) per trip alone (estimated from 20 s test runs); with 3–4 runs
-   in parallel each took 41–138 min.
+4. **Run time:** ~35 min (uniform) and ~70 min (HetNet) per trip alone (HetNet: 60 s of the trip took 8 min on its
+   own, 2026-12-10; uniform has half the cells); with 3–4 runs in parallel each took 41–138 min.
    Fine for tens of trips; hundreds of trips (task 4) need parallel runs or several ambulances per run.
 
 ---
