@@ -17,7 +17,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
-| [0009](#0009--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Proposed | 2026-12-09 |
+| [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Proposed | 2026-12-09 |
 
 ---
 
@@ -435,7 +435,7 @@ changing the method.
 
 ---
 
-## 0009 — Antenna gain, noise and cell range expansion
+## 0010 — Antenna gain, noise and cell range expansion
 
 - **Status:** Proposed
 - **Date:** 2026-12-09
