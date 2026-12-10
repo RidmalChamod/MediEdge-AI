@@ -17,8 +17,8 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Proposed | 2026-12-09 |
-| [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Proposed | 2026-12-09 |
-| [0011](#0011--background-load-level) | Background load level | Proposed (level open) | 2026-12-10 |
+| [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
+| [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 
 ---
 
@@ -438,9 +438,9 @@ changing the method.
 
 ## 0010 — Antenna gain, noise and cell range expansion
 
-- **Status:** Proposed
-- **Date:** 2026-12-09
-- **Decided by:** RidmalChamod, with values proposed by Claude Code on request (teammates review it in the PR)
+- **Status:** Accepted
+- **Date:** 2026-12-09 (proposed); accepted 2026-12-10
+- **Decided by:** team: RidmalChamod, Dilumi26, samadhiniperera (values proposed by Claude Code on request)
 
 ### Context
 [0005](#0005--radio-model-and-parameters) kept four values at Simu5G defaults "until a source is confirmed": gNB antenna
@@ -493,7 +493,7 @@ Only the small-cell antenna gain changed (option 1a → 1b):
 | DL SINR median / worst 5 % / min | 45.3 / 21.6 / −12.3 dB | 46.4 / 21.6 / −12.3 dB |
 | Packets lost at handovers (no X2) | 37 (0.29 %) | 46 (0.33 %) |
 
-### Decision (proposed)
+### Decision
 | Parameter | Value | Simu5G | Source |
 |---|---|---|---|
 | gNB antenna gain, macro and small cell | **18 dBi** | `antennGainEnB` (small cells: remove the 5 dBi override) | TR 38.901 Table 7.3-1, 7.8-1 |
@@ -519,9 +519,9 @@ Only the small-cell antenna gain changed (option 1a → 1b):
 
 ## 0011 — Background load level
 
-- **Status:** Proposed (method proposed; **level open for the team**)
-- **Date:** 2026-12-10
-- **Decided by:** (team: RidmalChamod, Dilumi26, samadhiniperera), with the method and tests by Claude Code on request
+- **Status:** Accepted
+- **Date:** 2026-12-10 (proposed and accepted)
+- **Decided by:** team: RidmalChamod, Dilumi26, samadhiniperera (method and tests by Claude Code on request)
 
 ### Context
 Without other users the cells are empty: they send almost nothing, so they barely interfere and the ambulance's
@@ -571,10 +571,13 @@ small cell served the ambulance.
   background UEs (CQI 7) before the ambulance whenever its channel is worse. This is a likely cause, not yet checked.
   The scheduler was not chosen in [0005](#0005--radio-model-and-parameters).
 
-### Decision (proposed)
+### Decision
 - Method 1a, 3 background UEs per cell (`make_simu5g_cells.py --bg-ues 3`): placed at random (seed 1) in each
   cell's sector, 35–250 m from a macro, 10–100 m from a small cell.
-- **Level: to be chosen by the team** (option 3a–e). Set it as `packetSizeDl` in `omnetpp.ini` (now `ask`).
+- **Level: ~50 % of resource blocks (option 3c)**, `packetSizeDl = 1500B` in `omnetpp.ini`. Reasons: a level
+  TR 36.839 uses; the ambulance's stream still works, so the layouts (EXP-002) can be compared, while at ~75 % the
+  scheduler effect above dominates; one level keeps the run time manageable. ~75 % can be added later as a
+  sensitivity run once the scheduler question is decided.
 
 ### Consequences
 - EXP-002 runs use the chosen level; with load, a uniform trip takes ~23 min and a HetNet trip ~50 min run alone
