@@ -1,0 +1,140 @@
+diff --git a/src/simu5g/common/binder/Binder.h b/src/simu5g/common/binder/Binder.h
+index 6f9e296..4f43f43 100644
+--- a/src/simu5g/common/binder/Binder.h
++++ b/src/simu5g/common/binder/Binder.h
+@@ -467,6 +467,13 @@ class Binder : public cSimpleModule
+         return x2PeerAddress_[srcId][destId];
+     }
+ 
++    // MediEdge patch (X2-neighbour handover): true if srcId has an X2 link to destId
++    virtual bool hasX2Peer(X2NodeId srcId, X2NodeId destId) const
++    {
++        auto it = x2PeerAddress_.find(srcId);
++        return it != x2PeerAddress_.end() && it->second.find(destId) != it->second.end();
++    }
++
+     virtual void setX2PeerAddress(X2NodeId srcId, X2NodeId destId, inet::L3Address interfAddr)
+     {
+         x2PeerAddress_[srcId].insert({destId, interfAddr});
+diff --git a/src/simu5g/corenetwork/gtp/GtpUserX2.cc b/src/simu5g/corenetwork/gtp/GtpUserX2.cc
+index b94496e..505ed2a 100644
+--- a/src/simu5g/corenetwork/gtp/GtpUserX2.cc
++++ b/src/simu5g/corenetwork/gtp/GtpUserX2.cc
+@@ -73,6 +73,16 @@ void GtpUserX2::handleFromStack(Packet *pkt)
+     ASSERT(srcId != destId);
+     EV << "GtpUserX2::handleFromStack - Received a LteX2Message with destId[" << destId << "]" << endl;
+ 
++    // MediEdge patch (X2 optional): without an X2 link to the target, a handover has no data
++    // forwarding: the packet is dropped (and counted) instead of being sent to an empty address
++    if (!binder_->hasX2Peer(srcId, destId)) {
++        EV << "GtpUserX2::handleFromStack - no X2 link " << srcId << " -> " << destId
++           << ": handover without data forwarding, packet dropped" << endl;
++        numDroppedNoX2_++;
++        delete pkt;
++        return;
++    }
++
+     auto gtpMsg = makeGtpUserHeader(TEID_NONE, QFI_NONE, PDU_SESSION_CONTAINER_NONE, pkt->getDataLength());
+     // forwarded downlink goes on the downlink tunnel of its session at the target,
+     // a dual connectivity PDU on its bearer's tunnel at the peer for its direction
+@@ -100,6 +110,11 @@ void GtpUserX2::handleFromStack(Packet *pkt)
+     socket_.sendTo(pkt, peerAddress, tunnelPeerPort_);
+ }
+ 
++void GtpUserX2::finish()
++{
++    recordScalar("droppedNoX2", numDroppedNoX2_); // MediEdge patch (X2 optional)
++}
++
+ void GtpUserX2::handleFromUdp(Packet *pkt)
+ {
+     EV << "GtpUserX2::handleFromUdp - Decapsulating and sending to local connection." << endl;
+diff --git a/src/simu5g/corenetwork/gtp/GtpUserX2.h b/src/simu5g/corenetwork/gtp/GtpUserX2.h
+index 59c2528..6de0fa3 100644
+--- a/src/simu5g/corenetwork/gtp/GtpUserX2.h
++++ b/src/simu5g/corenetwork/gtp/GtpUserX2.h
+@@ -75,6 +75,10 @@ class GtpUserX2 : public cSimpleModule
+ 
+   protected:
+ 
++    // MediEdge patch (X2 optional): forwarded handover packets dropped because the target has no X2 link
++    long numDroppedNoX2_ = 0;
++    void finish() override;
++
+     int numInitStages() const override { return inet::NUM_INIT_STAGES; }
+     void initialize(int stage) override;
+     void handleMessage(inet::cMessage *msg) override;
+diff --git a/src/simu5g/stack/ip2nic/HandoverPacketHolderEnb.cc b/src/simu5g/stack/ip2nic/HandoverPacketHolderEnb.cc
+index 978d061..451177f 100644
+--- a/src/simu5g/stack/ip2nic/HandoverPacketHolderEnb.cc
++++ b/src/simu5g/stack/ip2nic/HandoverPacketHolderEnb.cc
+@@ -317,7 +317,10 @@ void HandoverPacketHolderEnb::switchDownlinkPath(MacNodeId ueLteId, MacNodeId ue
+     // In a handover, the old base station forwards the downlink it gets until the path
+     // switch, and relays the End Marker after it (TS 23.502 4.9.1.2.2). Otherwise
+     // nothing is forwarded, and a wait left over from an earlier handover is void.
+-    if (fromBaseStation != NODEID_NONE && fromBaseStation != nodeId_ && hoHolding_.find(ueId) != hoHolding_.end()) {
++    // MediEdge patch (X2 optional): wait for the End Marker only if the old base station can relay it,
++    // i.e. has an X2 link to this one; otherwise the held downlink would never be released
++    if (fromBaseStation != NODEID_NONE && fromBaseStation != nodeId_ && hoHolding_.find(ueId) != hoHolding_.end()
++        && binder_->hasX2Peer(fromBaseStation, nodeId_)) {
+         EV << NOW << " HandoverPacketHolder::switchDownlinkPath - the downlink of UE " << ueId << " comes here instead of eNB " << fromBaseStation << ", which relays the End Marker" << endl;
+         awaitingEndMarker_.insert(ueId);
+     }
+diff --git a/src/simu5g/stack/rrc/ConnectionControlUe.cc b/src/simu5g/stack/rrc/ConnectionControlUe.cc
+index 8e8dc35..b226c6b 100644
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.cc
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.cc
+@@ -54,6 +54,7 @@ void ConnectionControlUe::initialize(int stage)
+         handoverDetachmentTime_ = par("handoverDetachmentTime").doubleValue();
+         handoverAttachmentTime_ = par("handoverAttachmentTime").doubleValue();
+         hysteresisFactor_ = par("hysteresisFactor").doubleValue();
++        handoverToX2NeighboursOnly_ = par("handoverToX2NeighboursOnly").boolValue(); // MediEdge patch
+ 
+         if (par("minRssiDefault").boolValue())
+             minRssi_ = binder_->phyPisaData.minSnr();
+@@ -191,6 +192,16 @@ void ConnectionControlUe::beaconReceived(LteAirFrame *frame, UserControlInfo *lt
+     double rssi = phy_->computeReceivedBeaconPacketRssi(frame, lteInfo);
+     EV << "UE " << nodeId_ << " broadcast frame from " << lteInfo->getSourceId() << " with RSSI: " << rssi << " at " << simTime() << endl;
+ 
++    // MediEdge patch (X2-neighbour handover): like a gNB's neighbour relation table, only cells with an
++    // X2 link to the serving cell are handover candidates (Simu5G cannot forward data without X2)
++    if (handoverToX2NeighboursOnly_ && servingNodeId_ != NODEID_NONE && lteInfo->getSourceId() != servingNodeId_
++        && !binder_->hasX2Peer(servingNodeId_, lteInfo->getSourceId())) {
++        EV << "Beacon from " << lteInfo->getSourceId() << " ignored: not an X2 neighbour of serving cell "
++           << servingNodeId_ << endl;
++        delete frame;
++        return;
++    }
++
+     if (lteInfo->getSourceId() != servingNodeId_ && rssi < minRssi_) {
+         EV << "Signal from candidate too weak - minRssi[" << minRssi_ << "]" << endl;
+         delete frame;
+diff --git a/src/simu5g/stack/rrc/ConnectionControlUe.h b/src/simu5g/stack/rrc/ConnectionControlUe.h
+index 96f1cc6..3519673 100644
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.h
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.h
+@@ -157,6 +157,9 @@ class ConnectionControlUe : public ConnectionControlBase
+     /// connection control this one must coordinate with in DC scenarios.
+     bool hasOtherLeg() const { return otherConnectionControl_ != nullptr; }
+ 
++    // MediEdge patch (X2-neighbour handover)
++    bool handoverToX2NeighboursOnly_ = false;
++
+     // What this leg reports of itself when it connects to a base station
+     virtual UeCapabilities getCapabilities() const { return UeCapabilities(); }
+ 
+diff --git a/src/simu5g/stack/rrc/ConnectionControlUe.ned b/src/simu5g/stack/rrc/ConnectionControlUe.ned
+index b880f33..300b823 100644
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.ned
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.ned
+@@ -48,6 +48,10 @@ simple ConnectionControlUe like IConnectionControl
+ 
+         double hysteresisFactor = default(10);
+ 
++        // MediEdge patch (X2-neighbour handover): if true, hand over only to cells that have an X2 link
++        // to the serving cell (its neighbour list); beacons of other cells are ignored. Default off.
++        bool handoverToX2NeighboursOnly = default(false);
++
+         string binderModule = default("binder");
+         string macModule = default("^.^.mac");
+         string bearerManagementModule = default("^.bearerManagement");

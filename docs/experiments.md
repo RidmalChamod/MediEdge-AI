@@ -14,6 +14,7 @@ Starts being used from the phases that produce results.
 | ID | Name | Phase | Date | Result in one line |
 |---|---|---|---|---|
 | [EXP-001](#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) | Simu5G NR multicell example: handovers, SINR, delay | 0 | 2026-11-29 | Each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay, 58 % loss |
+| [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % is too high (radio decoding failures, open) |
 
 ---
 
@@ -76,6 +77,80 @@ Ping-pong = back to the previous cell within 2 s. Raw results stay in WSL under 
 **Lessons for running experiments**
 - Every run writes to `results/<config>` and **overwrites** the previous one (the Qtenv run of Step 3 overwrote the Cmdenv results). Always use `--result-dir=results/<experiment-name>`.
 - An earlier explanation, "high SINR because interference was off", was wrong: corrected in [decision 0005](decisions.md#0005--radio-model-and-parameters).
+
+---
+
+## EXP-002 — Colombo scenario: SINR with the real tower layout, HetNet vs uniform
+
+| | |
+|---|---|
+| **Date** | 2026-12-10 |
+| **Who** | RidmalChamod (runs and analysis by Claude Code on request) |
+| **Phase** | 1 (task 2, issue #41) |
+| **Git commit** | `402afc7` (branch `feat/41-exp-002`) |
+| **Architecture version** | v3.1 |
+| **Tools** | OMNeT++ 6.4.0, INET 4.7.0, Simu5G v1.8.1 + the 3 patches of [setup.md](setup.md) (steps 2, 2b, 2c), Veins 5.4, SUMO 1.28 |
+
+### Question
+With the task 1 tower layout and loaded cells, are the ambulance's SINR levels realistic (EXP-001 and the first
+Colombo run gave 37–47 dB)? How do the HetNet and the uniform macro layout compare for the ambulance?
+
+### Setup
+Scenario [`sim/omnetpp/colombo`](../sim/omnetpp/colombo/README.md): one ambulance, NW corner of the study area → Gate 1
+(545 s), light downlink stream 100 B every 20 ms (40 kbit/s, as EXP-001 "light"), no X2 (patch 2c).
+
+| | Uniform | HetNet |
+|---|---|---|
+| Cells (sites within 500 m of the route) | 42 macro (14 sites) | 42 macro + 42 small (28 sites) |
+| Radio | [0005](decisions.md#0005--radio-model-and-parameters), [0010](decisions.md#0010--antenna-gain-noise-and-cell-range-expansion): 18 dBi all gNBs, thermal noise −101.4 dBm, no CRE | same; small cells per [0008](decisions.md#0008--small-cell-layer-values) |
+| Load ([0011](decisions.md#0011--background-load-level)) | 3 background UEs per cell, 1500 B / 2 ms, fixed CQI 7 → **47 %** of RBs | same |
+| Seeds | 0, 1, 2 | 0, 1, 2 |
+
+Commands (WSL, in `sim/omnetpp/colombo`, after `make_simu5g_cells.py --layout uniform --bg-ues 3` and `--layout hetnet --bg-ues 3`):
+`opp_run -u Cmdenv -c Uniform -r 0..2 --repeat=3 --result-dir=<dir> ...` (and `-c Hetnet`), with `veins_launchd` as in the
+scenario README. `--repeat=3` is needed: `omnetpp.ini` defines one repetition.
+Load = mean `avgServedBlocksDl` over all gNBs ÷ 51. Ping-pong = back to the previous cell within 2 s. Loss = packets
+not received of ~26,900 sent. Raw results: WSL `~/results/exp-002/{Uniform,Hetnet}/run-{0,1,2}.{sca,vec}` (not in git).
+The analysis scripts are not in the repository yet (they become part of the task 4 export).
+
+### Results
+| | Uniform | HetNet |
+|---|---|---|
+| Time on small cells | — | **56 s (~10 % of the trip)**, 4–5 visits (S10, S11, S21), all seeds |
+| Handovers (ping-pong) | 13.3 (1.3) | 18.3 (1.7) |
+| DL SINR median (per seed) | **8.6 dB** (10.1 / 7.2 / 8.4) | **3.9 dB** (5.6 / 1.7 / 4.4) |
+| DL SINR worst 5 % | −6.7 dB | −8.5 dB |
+| Delay median / p99 | 2.8 ms / 0.13 s | 3.8 ms / 1.3 s |
+| **Packets lost** (per seed) | **20.8 %** (4.7 / 27.7 / 30.0) | **28.8 %** (22.8 / 39.2 / 24.6) |
+| Run time per trip (3–4 runs in parallel, laptop) | 41–79 min | 111–138 min |
+
+Earlier runs, same route (one seed each), for comparison:
+
+| Run | Load | SINR median | Loss |
+|---|---|---|---|
+| HetNet, 5 dBi small cells, no load (0010 test) | ~0 % | 45.3 dB | 0.3 % |
+| Uniform, 30 / 50 / 80 % load (0011 calibration) | 29 / 47 / 75 % | 11.5 / 7.2 / 4.2 dB | 7.3 / 13.1 / 44.5 % |
+
+**Where the packets are lost:** in gaps of 1–7 s in which the ambulance receives nothing. The gNB counters show
+**radio decoding failures**: a packet fails all 4 HARQ attempts (`maxHarqRtx = 3`) and is dropped. Per serving cell
+this happens to 0–16 % of packets in Uniform seed 0, but to 10–40 % in most cells of the other runs (up to 68 %), and to ~95 % on
+some short small-cell visits (S10-2, S21-3). It is not the scheduler starving the ambulance (that was the cause at
+75 % load).
+
+### Conclusion
+1. **SINR is now realistic:** median 4–10 dB with the real layout and 47 % load (was 37–47 dB). The SINR question
+   of #41 is answered.
+2. **HetNet is worse than uniform for the ambulance** at equal load: twice as many busy cells interfere, and the small
+   cells serve only ~10 % of the trip. This matches TR 36.839: small cells without interference coordination (eICIC)
+   mostly add interference. For the thesis: a denser network helps the ambulance only if the cells are coordinated.
+3. **The packet loss (5–39 %) is too high to be realistic** (real networks keep loss after HARQ well below 1 %) and
+   varies a lot between seeds. Likely causes, not yet checked: the channel quality the ambulance reports is out of date
+   when the data is sent (busy neighbours change their RBs every TTI), and the handover rule (one beacon per second,
+   no time-to-trigger) sometimes keeps the ambulance on a bad cell. **To investigate before task 4 (#43)**, whose
+   traces would carry the same losses.
+4. **Run time:** ~25 min (uniform) and ~50 min (HetNet) per trip alone (estimated from 20 s test runs); with 3–4 runs
+   in parallel each took 41–138 min.
+   Fine for tens of trips; hundreds of trips (task 4) need parallel runs or several ambulances per run.
 
 ---
 

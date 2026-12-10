@@ -61,6 +61,12 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-10 — Task 2: tower layout in Simu5G, EXP-002 (`RidmalChamod`, #41)
+- `scripts/sim/make_simu5g_cells.py` builds the Simu5G cells from the task 1 layout (HetNet 84 cells, Uniform 42, near the route), with background UEs for load; Simu5G patches 2b (per-gNB radio) and 2c (X2 optional) in [setup.md](../setup.md).
+- Decisions 0010 (18 dBi for all gNBs, thermal noise −101.4 dBm, no CRE) and 0011 (load ~50 %) accepted by the team.
+- [EXP-002](../experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform), 3 seeds per layout: SINR now realistic (median 8.6 dB Uniform, 3.9 dB HetNet); HetNet worse than Uniform (more interference, small cells serve ~10 % of the trip). Run time ~25 / ~50 min per trip.
+- Open: packet loss 5–39 % under load (radio decoding failures), too high to be realistic; investigate before task 4 (#43).
+
 ### 2026-12-09 — Task 3: ambulance trips (`Dilumi26`)
 - `scripts/sumo/make_ambulance_trips.py` (#42): 30 WorldPop-weighted pickups per seed → Gate 1, bluelight ambulances,
   background traffic at two levels. 3 seeds × 2 levels: **180/180 ambulances arrive**, 0 ambulance teleports,
@@ -69,6 +75,12 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 - Found and fixed a SUMO deadlock at De Soysa (Lipton) Circus and Union Place (tiny roundabouts with traffic lights):
   `sim/sumo/colombo/fixes.nod.xml`, applied by `build_sumo_net.py` ([data.md §1](../data.md#known-issues)).
   **Everyone rebuilds the network once** (Windows and WSL).
+
+### 2026-12-09 — Task 2: Simu5G Colombo scenario runs with 3 test gNBs (`RidmalChamod`, #41)
+- New scenario [`sim/omnetpp/colombo/`](../../sim/omnetpp/colombo/README.md): Simu5G + Veins on the Colombo SUMO network, decision 0005 values, one ambulance NW corner → Gate 1, light downlink stream.
+- 3 **test** gNBs placed by hand along the route (~1.5 km apart), until task 1 delivers the tower layout.
+- First run: serving cell 1 → 2 → 1 → 2 → 3 (one ping-pong); delay 2.5 ms, 35–39 ms at each handover; loss 0.2 %. SINR is too high to trust (median 36.6 dB, max 90 dB: only 3 cells, almost no load).
+- Still open: EXP-002 (SINR check with the real towers; Simu5G defaults not covered by 0005, listed in the scenario README).
 
 ### 2026-12-09 — Task 1: tower layout script (`Dilumi26`)
 - `scripts/sim/tower_layout.py` (#40): HetNet = 67 macro (UMa, 500 m hex grid) + 25 small cells (UMi, WorldPop ≥ P90),
