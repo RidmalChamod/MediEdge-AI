@@ -17,8 +17,8 @@ Per cell (values from the site list = decisions 0005 / 0008):
              (azimuth: clockwise from north; Simu5G: angle from +x towards +y, and OMNeT++ y points south)
   radio      UMa / UMi scenario and nodebHeight on the gNB's own channel model (needs the per-BS radio patch,
              docs/setup.md 2b); transmit power; small cells marked microCell
-  antenna    gain left at the Simu5G defaults (macro 18 dBi; small cells 5 dBi, Simu5G's micro default),
-             to be decided in EXP-002
+  antenna    gain 18 dBi for macro and small cells (Simu5G default antennGainEnB = TR 38.901; decision 0010),
+             so nothing is written
   load       --bg-ues N: N Simu5G background UEs per cell (default 0 = none), at random fixed positions in the
              cell's own sector (+-60 deg of the azimuth, uniform over the area, macro 35-250 m, small cell 10-100 m
              from the site). They use the cell's resource blocks, so they load it and interfere with neighbours.
@@ -48,7 +48,6 @@ ROUTE_FILE = SCENARIO_DIR / "ambulance.rou.xml"
 VEINS_MARGIN = 25.0      # TraCIScenarioManager.margin default (Veins 5.4)
 UE_HEIGHT = 1.5          # m, Simu5G ueHeight default = TR 38.901 UE height
 SIMU5G_SCENARIO = {"UMa": "URBAN_MACROCELL", "UMi": "URBAN_MICROCELL"}
-SMALL_CELL_GAIN_DBI = 5  # Simu5G antennGainMicro default (placeholder until EXP-002)
 # background UEs: distance from the site (m): min = TR 38.901 Table 7.2-1 minimum BS-UE distance (UMa 35 m,
 # UMi 10 m), max = half the inter-site distance (UMa 500 m, UMi 200 m); sector = +-60 deg (3 sectors per site)
 BG_UE_DIST = {"macro": (35.0, 250.0), "small": (10.0, 100.0)}
@@ -237,8 +236,6 @@ def main() -> None:
                 f"{g}.cellInfo.microCell = {'true' if c['type'] == 'small' else 'false'}",
                 f'{g}.cellularNic.channelModel[0].scenario = "{SIMU5G_SCENARIO[c["scenario"]]}"',
                 f"{g}.cellularNic.channelModel[0].nodebHeight = {c['height']:g}m"]
-        if c["type"] == "small":
-            ini.append(f"{g}.cellularNic.channelModel[0].antennGainEnB = {SMALL_CELL_GAIN_DBI}dBi")
         ini.append(f"{g}.numX2Apps = {len(peers[i])}")
         ini += [f'{g}.x2App[{k}].client.connectAddress = "gnb[{j}]%x2ppp{gj}"' for k, (j, gj) in enumerate(peers[i])]
         if args.bg_ues:
