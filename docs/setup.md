@@ -201,6 +201,34 @@ make makefiles && make -j$(nproc) MODE=release
 Check: `git diff --stat` shows 3 files; `opp_featuretool list` shows `+ Simu5G_Cars`. Undo: `git checkout .`
 Remove the patch once Simu5G releases a fix for #316. The fix was shared upstream as a comment on the issue (2026-11-29).
 
+**2b. Patch: per-base-station radio values (needed for small cells)**
+In Simu5G v1.8.1 the UE computes its serving downlink with its *own* `scenario`, `nodebHeight` and `antennGainEnB`,
+so small cells (UMi, 10 m, decision 0005) were modelled like macro cells. Our patch makes the UE use the
+**transmitting gNB's** values, and the interference sum the interfering gNB's antenna gain
+([`sim/patches/simu5g-1.8.1-per-bs-radio.patch`](../sim/patches/simu5g-1.8.1-per-bs-radio.patch), 1 file + header, +34 lines):
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-per-bs-radio.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git diff --stat` now shows 5 files. Tested 2026-12-09: the task 2 test scenario (all macro) gives bit-identical
+results; UMa and UMi path loss match TR 38.901 Table 7.4.1-1 (0.00 dB) for LOS/NLOS at 50–400 m. *(RidmalChamod)*
+
+**2c. Patch: X2 optional (needed for the tower-layout scenarios)**
+In Simu5G v1.8.1 a handover forwards the downlink over X2 and the new gNB waits for the End Marker relayed over X2.
+Without an X2 link the simulation crashes (*"Address contains no value"*) or the downlink is held forever, and
+X2 links to every neighbour make INET's network setup take many minutes. Our patch makes X2 optional
+([`sim/patches/simu5g-1.8.1-x2-optional.patch`](../sim/patches/simu5g-1.8.1-x2-optional.patch), 7 files, +48 lines):
+without an X2 link a handover has no data forwarding (the packets are dropped and counted in the scalar
+`droppedNoX2`) and no End Marker wait. It also adds `handoverToX2NeighboursOnly` (UE, default `false`, not used now).
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-x2-optional.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git diff --stat` now shows 12 files. Tested 2026-12-09: the task 2 test scenario (with X2) gives bit-identical
+results; `Hetnet` and `Uniform` (no X2) reach Gate 1 with 13 handovers and ~3 packets lost per handover. *(RidmalChamod)*
+
 **3. Test: Simu5G's highway example with cars**
 ```bash
 VEINS=~/simulators/veins-5.4

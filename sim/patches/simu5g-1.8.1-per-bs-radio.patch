@@ -1,0 +1,80 @@
+diff --git a/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.cc b/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.cc
+index cfeb2b7..9e9baf9 100644
+--- a/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.cc
++++ b/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.cc
+@@ -206,6 +206,11 @@ RadioLink StochasticChannelModel::linkFor(UserControlInfo *lteInfo)
+     if (link.dir == DL) {
+         link.noiseFigure = ueNoiseFigure_;    // dB
+         link.txAntennaGain = antennaGainEnB_; // dB
++        link.txId = eNbId;
++        link.txIsBaseStation = true;
++        link.dir = DL;
++        if (StochasticChannelModel *bsModel = txBaseStationModel(link))
++            link.txAntennaGain = bsModel->antennaGainEnB_; // MediEdge patch (per-BS radio)
+         link.rxAntennaGain = antennaGainUe_;  // dB
+         link.txIsBaseStation = true;
+         link.txId = eNbId;
+@@ -239,8 +244,27 @@ RadioLink StochasticChannelModel::linkFor(UserControlInfo *lteInfo)
+     return link;
+ }
+ 
++StochasticChannelModel *StochasticChannelModel::txBaseStationModel(const RadioLink& link)
++{
++    // MediEdge patch (per-BS radio)
++    if (link.dir != DL || !link.txIsBaseStation || link.txId == NODEID_NONE)
++        return nullptr;
++    auto *phy = dynamic_cast<PhyBase *>(binder_->getPhyByNodeId(link.txId));
++    if (phy == nullptr)
++        return nullptr;
++    auto *model = dynamic_cast<StochasticChannelModel *>(phy->getChannelModel(getCarrierFrequency()));
++    return (model == this) ? nullptr : model;
++}
++
+ double StochasticChannelModel::getAttenuation(const RadioLink& link)
+ {
++    // MediEdge patch (per-BS radio): path loss, LOS probability and shadowing spread
++    // come from the transmitting base station's model (its scenario and nodebHeight);
++    // the link state (LOS, shadowing, fading maps) stays in this model as before.
++    PathLossModel *ownPathLoss = pathLoss_;
++    if (StochasticChannelModel *bsModel = txBaseStationModel(link))
++        pathLoss_ = bsModel->pathLoss_;
++
+     // COMPUTE 3D and 2D DISTANCE between the two endpoints
+     double threeDimDistance = link.txCoord.distance(link.rxCoord);
+     double twoDimDistance = getTwoDimDistance(link.txCoord, link.rxCoord);
+@@ -272,6 +296,7 @@ double StochasticChannelModel::getAttenuation(const RadioLink& link)
+ 
+     EV << "StochasticChannelModel::getAttenuation - computed attenuation at distance " << threeDimDistance << " for eNB is " << attenuation << endl;
+ 
++    pathLoss_ = ownPathLoss; // MediEdge patch (per-BS radio)
+     return attenuation;
+ }
+ 
+@@ -1631,7 +1656,8 @@ bool StochasticChannelModel::computeDownlinkInterference(MacNodeId eNbId, MacNod
+         // else, antenna is omni-directional
+         //=============== END ANGULAR ATTENUATION =================
+ 
+-        double txPwr = enbInfo->txPwr - angularAtt - cableLoss_ + antennaGainEnB_ + antennaGainUe_;
++        // MediEdge patch (per-BS radio): antenna gain of the interfering base station
++        double txPwr = enbInfo->txPwr - angularAtt - cableLoss_ + interfChanModel->antennaGainEnB_ + antennaGainUe_;
+ 
+         unsigned int numBands = std::min(numBands_, interfChanModel->getNumBands());
+         EV << " - shared bands [" << numBands << "]" << endl;
+diff --git a/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.h b/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.h
+index 5bccb09..597f8b2 100644
+--- a/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.h
++++ b/src/simu5g/stack/phy/channelmodel/StochasticChannelModel.h
+@@ -230,6 +230,13 @@ class StochasticChannelModel : public ChannelModelBase
+      */
+     double getAttenuation(const RadioLink& link) override;
+ 
++    /**
++     * MediEdge patch (per-BS radio): for a downlink computed at the UE, returns the
++     * channel model of the transmitting base station, so that its own scenario,
++     * nodebHeight and antennGainEnB are used; nullptr if not applicable.
++     */
++    StochasticChannelModel *txBaseStationModel(const RadioLink& link);
++
+     /*
+      * Convenience overload for the cellular callers that still think in
+      * (UE, direction, remote coordinate) terms -- the interference helpers and
