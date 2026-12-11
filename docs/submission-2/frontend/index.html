@@ -3,30 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MediEdge AI prototype</title>
+<title>MediEdge AI</title>
+<meta name="theme-color" content="#C8102E">
 <meta name="claude:search" content="Clickable tablet prototype of the MediEdge AI app for SparkX Submission 2. One view for the ambulance crew (start work, emergency call, check the patient, patient care with an AI helper, call a hospital, notes, patient report) and one for the network control room (live replay of a simulated trip with mobile towers, AI servers, zero-break tower changes and analytics). White with red and black, or a black night theme; English, Sinhala and Tamil.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Sinhala:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<div class="wrap">
-  <header class="head">
-    <h1>MediEdge AI · clickable prototype</h1>
-    <p>SparkX '26 Submission 2. Choose a view on the tablet: the ambulance crew, or the network control room that watches the AI move between servers with no break.</p>
-  </header>
-  <div class="device"><div class="viewport" id="viewport"><div class="stage" id="stage"></div></div></div>
-  <div class="controls">
-    <div class="now" id="now"></div>
-    <button type="button" id="cBack">Back</button>
-    <button type="button" id="cRestart">Restart</button>
-    <label>Trip speed <select id="cSpeed" aria-label="Trip speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></label>
-    <select id="jump" aria-label="Jump to screen"></select>
-  </div>
-  <p class="note">Prototype with sample data: names, ID numbers, phone numbers and trip results are made up. The network view replays a sample simulated trip; the live link to SUMO + Simu5G is planned for Round 4. Sinhala and Tamil words are drafts for the team to check.</p>
-</div>
+<div class="viewport" id="viewport"><div class="stage" id="stage"></div></div>
+<div hidden aria-hidden="true"><div id="now"></div><button type="button" id="cBack"></button><button type="button" id="cRestart"></button><select id="cSpeed"><option value="2" selected>2</option></select><select id="jump"></select></div>
 <script src="js/i18n.js"></script>
+<script src="js/i18n-net.js"></script>
+<script src="js/i18n-net2.js"></script>
 <script src="js/data.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/netdata.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -5,18 +5,17 @@ Deadline: Fri 11 Dec 2026, 23:59 (Sri Lanka time) · Reviewed version: tag **`su
 
 | Item | Link / file |
 |---|---|
-| Clickable prototype (main link) | https://claude.ai/artifact/T7VCr1JEyUMv4tMVevi8kC |
-| Same prototype on GitHub Pages | https://ridmalchamod.github.io/MediEdge-AI/submission-2/frontend/ |
-| Figma design (editable screens) | https://www.figma.com/design/HKUQMVAXq4XUXZg4Rejmwd/?node-id=25-2 (page "v2 – MediEdge AI app") |
+| Clickable prototype (web app) | https://mediedgeai.vercel.app |
+| Figma design (editable screens) | https://www.figma.com/design/HKUQMVAXq4XUXZg4Rejmwd/?node-id=39-2 (page "v3 – Web app (final)") |
 | PDF (5 pages) | [`SparkX26_S2_TeamID.pdf`](SparkX26_S2_TeamID.pdf) |
-| Backup walkthrough | [`walkthrough/`](walkthrough/): 97 s video + 25 annotated screenshots |
+| Backup walkthrough | [`walkthrough/`](walkthrough/): 2-min captioned video + 30 annotated screenshots |
 | Prototype export | [`prototype-export/`](prototype-export/): ordered screen images + user flow diagram |
 | Prototype as HTML (source) | [`frontend/`](frontend/) |
 
 ## How to view (no sign-in needed)
 1. Open the clickable prototype link.
 2. Choose **I'm in the ambulance** and follow the buttons, or **I'm watching the network** and press **Play**.
-3. Under the tablet: **Back**, **Restart**, trip speed, and **Jump to** any screen.
+3. The gear button (Settings) changes language, text size, Day/Night, and switches between the two views.
 4. If the link does not open: download this folder and open `frontend/index.html` in Chrome, Edge or Firefox
    (works offline, no install), or see `prototype-export/` in order, or watch `walkthrough/`.
 
@@ -44,7 +43,7 @@ The user flow (start, decisions, error and alternative paths) is in `prototype-e
 | 08 | Add a note |
 | 09 | Patient report (sensor data can't be changed) |
 | 10 | Patient handed over |
-| N1–N3 | Network view: live trip, all trips, how it works |
+| N0–N6 | Network view: start a trip, live trip, behind the scenes, AI watchers, AI downtime, all trips, how it works |
 | L1–L3 | Care screen in Sinhala, Tamil and Night colours |
 | user-flow | Flow diagram (`.png`, `.svg`, Graphviz source `.dot`) |
 

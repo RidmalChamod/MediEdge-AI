@@ -4,15 +4,19 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const stage = $("#stage"), viewport = $("#viewport");
-const fit = () => { stage.style.transform = `scale(${viewport.clientWidth / 1280})`; };
+const fit = () => {
+  const w = window.innerWidth, h = window.innerHeight, k = Math.min(w / 1280, h / 800);
+  stage.style.width = (w / k) + "px"; stage.style.height = (h / k) + "px"; stage.style.transform = `scale(${k})`;
+};
+window.addEventListener("resize", fit);
 const ro = new ResizeObserver(fit); ro.observe(viewport); fit();
 
 /* ---------- state ---------- */
 const S = {
   view: "welcome", hist: [], lang: "en", theme: "light", size: "large", sound: "on", settings: false,
   staff: null, amb: null, sev: "sev2", oxyOk: true, hosp: 0, notes: [], log: [], chat: [],
-  trip: false, p: 0, speed: 2, ev: {}, alertOpen: false, alerts: 0, callFrom: "", callAt: 0, sent: false, toast: null,
-  dialog: null, tripStart: 0, sim: { t: 0, playing: false, speed: 10 }, tab: "live"
+  trip: false, p: 0, speed: 1, ev: {}, alertOpen: false, alerts: 0, callFrom: "", callAt: 0, sent: false, toast: null,
+  dialog: null, tripStart: 0, sim: { t: 0, playing: false, speed: 6, started: false, amb: "AMB-12", revK: -1, revAt: 0, revealing: false }, tab: "live"
 };
 const t = (k, vars) => { let s = (STR[S.lang] && STR[S.lang][k]) || STR.en[k] || k; if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]); return s; };
 const clock = () => { const d = new Date(2026, 11, 11, 10, 44); d.setSeconds(d.getSeconds() + Math.round(S.p * 600)); return d.toTimeString().slice(0, 5); };
@@ -193,34 +197,233 @@ V.done = () => `<div class="center">${I.ok().replace('class="ic"', 'class="ic" s
   </div><button class="btn" type="button" data-act="nexttrip" style="width:440px">${t("next_trip")}</button></div>`;
 
 /* ---------- network monitor ---------- */
-V.net = () => `<div class="tabs" role="tablist">${["live", "trips", "how"].map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t("tab_" + k)}</button>`).join("")}</div>${S.tab === "live" ? netLive() : S.tab === "trips" ? netTrips() : netHow()}`;
-function netLive() {
-  return `<div class="net">
-  <div class="kpis">
-    <div class="kpi good"><span>${t("k_down")}</span><b id="kDown">0 s</b><em style="font-size:.8em">${t("wout")}: <span id="kReact">0</span> s</em></div>
-    <div class="kpi good"><span>${t("k_ready")}</span><b id="kReady">0 / 0</b><em>target ≥ 95%</em></div>
-    <div class="kpi"><span>${t("k_waste")}</span><b id="kWaste">0</b><em>fewer is better</em></div>
-    <div class="kpi"><span>${t("k_next")}</span><b id="kNext">T2</b><em id="kProb">—</em></div>
-    <div class="player"><div class="row"><button class="play" type="button" data-act="simplay" id="simPlay">${S.sim.playing ? t("pause") : t("play")}</button>
-      <select class="select" id="simSpeed" style="height:44px;width:84px" aria-label="${t("speed")}">${[5, 10, 20].map(v => `<option value="${v}" ${S.sim.speed === v ? "selected" : ""}>${v}×</option>`).join("")}</select></div>
-      <input type="range" id="simSeek" min="0" max="${SIM.T}" step="1" value="${Math.round(S.sim.t)}" aria-label="Trip time"><div class="row2"><small id="simTime"></small><button type="button" data-act="simreset">${t("restart")}</button></div></div>
-  </div>
-  <div class="leftcol">
-    <div class="panel2 netmap"><h3>${t("map_t")}</h3><svg viewBox="0 0 740 300" id="netMap" preserveAspectRatio="xMidYMid meet"></svg><div class="src">${t("src")}</div></div>
-    <div class="panel2 chart"><h3>${t("sig_t")}<span class="muted">dBm</span></h3><svg viewBox="0 0 740 150" id="sigChart" preserveAspectRatio="none"></svg></div>
-  </div>
-  <div class="right">
-    <div class="panel2"><h3>${t("prep_t")}: <span id="prepWho">—</span></h3><div class="steps" id="steps"></div>
-      <h3 style="margin-top:14px">${t("cmp_t")}</h3><div class="cmp" id="cmp"></div></div>
-    <div class="panel2" style="display:flex;flex-direction:column;min-height:0"><h3>${t("log_t")}<span class="muted"><span class="sw">${t("live_soon")}</span></span></h3><div class="log" id="log"></div></div>
-  </div></div>`;
+/* ---------- network monitor (control room) ---------- */
+const NTABS = ["live", "health", "agents", "compare", "trips", "how"];
+V.net = () => `<div class="tabs" role="tablist">${NTABS.map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t("tab_" + k)}</button>`).join("")}</div>${
+  S.tab === "live" ? netLive() : S.tab === "health" ? netHealth() : S.tab === "agents" ? netAgents() : S.tab === "compare" ? netCompare() : S.tab === "trips" ? netTrips() : netHow()}`;
+const SIMTABS = ["live", "health", "agents"];
+const cap1 = x => x.charAt(0).toUpperCase() + x.slice(1);
+const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const WHO = { sys: ["System", "var(--sub)"], dec: ["Decision", "var(--info)"], k8s: ["Kubernetes", "var(--ink)"], med: ["Medical agent", "var(--red)"], net: ["Network agent", "var(--info)"], res: ["Resource agent", "var(--warn)"], coord: ["Coordinator", "var(--ok)"] };
+
+/* ---------- network view v4: trip setup, sequential decisions, timeline, AI watchers, other ways ---------- */
+const NFROM = [["borella", "Borella (north-west of the study area)", true], ["maradana", "Maradana", false], ["dematagoda", "Dematagoda", false], ["kirulapone", "Kirulapone", false]];
+const NTO = [["nhsl", "National Hospital · Accident Service (Gate 1)", true], ["sjgh", "Sri Jayewardenepura General Hospital", false], ["csth", "Colombo South Teaching Hospital", false]];
+
+function playerBar() {
+  const amb = DATA.ambulances.find(a => a.name === S.sim.amb) || DATA.ambulances[0];
+  const done = S.sim.t >= NET.T;
+  return `<div class="nbar2">
+    <div class="tripl"><span class="muted small">${t("watching")}</span><b>${amb.name} · Borella → National Hospital</b></div>
+    <div class="ctrl">
+      <button class="play" type="button" data-act="simplay" id="simPlay">${done ? t("again") : S.sim.playing ? t("pause") : t("cont")}</button>
+      <label class="muted small">${t("speed")} <select class="select" id="simSpeed">${[[3, t("sp_slow")], [6, t("sp_norm")], [12, t("sp_fast")]].map(([v, l]) => `<option value="${v}" ${S.sim.speed === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <button type="button" class="ghost" data-act="simstop">${t("stop_trip")}</button>
+    </div>
+    <div class="tprog"><div class="row"><small class="muted">${t("trip_prog")}</small><small id="simTime"></small></div><input type="range" id="simSeek" min="0" max="${NET.T}" step="1" value="${Math.round(S.sim.t)}" aria-label="Trip time"></div>
+    <div class="prio" id="prio"></div></div>
+    <div class="story2"><span class="lbl">${t("now_t")}</span><b id="story">—</b></div>`;
 }
+
+function netSetup() {
+  const sel = (id, list) => `<select class="select big" id="${id}">${list.map(([v, l, on]) => `<option value="${v}" ${on ? "" : "disabled"}>${l}${on ? "" : " · " + t("later")}</option>`).join("")}</select>`;
+  return `<div class="setup"><div class="panel2 sbox">
+    <h2>${t("setup_t")}</h2><p class="muted">${t("setup_d")}</p>
+    <label>${t("amb_l")}<select class="select big" id="simAmb">${DATA.ambulances.map(a => `<option value="${a.name}" ${a.name === S.sim.amb ? "selected" : ""}>${a.name} · ${a.id}</option>`).join("")}</select></label>
+    <label>${t("from_l")}${sel("simFrom", NFROM)}</label>
+    <label>${t("to_l")}${sel("simTo", NTO)}</label>
+    <button class="btn red big" type="button" data-act="simstart">▶ ${t("start_mon")}</button>
+    <p class="muted small">${t("one_route")}</p></div>
+    <div class="panel2 spre"><h3>${t("route_pre")}</h3><svg viewBox="0 0 387 413" id="preMap"></svg><p class="muted small">3.6 km · ~9.6 min · 6 ${t("tw_changes")}</p></div></div>`;
+}
+
+const needTrip = body => S.sim.started ? body() : netSetup();
+
+function netLive() {
+  return needTrip(() => `<div class="v4">${playerBar()}
+  <div class="v5main">
+    <div class="panel2 bigmap"><div class="mapcall" id="mapcall"></div><svg viewBox="0 0 387 413" id="netMap" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${t("map2_t")}"></svg>
+      <div class="legend"><span><i class="lr"></i>${t("lg_route")}</span><span><i class="lg"></i>${t("lg_serving")}</span><span><i class="la"></i>${t("lg_next")}</span><span><i class="lc"></i>${t("lg_comp")}</span><span><i class="lb"></i>${t("lg_copy")}</span></div></div>
+    <div class="v5right">
+      <div class="panel2 steps5" id="snext"></div>
+      <div class="panel2 tl"><div class="tlh"><b>${t("tl_t")}</b></div><div class="chips" id="tlchips"></div><svg viewBox="0 0 600 154" id="tlsvg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+  </div></div>`);
+}
+
+function netAgents() {
+  return needTrip(() => `<div class="v4">${playerBar()}
+  <div class="panel2 team"><p class="teamh">${t("w_short")}</p>
+    <div class="avs">
+      ${[["med", "w_pat", "♥", "var(--red)"], ["net", "w_sig", "📶", "var(--info)"], ["res", "w_comp", "🖥", "var(--warn)"]].map(([k, n, ic, c]) => `<div class="av" id="wn_${k}"><span class="face" style="background:${c}">${ic}</span><b>${t(n)}</b><div class="bubble" id="wb_${k}"></div></div>`).join("")}
+      <div class="avarrow">➜</div>
+      <div class="av lead" id="wn_coord"><span class="face" style="background:var(--ok)">★</span><b>${t("w_lead")}</b><div class="bubble" id="wb_coord"></div></div>
+    </div></div>
+  <div class="panel2 wlist"><h3>${t("w_did")}</h3><div id="wcases"></div></div>
+  </div>`);
+}
+
+function stepsFor(h, k, tt, n) {
+  const now = performance.now();
+  if (tt < h.pred) { S.sim.revealing = false; return { shown: 0 }; }
+  if (S.sim.revK !== k) { S.sim.revK = k; S.sim.revAt = now; }
+  const el = now - S.sim.revAt, STEP = 1800;
+  const shown = Math.min(3, Math.floor(el / STEP) + 1), think = el % STEP < 800 && Math.floor(el / STEP) < 3;
+  S.sim.revealing = shown < 3 || think;
+  return { shown, think };
+}
+
+function drawLive(tt, n, h, evs) {
+  const T = NET.T, amb = routeAt(tt / T), k = h ? NET.HO.indexOf(h) : -1;
+  const st = h ? stepsFor(h, k, tt, n) : { shown: 3 }, stg = h ? NET.stage(h, tt) : null;
+  const decided = h && st.shown === 3 && !st.think;
+  const copying = h && !h.same && decided && tt >= h.start && stg.i < 5, ready = h && !h.same && decided && stg.i === 5;
+  // ---------- map ----------
+  const P = id => { const s = SITE[id]; return PX(s[2], s[3]); };
+  let m = `<defs><marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--info)"/></marker></defs>`;
+  m += `<image href="img/colombo-roads.png" x="0" y="0" width="387" height="413" class="roads"/>`;
+  const done = Math.max(0, Math.min(1, tt / T)), cut = Math.max(1, Math.floor(done * (RPX.length - 1)) + 1);
+  m += `<polyline points="${RPX.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--red)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/>`;
+  m += `<polyline points="${[...RPX.slice(0, cut), amb].map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const hosp = PX(6.918915, 79.867364);
+  m += `<g transform="translate(${hosp[0] + 8},${hosp[1] - 4})"><rect width="22" height="22" rx="5" fill="var(--red)"/><rect x="8.5" y="3.5" width="5" height="15" fill="#fff"/><rect x="3.5" y="8.5" width="15" height="5" fill="#fff"/></g>`;
+  // towers and their computers
+  const aiAt = n.isWeak ? null : n.server.replace("E-", "");
+  const target = h && !h.same ? h.server.replace("E-", "") : null;
+  ROUTE_SITES.forEach(id => {
+    const [x, y] = P(id), serving = id === n.tower, isNext = h && id === h.to && st.shown >= 1 && !st.think;
+    const col = serving ? "var(--ok)" : isNext ? "var(--warn)" : "var(--sub)";
+    m += `<path d="M${x} ${y - 9}l7.5 13h-15z" fill="${serving || isNext ? col : "var(--bg)"}" stroke="${col}" stroke-width="2.2"/>`;
+    if (serving || isNext) m += `<text x="${x - 10}" y="${y - 10}" font-size="11" font-weight="700" fill="${col}" text-anchor="end">${id}${isNext ? " · " + Math.round(h.cands[0][1] * 100) + "%" : ""}</text>`;
+    if (serving && !n.isWeak) m += `<line x1="${x}" y1="${y}" x2="${amb[0]}" y2="${amb[1]}" stroke="var(--ok)" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+  });
+  const comp = (id, fill, txt, ring) => { const [x, y] = P(id); return `<g transform="translate(${x + 8},${y - 2})"><rect width="26" height="17" rx="4" fill="${fill}" stroke="var(--bg)" stroke-width="1.5"/><text x="13" y="12.5" font-size="9.5" font-weight="700" fill="#fff" text-anchor="middle">${txt}</text>${ring || ""}</g>`; };
+  if (aiAt && SITE[aiAt]) m += comp(aiAt, "var(--ok)", "AI");
+  if (target && decided) {
+    const [ax, ay] = aiAt ? P(aiAt) : amb, [bx, by] = P(target), mx = (ax + bx) / 2 + 30, my = (ay + by) / 2 - 10;
+    if (copying) m += `<path d="M${ax + 34} ${ay + 6} Q${mx} ${my} ${bx + 8} ${by + 4}" fill="none" stroke="var(--info)" stroke-width="2.5" stroke-dasharray="5 5" marker-end="url(#arw)" class="flow"/>`;
+    m += comp(target, ready ? "var(--info)" : copying ? "var(--info)" : "#9AA6BC", ready ? "✓" : copying ? Math.round(stg.f * 100) + "%" : "…");
+    if (h.spare && tt >= h.start) m += comp(h.spare, "#9AA6BC", stg.i === 5 ? "✓" : "…");
+  }
+  if (n.isWeak) m += `<circle cx="${amb[0]}" cy="${amb[1]}" r="24" fill="none" stroke="var(--warn)" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+  m += `<g transform="translate(${amb[0] - 14},${amb[1] - 10})"><rect width="28" height="20" rx="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/><rect x="11.5" y="4" width="5" height="12" fill="var(--red)"/><rect x="8" y="7.5" width="12" height="5" fill="var(--red)"/></g>`;
+  $("#netMap").innerHTML = m;
+  // callout on the map: one big sentence
+  let call;
+  if (!h) call = `✓ ${t("arrived")}`;
+  else if (n.isWeak) call = `⚠ ${t("c_weak")}`;
+  else if (tt < h.pred) call = `${t("c_conn", { a: n.tower })}`;
+  else if (!decided) call = `${t("c_think")}`;
+  else if (h.same) call = `✓ ${t("same_l", { a: h.server.replace("E-", "") })}`;
+  else if (tt < h.start) call = `${t("c_wait", { a: h.server.replace("E-", ""), s: Math.ceil(h.start - tt) })}`;
+  else if (copying) call = `${t("c_copy", { a: h.server.replace("E-", ""), p: Math.round(stg.f * 100) })}`;
+  else call = `✓ ${t("c_ready", { a: h.server.replace("E-", ""), s: h.margin })}`;
+  $("#mapcall").innerHTML = `<b>${call}</b>`;
+  // ---------- 4 steps, one short line each ----------
+  const box = $("#snext");
+  if (!h) { S.sim.revealing = false; box.innerHTML = `<div class="sdone">${I.ok()}<b>${t("arrived")}</b><span class="muted">6 ${t("tw_changes")} · ${t("o_never")}</span><button class="btn red" type="button" data-act="simstop">${t("another")}</button></div>`; }
+  else {
+    const mod = NET.MODELS[h.model], pr = NET.priority(h.start), srv = h.server.replace("E-", "");
+    const lines = [
+      [t("d1"), `${t("lg_tower")} ${h.to} · ${Math.round(h.cands[0][1] * 100)}% ${t("sure")}${h.spare ? ` (+ ${h.spare})` : ""}`],
+      [t("d2"), h.same ? t("same_s", { a: srv }) : `${t("comp_at")} ${srv} · ${h.servers[0][1]}% ${t("busyw")}`],
+      [t("d3"), h.same ? t("nocopy") : `${mod.name} (${t(pr)}) · ${t("start_w")} ${fmt(h.start)}`],
+      [t("d4"), ""],
+    ];
+    let html = `<div class="nxh"><span class="muted">${t("lg_next")} ${t("lg_tower").toLowerCase()}</span><b>${st.shown >= 1 && !(st.shown === 1 && st.think) ? h.to : "?"}</b><span class="cd">${fmt(Math.max(0, h.at - tt))}</span></div><ol class="s6">`;
+    lines.forEach(([title, text], i) => {
+      let state = "", body = "";
+      if (i < 3) {
+        if (st.shown > i + 1 || (st.shown === i + 1 && !st.think)) { state = "done"; body = text; }
+        else if (st.shown === i + 1) { state = "now"; body = `<span class="dots"></span>`; }
+      } else if (decided) {
+        if (h.same) { state = "done"; body = t("already"); }
+        else if (tt < h.start) { state = "now"; body = `${t("start_w")} ${fmt(h.start)}`; }
+        else if (stg.i < 5) { state = "now"; body = `<span class="pbar in"><i style="width:${stg.f * 100}%"></i></span>${Math.round(stg.f * 100)}%`; }
+        else { state = "done"; body = t("ready_early", { s: h.margin }); }
+      }
+      html += `<li class="${state}"><span class="sn">${state === "done" ? "✓" : i + 1}</span><b>${title}</b><span class="sv">${body}</span></li>`;
+    });
+    box.innerHTML = html + "</ol>";
+  }
+  // ---------- timeline ----------
+  const X = s => 4 + s / T * 592, cutT = tt;
+  const seg = (a, b, y, hgt, fill, label) => { if (a >= cutT) return ""; const bb = Math.min(b, cutT); return `<rect x="${X(a)}" y="${y}" width="${Math.max(0, X(bb) - X(a))}" height="${hgt}" rx="4" fill="${fill}"/>` + (X(bb) - X(a) > label.length * 6.6 + 8 ? `<text x="${X(a) + 6}" y="${y + hgt / 2 + 4.5}" font-size="11.5" font-weight="700" fill="#fff">${label}</text>` : ""); };
+  let g = `<text x="4" y="13" font-size="12" fill="var(--sub)" font-weight="700">${t("lane1")}</text><text x="4" y="63" font-size="12" fill="var(--sub)" font-weight="700">${t("lane2")}</text><text x="4" y="113" font-size="12" fill="var(--sub)" font-weight="700">${t("lane3")}</text>`;
+  [[0, 56, "M01"], [56, 178, "M09"], [178, 322, "M10"], [322, 348, "S21"], [348, 460, "M18"], [460, 540, "M25"], [540, 576, "M33"]].forEach(([a, b, id], i) => g += seg(a, b, 20, 24, i % 2 ? "#5B6472" : "#3F4652", id));
+  [[0, 56, "M01", "c"], [56, 178, "M09", "c"], [178, 244, "M10", "c"], [244, 302, "M10", "u"], [302, 322, "M10", "f"], [322, 356, "M18", "f"], [356, 380, "amb", "n"], [380, 460, "M18", "f"], [460, 540, "M25", "f"], [540, 576, "M33", "f"]]
+    .forEach(([a, b, id, md]) => g += seg(a, b, 70, 24, md === "n" ? "var(--warn)" : md === "u" ? "#4E9A68" : "var(--ok)", id === "amb" ? "Backup" : md === "u" ? "↑ " + t("m_full") : `${id} · ${md === "c" ? t("m_compact") : t("m_full")}`));
+  NET.HO.filter(x => !x.same).forEach(x => { g += seg(x.start, x.ready, 120, 22, "var(--info)", `→ ${x.server.replace("E-", "")}`); if (cutT >= x.ready) g += `<text x="${X(x.ready) + 3}" y="136" font-size="14" fill="var(--ok)" font-weight="700">✓</text>`; });
+  if (cutT >= 395) g += seg(395, 444, 140, 8, "#8AA4D6", "");
+  NET.HO.forEach(x => { if (x.at <= cutT) g += `<line x1="${X(x.at)}" y1="18" x2="${X(x.at)}" y2="150" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity=".55"/>`; });
+  g += `<rect x="${X(cutT)}" y="16" width="${Math.max(0, 596 - X(cutT))}" height="136" fill="var(--surf2)" opacity=".5"/><line x1="${X(cutT)}" y1="16" x2="${X(cutT)}" y2="152" stroke="var(--red)" stroke-width="2.5"/>`;
+  $("#tlsvg").innerHTML = g;
+  const dn = NET.HO.filter(x => tt >= x.at);
+  $("#tlchips").innerHTML = `<span class="tchip ok">${t("k_down")}: 0 s</span><span class="tchip">${t("today")}: ${dn.reduce((a, x) => a + NET.REACT[NET.HO.indexOf(x)], 0)} s</span><span class="tchip">${t("k_ready2")}: ${dn.filter(x => x.ready <= x.at).length}/${dn.length}</span><span class="tchip lg"><i style="background:var(--info)"></i>${t("lg_copy")}</span><span class="tchip lg"><i style="background:var(--warn)"></i>Backup</span>`;
+}
+
+const CASES = [
+  { t: 118, w: ["res"], ic: "🖥", saw: "Computer at M17 is busy", dec: "skip it, use M10", ok: () => true },
+  { t: 238, w: ["net", "res"], ic: "📶", saw: "Tower S21 is small and short", dec: "use the M18 computer for S21 and M18", ok: () => true },
+  { t: 242, w: ["med"], ic: "♥", saw: "Oxygen falling: patient critical", dec: "switch to the full model", ok: tt => tt >= 302 },
+  { t: 356, w: ["net"], ic: "📶", saw: "Weak signal", dec: "backup AI in the ambulance takes over", ok: tt => tt >= 380 },
+  { t: 386, w: ["res"], ic: "🖥", saw: "Computer at M26 is very busy", dec: "prepare M25 and M24 instead", ok: tt => tt >= 460 },
+  { t: 576, w: ["coord"], ic: "★", saw: "Trip done, all on time", dec: "score 94/100, saved for next trip", ok: () => true },
+];
+const BUB = { med: [[0, "Heartbeat and oxygen OK"], [242, "Oxygen falling!"], [302, "Patient on full model ✓"]], net: [[0, "Signal good"], [238, "S21 is a short stop"], [356, "Weak signal!"], [380, "Signal back ✓"]], res: [[0, "Computers OK"], [118, "M17 is busy"], [240, "S21 too small"], [386, "M26 is busy"]], coord: [[0, "All fine"], [118, "Skip M17"], [246, "Use M18 for both"], [244, "Full model now"], [356, "Backup AI on"], [386, "Prepare M25 + M24"], [576, "Score 94/100"]] };
+function drawAgents(tt) {
+  ["med", "net", "res", "coord"].forEach(k => {
+    const msgs = BUB[k].filter(([a]) => tt >= a).sort((a, b) => a[0] - b[0]), last = msgs[msgs.length - 1];
+    const fresh = last[0] > 0 && tt - last[0] < 25;
+    const el = $("#wn_" + k); if (el) { el.classList.toggle("act", fresh && !/✓/.test(last[1])); el.classList.toggle("good", fresh && /✓/.test(last[1])); }
+    const b = $("#wb_" + k); if (b) b.textContent = last[1];
+  });
+  const C = CASES.filter(c => tt >= c.t).reverse();
+  $("#wcases").innerHTML = C.length ? C.map((c, i) => `<div class="wrow ${i ? "old" : ""}"><time>${fmt(c.t)}</time><span class="wi">${c.ic}</span><span class="saw">${c.saw}</span><span class="arr">➜</span><span class="wi">★</span><span class="dec">${c.dec}</span><span class="res ${c.ok(tt) ? "okc" : "warnc"}">${c.ok(tt) ? "✓ " + t("w_fixed") : "… " + t("w_working")}</span></div>`).join("") : `<p class="muted">${t("w_none")}</p>`;
+}
+
+function netHealth() {
+  return needTrip(() => `<div class="v4">${playerBar()}<div class="v4h">
+  <div class="panel2"><h3>${t("h_t")}</h3><div id="layers" class="slayers"></div></div>
+  <div class="sright">
+    <div class="panel2"><h3>${t("lane_t")}<span class="muted" id="laneN"></span></h3><div class="lane" id="lane"></div></div>
+    <div class="panel2" id="nano"></div>
+    <div class="panel2"><h3>${t("srv_t")}</h3><div id="srv"></div></div>
+  </div></div></div>`);
+}
+
+const WATCH = [["med", "w_pat", "w_patd", "♥"], ["net", "w_sig", "w_sigd", "📶"], ["res", "w_comp", "w_compd", "🖥"]];
+function netCompare() {
+  const B = NET.BASELINES;
+  const mm = s => s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
+  const strip = b => {
+    let g = "";
+    NET.HO.forEach((h, i) => { const w = NET.REACT[i] * b.down / 256; if (w > 0) g += `<i style="left:${h.at / NET.T * 100}%;width:${w / NET.T * 100}%"></i>`; });
+    return `<div class="strip">${g}</div>`;
+  };
+  return `<div class="pad nc"><h2>${t("o_t")}</h2><p class="lead2">${t("o_d")}</p>
+  <div class="olegend"><span><i class="g"></i>${t("o_green")}</span><span><i class="r"></i>${t("o_red")}</span><span class="muted">| ${t("o_marks")}</span></div>
+  ${B.map(b => `<div class="orow ${b.ours ? "ours" : ""}"><div class="oname"><b>${b.ours ? "MediEdge AI (ours)" : b.name}</b><small class="muted">${b.what}</small></div>${strip(b)}<div class="onum"><b style="color:${b.down ? "var(--red)" : "var(--ok)"}">${b.down ? t("o_stops") + " " + mm(b.down) : t("o_never")}</b><small class="muted">${t("o_ready")}: ${b.ready}% · ${t("k_acc")}: ${b.acc}%</small></div></div>`).join("")}
+  <p class="muted small" style="margin-top:10px">${t("c_note")}</p></div>`;
+}
+
+/* ---------- drawing ---------- */
+function drawPre() {
+  const svg = $("#preMap"); if (!svg) return;
+  let m = `<image href="img/colombo-roads.png" x="0" y="0" width="387" height="413" class="roads"/><polyline points="${RPX.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const a = RPX[0], hp = PX(6.918915, 79.867364);
+  m += `<circle cx="${a[0]}" cy="${a[1]}" r="9" fill="var(--ink)"/><text x="${a[0] + 14}" y="${a[1] + 5}" font-size="15" font-weight="700" fill="var(--ink)">Start</text>`;
+  m += `<g transform="translate(${hp[0] + 6},${hp[1] - 2})"><rect width="24" height="24" rx="5" fill="var(--red)"/><rect x="9.5" y="4" width="5" height="16" fill="#fff"/><rect x="4" y="9.5" width="16" height="5" fill="#fff"/></g>`;
+  svg.innerHTML = m;
+}
+
+
 function netTrips() {
   const rows = TRIPS.map((r, i) => `<tr><td>${i + 1}. ${r[0]}</td><td>${r[1]} km</td><td>${r[2]}</td><td style="color:${r[3] ? "var(--red)" : "var(--ok)"};font-weight:700">${r[3]} s</td><td>${r[4]}%</td><td style="color:var(--red)">${r[5]} s</td></tr>`).join("");
   const ok = TRIPS.filter(r => r[3] === 0).length;
   return `<div class="pad" style="padding:18px 28px"><h2 style="font-size:1.6em">${t("tab_trips")}</h2><p class="lead">${t("trips_note")}</p>
   <div class="cmp" style="max-width:820px;margin:14px 0"><div class="bar"><span>Trips with 0 s break</span><div class="t"><i style="width:${ok / TRIPS.length * 100}%;background:var(--ok)"></i></div><b>${Math.round(ok / TRIPS.length * 100)}%</b></div>
-  <div class="bar"><span>Target</span><div class="t"><i style="width:95%;background:var(--ink)"></i></div><b>95%</b></div></div>
+  <div class="bar"><span>${t("tgt")}</span><div class="t"><i style="width:95%;background:var(--ink)"></i></div><b>95%</b></div></div>
   <div class="box" style="padding:6px 14px;overflow:auto"><table class="trips"><thead><tr><th>Trip</th><th>Distance</th><th>Tower changes</th><th>${t("with")}: break</th><th>${t("k_ready")}</th><th>${t("wout")}: break</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function netHow() {
@@ -230,75 +433,57 @@ function netHow() {
   <div class="box" style="margin-top:18px"><h3>${t("cmp_t")}</h3><div class="cmp"><div class="bar"><span>${t("with")}</span><div class="t"><i style="width:2%;background:var(--ok)"></i></div><b>0 s</b></div><div class="bar"><span>${t("wout")}</span><div class="t"><i style="width:100%;background:var(--red)"></i></div><b>25–67 s</b></div></div></div></div>`;
 }
 
-/* ---------- live network drawing ---------- */
-const MAPPTS = [[40, 275], [170, 250], [240, 185], [420, 160], [580, 130], [700, 95]];
-function mapPoint(f) { // f 0..1 along the route polyline
-  const seg = []; let L = 0; for (let i = 1; i < MAPPTS.length; i++) { const l = Math.hypot(MAPPTS[i][0] - MAPPTS[i - 1][0], MAPPTS[i][1] - MAPPTS[i - 1][1]); seg.push(l); L += l; }
-  let d = f * L; for (let i = 0; i < seg.length; i++) { if (d <= seg[i]) { const r = d / seg[i]; return [MAPPTS[i][0] + (MAPPTS[i + 1][0] - MAPPTS[i][0]) * r, MAPPTS[i][1] + (MAPPTS[i + 1][1] - MAPPTS[i][1]) * r]; } d -= seg[i]; }
-  return MAPPTS[MAPPTS.length - 1];
+/* ---------- map helpers (real Colombo coordinates) ---------- */
+const PX = (la, lo) => [(lo - 79.8529) / 0.0362 * 766, (6.9364 - la) / 0.0362 * 716];
+const RPX = GEO.route.map(p => PX(p[0], p[1]));
+const RCUM = [0]; for (let i = 1; i < RPX.length; i++) RCUM.push(RCUM[i - 1] + Math.hypot(RPX[i][0] - RPX[i - 1][0], RPX[i][1] - RPX[i - 1][1]));
+function routeAt(f) {
+  const d = Math.max(0, Math.min(1, f)) * RCUM[RCUM.length - 1];
+  for (let i = 1; i < RPX.length; i++) if (RCUM[i] >= d) { const r = (d - RCUM[i - 1]) / (RCUM[i] - RCUM[i - 1] || 1); return [RPX[i - 1][0] + (RPX[i][0] - RPX[i - 1][0]) * r, RPX[i - 1][1] + (RPX[i][1] - RPX[i - 1][1]) * r]; }
+  return RPX[RPX.length - 1];
 }
+const SITE = {}; GEO.sites.forEach(s => SITE[s[0]] = s);
+const ROUTE_SITES = ["M01", ...NET.HO.map(h => h.to)];
+
+/* ---------- draw (called every tick while a sim tab is open) ---------- */
 function drawNet() {
-  if (S.view !== "net" || S.tab !== "live") return;
-  const tt = S.sim.t, T = SIM.T, k = SIM.serving(tt), next = SIM.ho[k] || null;
-  const weak = tt > SIM.weak[0] && tt < SIM.weak[1];
-  const amb = mapPoint(tt / T);
-  let m = `<rect width="740" height="300" rx="10" fill="var(--bg)"/>`;
-  for (let i = 1; i < 6; i++) m += `<line x1="0" y1="${i * 50}" x2="740" y2="${i * 50 - 14}" stroke="var(--line)" stroke-width="5" opacity=".6"/>`;
-  m += `<polyline points="${MAPPTS.map(p => p.join(",")).join(" ")}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
-  SIM.towers.forEach((tw, i) => {
-    const [x, y] = mapPoint(tw.f), ox = i % 2 ? 0 : 0, ty = y - 58;
-    const serving = i === k, isNext = next && i === k + 1;
-    const ready = isNext && tt >= next.ready;
-    m += `<circle cx="${x}" cy="${ty + 30}" r="${serving ? 70 : 52}" fill="${serving ? "var(--ok)" : "var(--ink)"}" opacity="${serving ? .1 : .04}"/>`;
-    m += `<path d="M${x} ${ty} l-10 32 h20z" fill="none" stroke="${serving ? "var(--ok)" : "var(--ink)"}" stroke-width="3"/><circle cx="${x}" cy="${ty - 2}" r="5" fill="${serving ? "var(--ok)" : "var(--ink)"}"/>`;
-    m += `<text x="${x}" y="${ty - 12}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${tw.name}</text>`;
-    const sx = x + 16, sy = ty + 6, col = serving ? "var(--ok)" : ready ? "var(--ok)" : isNext && tt >= next.ts ? "var(--warn)" : "var(--line)";
-    m += `<rect x="${sx}" y="${sy}" width="34" height="26" rx="5" fill="var(--surf)" stroke="${col}" stroke-width="3"/><text x="${sx + 17}" y="${sy + 18}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${i === 3 ? "E4-b" : tw.server}</text>`;
-    if (serving && !weak) m += `<line x1="${x}" y1="${ty + 32}" x2="${amb[0]}" y2="${amb[1]}" stroke="var(--ok)" stroke-width="2.5" stroke-dasharray="5 5"/>`;
-  });
-  m += `<g transform="translate(${amb[0] - 16},${amb[1] - 11})"><rect width="32" height="22" rx="5" fill="var(--ink)"/><rect x="12" y="4" width="8" height="14" fill="var(--red)"/><rect x="9" y="7" width="14" height="8" fill="var(--red)"/></g>`;
-  if (weak) m += `<text x="${amb[0]}" y="${amb[1] + 34}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn)">Weak 5G · on-board AI</text>`;
-  $("#netMap").innerHTML = m;
-
-  // signal chart: all towers over the trip, cursor at now
-  let c = ""; const X = v => v / T * 740, Y = v => 10 + (-55 - v) / 55 * 130;
-  for (let i = 0; i < 6; i++) { let d = ""; for (let s = 0; s <= T; s += 6) d += `${s ? "L" : "M"}${X(s).toFixed(1)},${Y(SIM.rsrp(i, s)).toFixed(1)} `; c += `<path d="${d}" fill="none" stroke="${i === k ? "var(--ok)" : next && i === k + 1 ? "var(--warn)" : "var(--sub)"}" stroke-width="${i === k || (next && i === k + 1) ? 3 : 1.5}" opacity="${i === k || (next && i === k + 1) ? 1 : .45}"/>`; }
-  SIM.ho.forEach(h => c += `<line x1="${X(h.th)}" y1="0" x2="${X(h.th)}" y2="150" stroke="var(--line)" stroke-dasharray="3 4"/>`);
-  c += `<rect x="${X(SIM.weak[0])}" y="0" width="${X(SIM.weak[1]) - X(SIM.weak[0])}" height="150" fill="var(--warn)" opacity=".12"/>`;
-  c += `<line x1="${X(tt)}" y1="0" x2="${X(tt)}" y2="150" stroke="var(--red)" stroke-width="2.5"/>`;
-  $("#sigChart").innerHTML = c;
-
-  // KPIs
-  const done = SIM.ho.filter(h => tt >= h.th);
-  $("#kDown").textContent = "0 s";
-  $("#kReact").textContent = done.reduce((a, h) => a + h.d, 0);
-  $("#kReady").textContent = `${done.filter(h => h.ready <= h.th).length} / ${done.length}`;
-  $("#kWaste").textContent = tt >= 392 ? 1 : 0;
-  if (next) {
-    const prob = tt >= next.ts ? Math.min(.96, .62 + (tt - next.ts) / (next.th - next.ts) * .34) : Math.max(.2, .6 - (next.ts - tt) / 120 * .4);
-    $("#kNext").textContent = next.to; $("#kProb").textContent = `${Math.round(prob * 100)}% sure`;
-  } else { $("#kNext").textContent = "—"; $("#kProb").textContent = "Arrived"; }
-  $("#simTime").textContent = `${fmt(tt)} / ${fmt(T)}`;
-  $("#simSeek").value = Math.round(tt);
-
-  // preparation steps for the next server
-  if (next) {
-    $("#prepWho").textContent = `${next.server} (for ${next.to})`;
-    const prog = Math.max(0, Math.min(1, (tt - next.ts) / next.d)), cuts = [.4, .75, 1];
-    const parts = [["p_copy", 0, .4], ["p_load", .4, .75], ["p_warm", .75, 1]];
-    let h = parts.map(([k2, a, b]) => { const f = Math.max(0, Math.min(1, (prog - a) / (b - a))); return `<div class="step ${f >= 1 ? "done" : f > 0 ? "now" : ""}">${t(k2)}<i style="width:${f * 100}%"></i></div>`; }).join("");
-    h += `<div class="step ${prog >= 1 ? "done" : ""}">${t("p_ready")} ${prog >= 1 ? "✓" : ""}<i style="width:${prog >= 1 ? 100 : 0}%"></i></div>`;
-    $("#steps").innerHTML = h;
-  } else { $("#prepWho").textContent = "—"; $("#steps").innerHTML = `<div class="step done" style="grid-column:1/-1">${t("p_ready")} ✓</div>`; }
-
-  // comparison bars for finished tower changes
-  $("#cmp").innerHTML = SIM.ho.map(h => { const fin = tt >= h.th; return `<div class="bar"><span>${h.from} → ${h.to}</span><div class="t"><i style="width:${fin ? h.d / 67 * 100 : 0}%;background:var(--red)"></i></div><b>${fin ? h.d + " s" : "…"}</b></div>`; }).join("") +
-    `<div class="muted" style="font-size:.85em">Red = break without MediEdge AI. With MediEdge AI every change: <b style="color:var(--ok)">0 s</b>.</div>`;
-
-  // event log (newest first)
-  $("#log").innerHTML = SIM.ev.filter(e => e.t <= tt).reverse().map(e => `<div class="ev ${e.type}"><time>${fmt(e.t)}</time><span>${esc(e.text)}</span></div>`).join("");
+  if (S.view !== "net" || !SIMTABS.includes(S.tab)) return;
+  if (!S.sim.started) { drawPre(); return; }
+  const tt = S.sim.t, T = NET.T, n = NET.now(tt), h = n.next;
+  // shared bar
+  $("#simTime").textContent = `${fmt(tt)} / ${fmt(T)}`; $("#simSeek").value = Math.round(tt);
+  const evs = NET.EV.filter(e => e.t <= tt);
+  const lastSys = [...evs].reverse().find(e => ["sys", "dec", "k8s"].includes(e.who) || e.kind !== "info");
+  $("#story").textContent = tt >= T ? NET.EV[NET.EV.length - 2].text : lastSys ? lastSys.text : "";
+  const prC = { Critical: "var(--red)", High: "var(--warn)" }[n.pr] || "var(--info)";
+  $("#prio").innerHTML = `<span class="muted small">${t("prio")}</span><b style="color:${prC}">${t(n.pr)}</b><small class="muted">${t("model")}: ${NET.MODELS[n.model].name}</small>`;
+  if (S.tab === "live") drawLive(tt, n, h, evs);
+  if (S.tab === "health") drawHealth(tt, n);
+  if (S.tab === "agents") drawAgents(tt);
 }
-const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+const LIC = { L0: "🚑", L1: "📶", L2: "📦", L3: "🧭", L4: "🧠", L5: "💬" };
+function drawHealth(tt, n) {
+  const r = NET.rsrp(tt), lane = NET.prb(tt), h = n.next;
+  const busy = NET.HO.some(x => !x.same && tt >= x.start && tt < x.ready) || n.upgrading;
+  const agentsBusy = NET.EV.some(e => ["med", "net", "res", "coord"].includes(e.who) && e.t <= tt && tt - e.t < 20);
+  const L = [
+    ["L5", "L5", agentsBusy ? "warn" : "ok", agentsBusy ? "Giving advice" : "Watching"],
+    ["L4", "L4", "ok", h ? `Planning tower ${h.to}` : "Done"],
+    ["L3", "L3", busy ? "warn" : "ok", busy ? "Getting AI ready" : "All fine"],
+    ["L2", "L2", "ok", NET.MODELS[n.model].name],
+    ["L1", "L1", n.isWeak ? "warn" : "ok", n.isWeak ? "Weak signal" : `Tower ${n.tower} · ${r.s > -85 ? "strong" : r.s > -100 ? "good" : "fair"} signal`],
+    ["L0", "L0", "ok", `${Math.round(tt / NET.T * NET.KM * 10) / 10} / ${NET.KM} km`],
+  ];
+  $("#layers").innerHTML = L.map(([id, nm, st, val]) => `<div class="layer ${st}"><span class="lid">${LIC[id]}</span><b>${t(nm)}</b><span class="lval">${val}</span><span class="dot ${st}"></span></div>`).join("");
+  $("#laneN").textContent = `${lane} / 15 ${t("in_use")}`;
+  $("#lane").innerHTML = Array.from({ length: 15 }, (_, i) => `<i class="${i < lane ? (n.isWeak ? "w" : "u") : ""}"></i>`).join("");
+  $("#nano").innerHTML = `<div class="nanoin">${n.isWeak ? I.warn() : I.ok("var(--sub)")}<div><b>${t("nano_t")}</b><div class="${n.isWeak ? "warnc" : "muted"}">${n.isWeak ? t("nano_on") : t("nano_off")}</div></div></div>`;
+  const rows = NET.SERVERS.map(id => [id, NET.serverState(id, tt)]).filter(([, s]) => s.st !== "Idle" && s.st !== "Standby");
+  $("#srv").innerHTML = rows.length ? `<table class="srvt"><tbody>${rows.map(([id, s]) => { const c = /Serving/.test(s.st) ? "ok" : /Prepar|Upgrad|Waiting/.test(s.st) ? "warn" : /Ready/.test(s.st) ? "info" : "red"; return `<tr><td><b>${id.replace("E-", t("lg_tower") + " ")}</b></td><td><span class="tag ${c}">${s.st}</span></td><td class="g"><div class="pb"><i style="width:${s.gpu}%;background:${s.gpu > 85 ? "var(--red)" : "var(--ok)"}"></i></div></td><td>${s.gpu}% ${t("busyw")}</td></tr>`; }).join("")}</tbody></table>` : "";
+}
+
+
 
 /* ---------- live crew screen updates ---------- */
 const vit = { hr: 112, ox: 96 };
@@ -339,7 +524,7 @@ function updateCare() {
       <div class="row" style="margin-top:18px"><button class="btn dark" type="button" data-act="seen" style="width:420px">${t("seen")}</button><button class="btn" type="button" data-act="callhosp" style="width:420px">${I.phone()}${t("d_call")}</button></div></div></div>`;
     setTimeout(() => { const b = $("#alertSlot .btn"); b && b.focus(); }, 50);
   } else if (!S.alertOpen && slot) slot.innerHTML = "";
-  const ts = $("#toastSlot"); if (ts) ts.innerHTML = S.toast ? `<div class="toastx" role="status">${esc(S.toast)}</div>` : "";
+  const ts = $("#toastSlot"); if (ts) ts.innerHTML = S.toast ? `<div class="toastx" role="status"><span>${esc(S.toast)}</span><button type="button" class="tclose" data-act="closetoast" aria-label="Close">OK</button></div>` : "";
 }
 
 /* ---------- one clock for the trip and the network replay ---------- */
@@ -355,11 +540,12 @@ setInterval(() => {
     if (S.p >= .42 && !S.ev.alert) { S.ev.alert = 1; vit.ox = 87; S.alerts++; if (S.view === "care") { S.alertOpen = true; beep(3, 988); } else S.pendingAlert = true; }
   }
   if (S.view === "care") { if (S.pendingAlert) { S.pendingAlert = false; S.alertOpen = true; beep(3, 988); } updateCare(); }
-  if (S.sim.playing) { S.sim.t = Math.min(SIM.T, S.sim.t + dt * S.sim.speed); if (S.sim.t >= SIM.T) { S.sim.playing = false; const b = $("#simPlay"); b && (b.textContent = t("play")); } drawNet(); }
+  if (S.sim.playing) { S.sim.t = Math.min(NET.T, S.sim.t + dt * S.sim.speed * (S.sim.revealing && S.tab === "live" ? .12 : 1)); if (S.sim.t >= NET.T) { S.sim.playing = false; const b = $("#simPlay"); b && (b.textContent = t("again")); } drawNet(); }
+  else if (S.view === "net" && S.tab === "live" && S.sim.started && S.sim.revealing) drawNet();
   if (S.view === "calling") { const el = $("#callTimer"); if (el) { const s = Math.floor((now - S.callAt) / 1000); el.textContent = s < 2 ? t("calling") : fmt(s - 2); } }
 }, 250);
 let toastTimer = null;
-function toast(msg) { S.toast = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; const ts = $("#toastSlot"); if (ts) ts.innerHTML = ""; }, 4500); const ts = $("#toastSlot"); if (ts) ts.innerHTML = `<div class="toastx" role="status">${esc(msg)}</div>`; }
+function toast(msg) { S.toast = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; const ts = $("#toastSlot"); if (ts) ts.innerHTML = ""; }, 10000); const ts = $("#toastSlot"); if (ts) ts.innerHTML = `<div class="toastx" role="status"><span>${esc(msg)}</span><button type="button" class="tclose" data-act="closetoast" aria-label="Close">OK</button></div>`; }
 
 /* ---------- render ---------- */
 function render(anim) {
@@ -374,7 +560,7 @@ function render(anim) {
   try { history.replaceState(null, "", "#" + S.view); } catch (e) {}
   if (S.view === "care") updateCare();
   if (S.view === "call") { const sv = $(".map svg"); sv && placeDot(sv, 0); }
-  if (S.view === "net" && S.tab === "live") drawNet();
+  if (S.view === "net" && SIMTABS.includes(S.tab)) drawNet();
   if (S.view === "ready") { clearTimeout(S.callTimer); S.callTimer = setTimeout(() => { if (S.view !== "ready") return; $("#callSlot").innerHTML = `<button class="callcard" type="button" data-act="opencall"><span class="ringbell">${I.phone()}</span><div><b>${t("newcall")}</b><span>${t("what_v")} · ${t("where_v")}</span></div><span class="go">${t("view_call")}</span></button>`; beep(2, 660); }, 1500); }
   if (S.view === "ai") { const c = $("#chat"); c.scrollTop = c.scrollHeight; }
 }
@@ -457,15 +643,18 @@ stage.addEventListener("click", e => {
     case "startcare": startCare(); break;
     case "seen": S.alertOpen = false; S.ev.alertDone = 1; S.log.push(`${clock()} ${S.oxyOk ? t("a1") : t("b1")}`); updateCare(); break;
     case "callhosp": if (S.alertOpen) { S.alertOpen = false; S.ev.alertDone = 1; } go("hosp"); break;
+    case "closetoast": { clearTimeout(toastTimer); S.toast = null; const ts = $("#toastSlot"); if (ts) ts.innerHTML = ""; break; }
     case "endcall": { const h = DATA.hospitals[S.callTo || 0], s = Math.max(1, Math.floor((performance.now() - S.callAt) / 1000)); S.notes.push({ time: clock(), text: `Called ${h.name.split("·")[0].trim()} (${s} s)`, by: S.staff ? S.staff.name : "Crew" }); S.view = "care"; S.hist = S.hist.filter(v => v !== "hosp" && v !== "calling"); render(true); toast(t("call_saved")); break; }
     case "savenote": { const v = $("#noteIn").value.trim(); if (!v) { $("#noteIn").focus(); return; } S.notes.push({ time: clock(), text: v, by: S.staff ? S.staff.name : "Crew" }); back(); toast("✓ " + t("save_note")); break; }
     case "arrive": S.p = 1; go("report"); break;
     case "send": S.hosp = +$("#sendSel").value; S.sent = true; render(); beep(1, 1040); break;
-    case "pdf": { const r = $(".rep"); const msg = t("pdf_ok"); S.toast = null; const box = document.createElement("div"); box.className = "toastx"; box.style.bottom = "20px"; box.textContent = msg; $(".main").appendChild(box); setTimeout(() => box.remove(), 4000); break; }
+    case "pdf": { const r = $(".rep"); const msg = t("pdf_ok"); S.toast = null; const box = document.createElement("div"); box.className = "toastx"; box.style.bottom = "20px"; box.textContent = msg; $(".main").appendChild(box); setTimeout(() => box.remove(), 8000); break; }
     case "finish": S.trip = false; go("done"); break;
     case "nexttrip": Object.assign(S, { trip: false, p: 0, ev: {}, notes: [], log: [], chat: [], alerts: 0, sent: false, oxyOk: true, sev: "sev2", hist: [] }); vit.hr = 112; vit.ox = 96; go("ready", false); break;
     case "back": back(); break;
-    case "simplay": S.sim.playing = !S.sim.playing; if (S.sim.t >= SIM.T) S.sim.t = 0; el.textContent = S.sim.playing ? t("pause") : t("play"); last = performance.now(); drawNet(); break;
+    case "simplay": if (S.sim.t >= NET.T) { S.sim.t = 0; S.sim.revK = -1; S.sim.playing = true; } else S.sim.playing = !S.sim.playing; el.textContent = S.sim.playing ? t("pause") : t("cont"); last = performance.now(); drawNet(); break;
+    case "simstart": { const a = $("#simAmb"); S.sim.amb = a ? a.value : "AMB-12"; Object.assign(S.sim, { started: true, t: 0, playing: true, revK: -1 }); if (!SIMTABS.includes(S.tab)) S.tab = "live"; render(true); break; }
+    case "simstop": Object.assign(S.sim, { started: false, playing: false, t: 0, revK: -1, revealing: false }); render(true); break;
     case "simreset": S.sim.t = 0; drawNet(); break;
   }
 });

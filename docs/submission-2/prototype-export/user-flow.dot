@@ -22,11 +22,13 @@ digraph F {
  bg [label="Tower change / weak signal\nAI keeps working (0 s break)\nor on-board AI takes over", fillcolor="#E5F4EA", color="#1B7F3B"];
  s09 [label="09 Patient report\nsensor data locked, notes only"];
  s10 [label="10 Handed over\n→ Ready for next call (02)", shape=oval, fillcolor="#1B7F3B", fontcolor="white", color="#1B7F3B"];
- n1 [label="N1 Live trip replay\nmap · signal · AI prep · log"];
- n2 [label="N2 All trips"]; n3 [label="N3 How it works"];
+ n0 [label="N0 Choose ambulance, from, to\n→ Start monitoring trip"];
+ n1 [label="N1 Live trip\nmap + 4 steps + timeline", fillcolor="#E8EFFC", color="#1F57C3", penwidth=2];
+ nt [label="Other tabs: Behind the scenes ·\nAI watchers · AI downtime ·\nAll trips · How it works"];
+ nend [label="Arrived → Monitor another trip", shape=oval];
  set [label="Settings (any screen)\nlanguage · text size · Day/Night\nsound · switch view · sign out", fillcolor="white", style="rounded,dashed,filled"];
  view -> s01 [label=" ambulance crew"];
- view -> n1 [label=" control room"];
+ view -> n0 [label=" control room"];
  s01 -> err1 [label=" no match /\n empty", style=dashed]; err1 -> s01 [style=dashed];
  s01 -> s02 -> s03 -> take;
  take -> rsn [label=" no"]; rsn -> s02 [style=dashed];
@@ -41,7 +43,7 @@ digraph F {
  s05 -> s09 [label=" We've arrived"];
  s09 -> s08 [label=" add note", style=dashed];
  s09 -> s10 [label=" send + finish"];
- n1 -> n2 -> n3;
+ n0 -> n1; n1 -> nt [dir=both, arrowtail=onormal, label=" tabs"]; n1 -> nend; nend -> n0 [style=dashed];
  {rank=same; s06; s07; s08;}
  {rank=same; s05; bg;}
 }

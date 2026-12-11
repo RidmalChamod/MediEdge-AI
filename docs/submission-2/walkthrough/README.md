@@ -1,9 +1,9 @@
 # Backup walkthrough
 
-- **Video:** [`MediEdgeAI_S2_walkthrough.mp4`](MediEdgeAI_S2_walkthrough.mp4), 97 s, 1280×900, with a caption bar for every step.
-- **Annotated screenshots:** [`screenshots/`](screenshots/), 25 images in order (the caption at the top of each image says the step).
+- **Video:** [`MediEdgeAI_S2_walkthrough.mp4`](MediEdgeAI_S2_walkthrough.mp4), 2 min, 1280×800, with a caption for every step.
+- **Annotated screenshots:** [`screenshots/`](screenshots/), 30 images in order (the caption at the bottom of each image says the step).
 
-Both show the same journey as the clickable prototype and the user flow in the PDF (page 3).
+Both follow the same journey as the clickable prototype (https://mediedgeai.vercel.app) and the user flow in the PDF (page 3): the ambulance crew trip first, then the network view.
 
 | # | Step | What it shows |
 |---|---|---|
@@ -28,9 +28,14 @@ Both show the same journey as the clickable prototype and the user flow in the P
 | [19](screenshots/19.jpg) | 10 | Patient handed over: trip summary, ready for the next call |
 | [20](screenshots/20.jpg) | Settings | Language, text size, Day/Night, sound, switch view |
 | [21](screenshots/21.jpg) | Settings | Sinhala and Night colours |
-| [22](screenshots/22.jpg) | N1 | Network view: AI is made ready on the next server before each tower change |
-| [23](screenshots/23.jpg) | N2 | All trips: 0 s break vs today's 25–67 s per tower change |
-| [24](screenshots/24.jpg) | N3 | How it works, in four plain steps |
-| [25](screenshots/25.jpg) | End | Sample data only · Live simulation link in Round 4 |
+| [22](screenshots/22.jpg) | N0 | Network view: choose the ambulance and the trip, then start monitoring |
+| [23](screenshots/23.jpg) | N1 | Live trip: the 4 steps appear one by one for the next tower |
+| [24](screenshots/24.jpg) | N1 | The AI was copied to the next tower's computer: ready 31 s early |
+| [25](screenshots/25.jpg) | N1 | The timeline grows: tower in use, computer running the AI, copying |
+| [26](screenshots/26.jpg) | N3 | AI watchers: what they noticed and what the team leader decided |
+| [27](screenshots/27.jpg) | N2 | Behind the scenes: every part of the system, green = OK |
+| [28](screenshots/28.jpg) | N4 | AI downtime: today the AI stops for minutes, with MediEdge AI never |
+| [29](screenshots/29.jpg) | N5 | All trips (example numbers) |
+| [30](screenshots/30.jpg) | End | Sample data only · Live simulation link in Round 4 |
 
 Recorded automatically from `../frontend/index.html` (sample data only).
