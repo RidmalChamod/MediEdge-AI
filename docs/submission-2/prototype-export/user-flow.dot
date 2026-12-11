@@ -1,0 +1,47 @@
+digraph F {
+ rankdir=TB; nodesep=0.25; ranksep=0.32; bgcolor="white"; pad=0.15;
+ node [fontname="Inter", fontsize=11, shape=box, style="rounded,filled", fillcolor="#F4F4F5", color="#A1A1AA", penwidth=1.2, margin="0.12,0.06"];
+ edge [fontname="Inter", fontsize=9.5, color="#55555C", arrowsize=0.6, fontcolor="#55555C"];
+ start [label="Open app", shape=oval, fillcolor="#111113", fontcolor="white", color="#111113"];
+ view [label="Who is using it?", shape=diamond, fillcolor="white", color="#111113", margin="0.02,0.02"];
+ start -> view;
+ s01 [label="01 Start work\nsearch name / ID + ambulance"];
+ err1 [label="Message: \"Choose your name\nfrom the list\"", fillcolor="#FDEBEE", color="#C8102E"];
+ s02 [label="02 Ready for a call"];
+ s03 [label="03 Emergency call\n(choose hospital)"];
+ take [label="Can take it?", shape=diamond, fillcolor="white", color="#111113", margin="0.02,0.02"];
+ rsn [label="Give a reason\n(e.g. still at hospital)", fillcolor="#FFF2DC", color="#A85F00"];
+ s04 [label="04 Check patient\nsensors + how serious"];
+ sens [label="Sensors working?", shape=diamond, fillcolor="white", color="#111113", margin="0.02,0.02"];
+ s04b [label="04b Sensor help\ntry again / continue", fillcolor="#FFF2DC", color="#A85F00"];
+ s05 [label="05 Patient care\nreadings + AI advice + route", fillcolor="#FDEBEE", color="#C8102E", penwidth=2];
+ s05b [label="05b Warning\n\"Oxygen level is dropping\"", fillcolor="#FDEBEE", color="#C8102E"];
+ s06 [label="06 Call hospital\n→ on call → note saved"];
+ s07 [label="07 AI helper"];
+ s08 [label="08 Add a note"];
+ bg [label="Tower change / weak signal\nAI keeps working (0 s break)\nor on-board AI takes over", fillcolor="#E5F4EA", color="#1B7F3B"];
+ s09 [label="09 Patient report\nsensor data locked, notes only"];
+ s10 [label="10 Handed over\n→ Ready for next call (02)", shape=oval, fillcolor="#1B7F3B", fontcolor="white", color="#1B7F3B"];
+ n1 [label="N1 Live trip replay\nmap · signal · AI prep · log"];
+ n2 [label="N2 All trips"]; n3 [label="N3 How it works"];
+ set [label="Settings (any screen)\nlanguage · text size · Day/Night\nsound · switch view · sign out", fillcolor="white", style="rounded,dashed,filled"];
+ view -> s01 [label=" ambulance crew"];
+ view -> n1 [label=" control room"];
+ s01 -> err1 [label=" no match /\n empty", style=dashed]; err1 -> s01 [style=dashed];
+ s01 -> s02 -> s03 -> take;
+ take -> rsn [label=" no"]; rsn -> s02 [style=dashed];
+ take -> s04 [label=" yes"];
+ s04 -> sens; sens -> s04b [label=" no"]; s04b -> sens [label=" try again", style=dashed];
+ s04b -> s05 [label=" continue\n without", style=dashed];
+ sens -> s05 [label=" yes"];
+ s05 -> s05b [label=" oxygen falls", color="#C8102E", fontcolor="#C8102E"];
+ s05b -> s05 [label=" I've seen this"]; s05b -> s06 [label=" call"];
+ s05 -> s06 [dir=both, arrowtail=onormal]; s05 -> s07 [dir=both, arrowtail=onormal]; s05 -> s08 [dir=both, arrowtail=onormal];
+ bg -> s05 [style=dotted, color="#1B7F3B", arrowhead=none];
+ s05 -> s09 [label=" We've arrived"];
+ s09 -> s08 [label=" add note", style=dashed];
+ s09 -> s10 [label=" send + finish"];
+ n1 -> n2 -> n3;
+ {rank=same; s06; s07; s08;}
+ {rank=same; s05; bg;}
+}
