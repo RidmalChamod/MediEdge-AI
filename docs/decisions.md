@@ -20,7 +20,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted | 2026-12-10 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
-| [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Proposed | 2026-12-11 |
+| [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
 
 ---
 
@@ -649,9 +649,9 @@ small cell served the ambulance.
 
 ## 0012 — Error model: one effective SINR per transport block (MIESM)
 
-- **Status:** Proposed
-- **Date:** 2026-12-11
-- **Decided by:** (team; method and tests by Claude Code on request)
+- **Status:** Accepted
+- **Date:** 2026-12-11 (proposed and accepted)
+- **Decided by:** team: RidmalChamod, Dilumi26, samadhiniperera (method and tests by Claude Code on request)
 
 ### Context
 In [EXP-002](experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) the
@@ -693,7 +693,7 @@ SINR** and look up one error rate (link-to-system mapping).
 | Decoded at the 1st attempt | 19 % | 70 % | 67 % |
 | Run time (60 s simulated) | 322 s | 424 s | 319 s |
 
-### Decision (proposed)
+### Decision
 - **MIESM** as a Simu5G patch (**2d** in [setup.md](setup.md)): for each transport block, convert each RB's SINR to
   MI with the curve of the block's modulation, average over the RBs (weighted by RBs), convert back to one effective
   SINR, and take **one** error rate from Simu5G's own BLER table (`BLERvsSINR_15CQI_TU.h`) for the block's CQI.
