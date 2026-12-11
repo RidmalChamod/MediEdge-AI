@@ -30,6 +30,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
+| SparkX '26 Submission 2 (UI/UX prototype), due 2026-12-11 | `samadhiniperera` | [submission-2/](submission-2/README.md) |
 | Phase 0 catch-up: E1–E6 (#5, #6, #7), roles Q5 (#19) | Teammates | Follow [setup.md](setup.md) |
 | Plan Phase 1 | Team | Draft in [phase-1.md](phases/phase-1.md) |
 
