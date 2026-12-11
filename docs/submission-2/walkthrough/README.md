@@ -3,7 +3,7 @@
 - **Video:** [`MediEdgeAI_S2_walkthrough.mp4`](MediEdgeAI_S2_walkthrough.mp4), 2 min, 1280×800, with a caption for every step.
 - **Annotated screenshots:** [`screenshots/`](screenshots/), 30 images in order (the caption at the bottom of each image says the step).
 
-Both follow the same journey as the clickable prototype (https://mediedgeai.vercel.app) and the user flow in the PDF (page 3): the ambulance crew trip first, then the network view.
+Both follow the same journey as the clickable prototype (https://submission-2-frontend.vercel.app/) and the user flow in the PDF (page 3): the ambulance crew trip first, then the network view.
 
 | # | Step | What it shows |
 |---|---|---|
@@ -38,4 +38,4 @@ Both follow the same journey as the clickable prototype (https://mediedgeai.verc
 | [29](screenshots/29.jpg) | N5 | All trips (example numbers) |
 | [30](screenshots/30.jpg) | End | Sample data only · Live simulation link in Round 4 |
 
-Recorded automatically from `../frontend/index.html` (sample data only).
+Recorded automatically from `../prototype-export/html-web-app/index.html` (sample data only).

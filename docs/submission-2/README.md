@@ -5,19 +5,20 @@ Deadline: Fri 11 Dec 2026, 23:59 (Sri Lanka time) · Reviewed version: tag **`su
 
 | Item | Link / file |
 |---|---|
-| Clickable prototype (web app) | https://mediedgeai.vercel.app |
-| Figma design (editable screens) | https://www.figma.com/design/HKUQMVAXq4XUXZg4Rejmwd/?node-id=39-2 (page "v3 – Web app (final)") |
+| Clickable prototype | https://submission-2-frontend.vercel.app/ |
+| Figma design screens | https://chute-wind-68460328.figma.site/ |
+| GitHub (tag `submission-2`) | https://github.com/RidmalChamod/MediEdge-AI/tree/submission-2/docs/submission-2 |
+| User test form · responses | https://forms.gle/MJfcwn4VRbptb77s7 · [Google Sheet](https://docs.google.com/spreadsheets/d/1_EiCVWmaUaUCyGVW_wExE_gU7tbZfN17V4tQjKsMT3A/edit) |
 | PDF (5 pages) | [`SparkX26_S2_TeamID.pdf`](SparkX26_S2_TeamID.pdf) |
 | Backup walkthrough | [`walkthrough/`](walkthrough/): 2-min captioned video + 30 annotated screenshots |
-| Prototype export | [`prototype-export/`](prototype-export/): ordered screen images + user flow diagram |
-| Prototype as HTML (source) | [`frontend/`](frontend/) |
+| Prototype export | [`prototype-export/`](prototype-export/): HTML web app, ordered screen images, user flow diagram |
 
 ## How to view (no sign-in needed)
 1. Open the clickable prototype link.
-2. Choose **I'm in the ambulance** and follow the buttons, or **I'm watching the network** and press **Play**.
+2. Choose **I'm in the ambulance** and follow the buttons, or **I'm watching the network**, pick the trip and press **Start monitoring trip**.
 3. The gear button (Settings) changes language, text size, Day/Night, and switches between the two views.
-4. If the link does not open: download this folder and open `frontend/index.html` in Chrome, Edge or Firefox
-   (works offline, no install), or see `prototype-export/` in order, or watch `walkthrough/`.
+4. If the link does not open: download this folder and open `prototype-export/html-web-app/index.html` in Chrome, Edge or Firefox
+   (works offline, no install), or see `prototype-export/screens/` in order, or watch `walkthrough/`.
 
 ## What the prototype shows
 - **Ambulance crew view** (tablet in the ambulance): start work → ready for a call → emergency call →
@@ -27,9 +28,9 @@ Deadline: Fri 11 Dec 2026, 23:59 (Sri Lanka time) · Reviewed version: tag **`su
   *before* each tower change, so the AI break is 0 s instead of 25–67 s.
 - English, Sinhala and Tamil; Day (white, red, black) and Night (black, red) colours; large or extra-large text.
 
-The user flow (start, decisions, error and alternative paths) is in `prototype-export/user-flow.png` and on page 3 of the PDF.
+The user flow (start, decisions, error and alternative paths) is in `prototype-export/user-flow/user-flow.png` and on page 3 of the PDF.
 
-## Screen order (`prototype-export/`)
+## Screen order (`prototype-export/screens/`)
 | File | Screen |
 |---|---|
 | 00 | Choose view (crew or network) |
@@ -51,7 +52,7 @@ The user flow (start, decisions, error and alternative paths) is in `prototype-e
 - All patients, people, phone numbers and trips are **sample data**; no real or personal data.
 - The network view replays a prepared trip; the live link to our SUMO + Simu5G simulation is planned for Round 4.
 - AI answers are fixed sample text, not a trained model.
-- Real-user testing was not conducted for this round (see PDF section 9).
+- User testing: 7 people tried it on 11 Dec 2026 (1 ambulance crew, 1 network/IT, 5 others) through a remote form; results are in PDF section 8.
 
 ## Credits
 - Fonts: Atkinson Hyperlegible (Braille Institute) and Noto Sans Sinhala / Noto Sans Tamil (Google),
@@ -59,7 +60,7 @@ The user flow (start, decisions, error and alternative paths) is in `prototype-e
 - Flow diagram drawn with Graphviz. No UI kits or templates were used.
 
 ## AI-use disclosure
-We used Claude (Anthropic) to help write the prototype code, draw the Figma screens and the flow diagram,
-record the walkthrough, and draft wording for the PDF and this README. The team chose the users, flow and
-design decisions, checked every screen, and can explain every part. Sinhala and Tamil text was
-machine-drafted and needs review by native speakers.
+We used Claude (Anthropic) to help write the prototype code, draw the screens and flow diagram, record the
+walkthrough and draft this text. The team chose the users, flow and design, ran the user test, checked every
+screen and can explain every part. Sinhala and Tamil text was machine-drafted. Fonts: Atkinson Hyperlegible
+and Noto Sans (SIL Open Font License).
