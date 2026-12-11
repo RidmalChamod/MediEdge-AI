@@ -229,6 +229,25 @@ cd src && make -j$(nproc) MODE=release
 Check: `git diff --stat` now shows 12 files. Tested 2026-12-09: the task 2 test scenario (with X2) gives bit-identical
 results; `Hetnet` and `Uniform` (no X2) reach Gate 1 with 13 handovers and ~3 packets lost per handover. *(RidmalChamod)*
 
+**2d. Patch: MIESM error model (decision 0012)**
+Simu5G v1.8.1 judges every resource block of a transport block on its own: one RB below −14 dB, or one failed
+per-RB draw, loses the whole block, so at a cell edge with fading almost every block fails (#52). Our patch adds
+the parameter `useMiesm` (channel model, default `false`): the RBs' SINRs are mapped to one effective SINR through
+the mutual information of the block's modulation, and one error rate is taken from Simu5G's BLER table
+([`sim/patches/simu5g-1.8.1-miesm.patch`](../sim/patches/simu5g-1.8.1-miesm.patch), 3 files + new header
+`MiesmTables.h`, +143 lines). Our `omnetpp.ini` sets `**.useMiesm = true`.
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-miesm.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git status --short` now shows 13 modified files and 1 new file (`MiesmTables.h`). The tables in the header are
+made by `python scripts/sim/make_miesm_tables.py MiesmTables.h` (no need to run it; it is there to show how they were
+made). With MIESM on, `rcvdSinrDl` is recorded for every decode attempt (before only for those that passed the
+−14 dB check). Tested 2026-12-11: `useMiesm = false` gives bit-identical results (HetNet, 10 s, all 25,731 result
+lines); `useMiesm = true` (HetNet seed 0, 60 s, 47 % load) delivers 2,835 of 2,846 packets (was 632), with no
+block lost after 4 HARQ attempts. *(RidmalChamod)*
+
 **3. Test: Simu5G's highway example with cars**
 ```bash
 VEINS=~/simulators/veins-5.4
