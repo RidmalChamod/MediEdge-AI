@@ -1,4 +1,4 @@
-# SparkX '26 Submission 2: UI and UX (MediEdge AI)
+﻿# SparkX '26 Submission 2: UI and UX (MediEdge AI)
 
 Team: S.A.R. Chamod, E.M.D.D.V. Chandrasiri, I.S.A. Perera (University of Peradeniya)
 Deadline: Fri 11 Dec 2026, 23:59 (Sri Lanka time) · Reviewed version: tag **`submission-2`**
@@ -9,7 +9,7 @@ Deadline: Fri 11 Dec 2026, 23:59 (Sri Lanka time) · Reviewed version: tag **`su
 | Figma design screens | https://chute-wind-68460328.figma.site/ |
 | GitHub (tag `submission-2`) | https://github.com/RidmalChamod/MediEdge-AI/tree/submission-2/docs/submission-2 |
 | User test form · responses | https://forms.gle/MJfcwn4VRbptb77s7 · [Google Sheet](https://docs.google.com/spreadsheets/d/1_EiCVWmaUaUCyGVW_wExE_gU7tbZfN17V4tQjKsMT3A/edit) |
-| PDF (5 pages) | [`SparkX26_S2_TeamID.pdf`](SparkX26_S2_TeamID.pdf) |
+| PDF (5 pages) | [`SparkX26_S2_MediEdgeAI.pdf`](SparkX26_S2_MediEdgeAI.pdf) |
 | Backup walkthrough | [`walkthrough/`](walkthrough/): 2-min captioned video + 30 annotated screenshots |
 | Prototype export | [`prototype-export/`](prototype-export/): HTML web app, ordered screen images, user flow diagram |
 
