@@ -765,12 +765,36 @@ Option 2 as the **working network** for the traces and the decision/agent layers
 ### Consequences
 - [0005](#0005--radio-model-and-parameters) (3.45 GHz, 20 MHz, 49 dBm, 25 m) and the HetNet of
   [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) / [0008](#0008--small-cell-layer-values) stay
-  in the code as configs `Uniform` / `Hetnet`. **500 m macro only** is the next, more realistic step if time allows.
-- Fewer migrations per trip: about 1–2 tower changes instead of ~10. We compensate with more trips (the 30 trips of
-  [0009](#0009--ambulance-trip-values): ~3.5 h one by one).
+  in the code as configs `Uniform` / `Hetnet`. 500 m macro only is used for the final validation (below).
+- Fewer migrations per trip: about 0–2 tower changes instead of ~10. We compensate with more trips (the 180 trips of
+  [0009](#0009--ambulance-trip-values)).
 - Thesis: state that 1732 m is a sparse urban layout and that the antenna array is modelled as one gain value.
-- **Open, for the supervisor:** (1) Is ~1 tower change per trip enough, with 30 trips? (2) Does one edge server serve
-  one site (3 sectors) or a group of sites? This sets the number of agent migrations.
+
+### Validation plan: 1732 m for development, 500 m for the final check
+| | 1732 m (this decision) | 500 m macro only (0005 values) |
+|---|---|---|
+| Role | Development and training of the decision and agent layers | Final validation of the finished method |
+| Trips | All 180 of 0009 (3 seeds × 2 traffic levels × 30), one overnight run | 30 trips × 1 seed, one overnight run |
+| Data (estimate) | ~36,000 rows (one per second), ~100–150 tower changes | ~5× more tower changes per trip |
+
+**Why both.** 1732 m is enough to build and compare the methods: the prediction learns from every second of every
+trip, and ~100–150 tower changes allow averages with confidence intervals. Its weaknesses:
+1. **"Which tower is next" is easy:** only 7 sites, 2–3 near any route, so prediction has little to choose from.
+2. **Few migrations per trip:** a typical trip (~3.2 min, ~2 km) is about one site spacing, so many trips have 0–1
+   tower changes.
+3. **Sparser than a real city:** real Colombo sites are much closer than 1.7 km.
+
+The 500 m run answers "does the method still work in a dense city network?". The code already exists (config
+`Uniform` with `--radius` set to keep all sites), so it adds one overnight run, not new work.
+
+**Option for the decision layer (design choice, not decided here):** let the agent also move because of edge-server
+load, not only at tower changes. This creates decisions on trips without a tower change and fits the research goal
+(keep the agent at the edge without interruption).
+
+### Open, for the supervisor
+1. Is ~0–2 tower changes per trip enough, with 180 trips, if the method is validated on 500 m at the end?
+2. Does one edge server serve one site (3 sectors) or a group of sites? This sets the number of agent migrations.
+3. Should the agent also move because of edge-server load, not only at tower changes?
 
 ---
 
