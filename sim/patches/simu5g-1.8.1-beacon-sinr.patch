@@ -1,0 +1,49 @@
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.cc
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.cc
+@@ -29,6 +29,9 @@
+ Define_Module(ConnectionControlUe);
+ 
+ simsignal_t ConnectionControlUe::servingCellSignal_ = registerSignal("servingCell");
++// MediEdge patch 2e: every received beacon (cell ID + SINR), for the traces of task 4
++simsignal_t ConnectionControlUe::beaconCellSignal_ = registerSignal("beaconCell");
++simsignal_t ConnectionControlUe::beaconSinrSignal_ = registerSignal("beaconSinr");
+ 
+ ConnectionControlUe::~ConnectionControlUe()
+ {
+@@ -192,6 +195,10 @@
+     double rssi = phy_->computeReceivedBeaconPacketRssi(frame, lteInfo);
+     EV << "UE " << nodeId_ << " broadcast frame from " << lteInfo->getSourceId() << " with RSSI: " << rssi << " at " << simTime() << endl;
+ 
++    // MediEdge patch 2e: record every beacon before any filtering (same time stamp, one pair per beacon)
++    emit(beaconCellSignal_, (long)lteInfo->getSourceId());
++    emit(beaconSinrSignal_, rssi);
++
+     // MediEdge patch (X2-neighbour handover): like a gNB's neighbour relation table, only cells with an
+     // X2 link to the serving cell are handover candidates (Simu5G cannot forward data without X2)
+     if (handoverToX2NeighboursOnly_ && servingNodeId_ != NODEID_NONE && lteInfo->getSourceId() != servingNodeId_
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.h
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.h
+@@ -94,6 +94,10 @@
+     /** Statistic for serving cell */
+     static simsignal_t servingCellSignal_;
+ 
++    /** MediEdge patch 2e: cell ID and SINR (dB) of every received beacon */
++    static simsignal_t beaconCellSignal_;
++    static simsignal_t beaconSinrSignal_;
++
+     /** Self message to trigger handover procedure evaluation */
+     cMessage *handoverStarter_ = nullptr;
+ 
+--- a/src/simu5g/stack/rrc/ConnectionControlUe.ned
++++ b/src/simu5g/stack/rrc/ConnectionControlUe.ned
+@@ -63,5 +63,10 @@
+ 
+         @signal[servingCell];
+         @statistic[servingCell](title="ID of the serving cell for the UE"; unit=""; source="servingCell"; record=vector);
++        // MediEdge patch 2e: every received beacon, for the traces (pairs with equal time stamps)
++        @signal[beaconCell];
++        @statistic[beaconCell](title="Cell ID of a received beacon"; unit=""; source="beaconCell"; record=vector);
++        @signal[beaconSinr];
++        @statistic[beaconSinr](title="SINR of a received beacon"; unit="dB"; source="beaconSinr"; record=vector);
+ 
+ }
