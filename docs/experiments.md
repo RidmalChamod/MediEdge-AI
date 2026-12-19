@@ -15,6 +15,7 @@ Starts being used from the phases that produce results.
 |---|---|---|---|---|
 | [EXP-001](#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) | Simu5G NR multicell example: handovers, SINR, delay | 0 | 2026-11-29 | Each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay, 58 % loss |
 | [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % was the error model: rerun with MIESM (0012, 2026-12-11) gives 1.6–2.8 % |
+| [EXP-003](#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers) | Paper1732: macro only, 1732 m grid, run time and handovers | 1 | 2026-12-19 | 7 min per trip (5× faster), SINR median 11 dB, loss 0.22 %; only 1 tower-site change per trip (4 handovers, 3 within one site) |
 
 ---
 
@@ -188,6 +189,54 @@ the same; load 47.4 % in every run. Raw results: WSL `~/results/exp-002-miesm/{U
    below 1 %).
 2. **HetNet is still worse than uniform** for the ambulance (SINR median 0.9 vs 6.6 dB): conclusion 2 stands.
 3. Seconds of queueing at a cell edge remain; whether the ambulance gets priority is a design decision for later.
+
+---
+
+## EXP-003 — Paper1732: macro only, 1732 m grid, run time and handovers
+
+| | |
+|---|---|
+| **Date** | 2026-12-19 |
+| **Who** | RidmalChamod (run and analysis by Claude Code on request) |
+| **Phase** | 1 |
+| **Git commit** | `bcdab8c` (branch `sim/paper-1732-macro`) |
+| **Architecture version** | v3.1 |
+
+### Question
+Is the 5G-LENA urban parameter set ([0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set))
+fast enough, and does the ambulance still change cells often enough to study agent migration?
+
+### Setup
+Same scenario as EXP-002 (one ambulance, NW corner → Gate 1, 545 s, 100 B every 20 ms, no X2, MIESM). Config
+`Paper1732`: all 7 sites / 21 cells of the box, values in 0013, 3 background UEs per cell at 750 B / 2 ms. Seed 0,
+one run alone on the laptop (WSL). Commands:
+```bash
+python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 1732 --macro-height 30 --macro-power 43 --tag _isd1732
+python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd1732 --macro-isd 1732 --radius 10000 --bg-ues 3
+opp_run -u Cmdenv -c Paper1732 -r 0 --result-dir=results ...   # as in the scenario README
+```
+Raw results: `sim/omnetpp/colombo/results/Paper1732/run-0.{sca,vec}` (git-ignored). Layout map:
+[tower-layout_isd1732.png](img/tower-layout_isd1732.png).
+
+### Results
+| | **Paper1732** (seed 0) | Uniform 500 m (EXP-002 MIESM, 3 seeds) |
+|---|---|---|
+| Run time per trip | **7 min 03 s** (alone) | ~35 min alone, 36–60 min in parallel |
+| Cells simulated | 21 (7 sites) | 42 (14 sites near the route) |
+| Load (RBs in use) | 48 % (25.0 of 52) | 47 % |
+| DL SINR median / worst 5 % / best 5 % | **11.0 / −10.9 / 41.3 dB** | 6.6 dB median |
+| Delay median / p99 / max | 5.0 ms / 17 ms / 1.0 s | 2.5–3.0 ms / 0.11–0.53 s |
+| Packets lost | **0.22 %** | 2.8 % |
+| Handovers (ping-pong) | **4** (0) | 12.7 (0.3) |
+
+Serving cells: M01-1 (1 s) → M01-3 (2 s) → M01-1 (317 s) → M01-2 (370 s) → **M04-3 (504 s)**. Only the last one
+changes the tower site.
+
+### Conclusion
+1. **Fast enough:** 7 min per trip; 30 trips take ~3.5 h one by one.
+2. **Radio quality is good:** low loss, short delays; 750 B gives the same ~50 % load as 0011.
+3. **Few migrations:** one tower-site change on this route. Compensate with the 30 trips of 0009; open questions
+   for the supervisor in 0013.
 
 ---
 
