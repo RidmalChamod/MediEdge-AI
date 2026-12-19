@@ -61,6 +61,11 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-11 — #52: packet loss under load solved, MIESM (`RidmalChamod`, #52)
+- Cause: Simu5G judged each RB of a transport block on its own (one faded RB lost the block); not handovers.
+- [Decision 0012](../decisions.md#0012--error-model-one-effective-sinr-per-transport-block-miesm) (MIESM) accepted by the team; Simu5G patch 2d and `scripts/sim/make_miesm_tables.py` in [setup.md](../setup.md). Everyone applies 2d before task 4.
+- [EXP-002 rerun](../experiments.md#rerun-with-miesm-2026-12-11-52): loss 2.8 % Uniform / 1.6 % HetNet (was 21 / 29 %); HetNet still worse than Uniform. Remaining loss is queueing at cell edges (scheduler question, later).
+
 ### 2026-12-10 — Task 2: tower layout in Simu5G, EXP-002 (`RidmalChamod`, #41)
 - `scripts/sim/make_simu5g_cells.py` builds the Simu5G cells from the task 1 layout (HetNet 84 cells, Uniform 42, near the route), with background UEs for load; Simu5G patches 2b (per-gNB radio) and 2c (X2 optional) in [setup.md](../setup.md).
 - Decisions 0010 (18 dBi for all gNBs, thermal noise −101.4 dBm, no CRE) and 0011 (load ~50 %) accepted by the team.

@@ -43,14 +43,16 @@ Serving cell 1 → 2 → 1 → 2 → 3 (one ping-pong); delay 2.5 ms, 35–39 ms
 DL SINR median 36.6 dB, max 90 dB. The SINR is too high to trust: only 3 cells and almost no load (see EXP-001).
 
 ## Tower layout and load (EXP-002, 2026-12-10)
-Needs the Simu5G patches 2b and 2c ([docs/setup.md](../../../docs/setup.md)). Generate the cells, then run as above
+Needs the Simu5G patches 2b, 2c and 2d ([docs/setup.md](../../../docs/setup.md)). Generate the cells, then run as above
 with `-c Hetnet` or `-c Uniform` (add `-r 0..2 --repeat=3` for 3 seeds):
 ```bash
 python scripts/sim/make_simu5g_cells.py --layout hetnet --bg-ues 3     # and --layout uniform (on Windows)
 ```
 Radio values: antenna gain, noise and cable loss in [decision 0010](../../../docs/decisions.md#0010--antenna-gain-noise-and-cell-range-expansion);
-background load ~50 % in [decision 0011](../../../docs/decisions.md#0011--background-load-level).
-One trip takes ~35 min (Uniform) or ~70 min (HetNet). Results: [EXP-002](../../../docs/experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform):
-SINR median 8.6 dB (Uniform) / 3.9 dB (HetNet).
+background load ~50 % in [decision 0011](../../../docs/decisions.md#0011--background-load-level);
+error model MIESM in [decision 0012](../../../docs/decisions.md#0012--error-model-one-effective-sinr-per-transport-block-miesm).
+One trip takes ~35 min (Uniform) or ~70 min (HetNet). Results: [EXP-002](../../../docs/experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform),
+rerun with MIESM: SINR median 6.6 dB (Uniform) / 0.9 dB (HetNet), packet loss 2.8 % / 1.6 % (was 21 / 29 % before 0012).
 
-**Open:** packet loss of 5–39 % under load (radio decoding failures), too high to be realistic; to investigate before task 4.
+**Open:** seconds of queueing for the ambulance at cell edges (the scheduler serves background UEs first); ambulance
+priority is a later design decision.

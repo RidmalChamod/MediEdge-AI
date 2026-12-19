@@ -14,7 +14,7 @@ Starts being used from the phases that produce results.
 | ID | Name | Phase | Date | Result in one line |
 |---|---|---|---|---|
 | [EXP-001](#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) | Simu5G NR multicell example: handovers, SINR, delay | 0 | 2026-11-29 | Each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay, 58 % loss |
-| [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % is too high (radio decoding failures, open) |
+| [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % was the error model: rerun with MIESM (0012, 2026-12-11) gives 1.6–2.8 % |
 
 ---
 
@@ -149,10 +149,45 @@ some short small-cell visits (S10-2, S21-3). It is not the scheduler starving th
    varies a lot between seeds. Likely causes, not yet checked: the channel quality the ambulance reports is out of date
    when the data is sent (busy neighbours change their RBs every TTI), and the handover rule (one beacon per second,
    no time-to-trigger) sometimes keeps the ambulance on a bad cell. **To investigate before task 4 (#43)**, whose
-   traces would carry the same losses.
+   traces would carry the same losses. → Investigated in #52: neither guess was the cause; it was the error model
+   (see [Rerun with MIESM](#rerun-with-miesm-2026-12-11-52) below).
 4. **Run time:** ~35 min (uniform) and ~70 min (HetNet) per trip alone (HetNet: 60 s of the trip took 8 min on its
    own, 2026-12-10; uniform has half the cells); with 3–4 runs in parallel each took 41–138 min.
    Fine for tens of trips; hundreds of trips (task 4) need parallel runs or several ambulances per run.
+
+### Rerun with MIESM (2026-12-11, #52)
+**Why:** #52 found the cause of the loss: Simu5G judged each RB of a transport block on its own, so one RB in a fading
+dip lost the whole block. [Decision 0012](decisions.md#0012--error-model-one-effective-sinr-per-transport-block-miesm)
+replaces this with one effective SINR per block (MIESM, Simu5G patch 2d).
+
+**What changed from the runs above:** git commit `73d16b2` (branch `fix/52-error-model`), patch 2d with
+`**.useMiesm = true`, and the SUMO network rebuilt after #51 (slightly different drive, same route). Everything else
+the same; load 47.4 % in every run. Raw results: WSL `~/results/exp-002-miesm/{Uniform,Hetnet}/` (not in git).
+
+| | Uniform | HetNet |
+|---|---|---|
+| Time on small cells | — | 39 s (10 / 51 / 57 s per seed) |
+| Handovers (ping-pong) | 12.7 (0.3) | 15.7 (0.7) |
+| DL SINR median (per seed) | **6.6 dB** (9.8 / 4.1 / 5.9) | **0.9 dB** (2.3 / −1.1 / 1.4) |
+| Delay median (per seed) | 3.0 / 2.5 / 2.5 ms | 3.5 / 5.5 / 3.0 ms |
+| Delay p99 (per seed) | 0.53 / 0.12 / 0.11 s | 0.22 / 15.9 / 0.30 s |
+| **Packets lost** (per seed) | **2.8 %** (7.6 / 0.3 / 0.4) | **1.6 %** (0.9 / 2.8 / 1.1) |
+| Blocks lost after 4 HARQ attempts | ~0 | ~0 |
+| Run time per trip (4 runs in parallel) | 36–60 min | 130–134 min |
+
+**Notes**
+- **SINR is not comparable with the first runs:** with patch 2d Simu5G records the SINR of every decode attempt;
+  before, the worst attempts (one RB below −14 dB) were never recorded, so the old medians were too high.
+- **The remaining loss** (Uniform seed 0, HetNet seed 1) comes with delays of 15–21 s: the ambulance's data waited in
+  a queue, not lost on the radio. Likely cause, not verified: the default scheduler serves the background UEs (CQI 7)
+  before the ambulance at a cell edge (CQI 1), and the queue at the old cell is dropped at a handover (no X2). This is
+  the open scheduler question of [0011](decisions.md#0011--background-load-level).
+
+**Conclusion of the rerun**
+1. **#52 is solved:** loss after HARQ is now ~0; the total loss is under 1 % in 4 of 6 runs (real networks: well
+   below 1 %).
+2. **HetNet is still worse than uniform** for the ambulance (SINR median 0.9 vs 6.6 dB): conclusion 2 stands.
+3. Seconds of queueing at a cell edge remain; whether the ambulance gets priority is a design decision for later.
 
 ---
 
