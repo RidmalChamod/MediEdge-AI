@@ -21,6 +21,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
+| [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
 
 ---
 
@@ -711,6 +712,89 @@ SINR** and look up one error rate (link-to-system mapping).
     (5G targets ~10 %). HARQ recovers them, so the loss stays low, but the delay of retransmitted blocks is in the
     results.
   - The MI curves are for AWGN; this is the usual MIESM assumption.
+
+---
+
+## 0013 — Working network: macro only, 1732 m grid (5G-LENA urban set)
+
+- **Status:** Proposed (waiting for the supervisor's approval)
+- **Date:** 2026-12-19
+- **Decided by:** RidmalChamod, on the supervisor's suggestion (parameter set); values and test by Claude Code on request
+
+### Context
+A 500 m Uniform trip takes ~35 min and a HetNet trip ~70 min ([EXP-002](experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform)).
+The decision and agent layers (L4/L5) are the focus of the research and are waiting for the network layer. The
+supervisor asked why we use 500 m instead of a published parameter set, and suggested dropping the small cells and
+testing a macro-only network first. The decision and agent layers train on saved traces, not inside Simu5G, so the
+network only has to run once per trip, but it must be finished soon.
+
+### Sources
+| Item | Source |
+|---|---|
+| Parameter set (hexagonal grid, 3 sectors, 1732 m ISD "Urban", 30 m, 2×2 array of 3GPP elements, 43 dBm/sector, TR 38.901 UMa LOS + NLOS, 2 GHz, 10 MHz, −174 dBm/Hz) | 5G-LENA (CTTC, ns-3 NR module) documentation, REM helper, "Hexagonal deployments – Downlink REM map" |
+| 1732 m ISD as a standard macro layout | 3GPP TR 36.814, Case 3 |
+| 52 RBs in 10 MHz at 15 kHz | 3GPP TS 38.101-1 |
+| 3GPP antenna element gain 8 dBi | 3GPP TR 38.901 Table 7.3-1 |
+
+### Options considered
+1. **Keep 500 m (UMa, TR 38.901 Table 7.2-1), macro only:** more realistic for a city, more handovers; ~35 min per
+   trip.
+2. **5G-LENA urban set, 1732 m, macro only:** a published set; 7 sites / 21 cells for the whole area; fewer
+   handovers.
+3. Keep the HetNet: slowest, and EXP-002 showed it is worse for the ambulance without interference coordination.
+
+### Test
+[EXP-003](experiments.md#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers): one trip, seed 0.
+**7 min** per trip (5× faster than 500 m), SINR median 11 dB, loss 0.22 %, load 48 %, **4 handovers, but only 1
+change of tower site** (the other 3 are sector changes on site M01).
+
+### Decision
+Option 2 as the **working network** for the traces and the decision/agent layers (config `Paper1732` in
+`omnetpp.ini`):
+
+| Parameter | Value | Note |
+|---|---|---|
+| Layout | hexagonal grid, 1732 m ISD, 3 sectors, macro only, all 7 sites of the box | `tower_layout.py --macro-isd 1732 --tag _isd1732` |
+| Height / power | 30 m / 43 dBm per sector | 5G-LENA set |
+| Carrier | 2 GHz, 10 MHz = 52 RBs, 15 kHz (numerology 0) | 5G-LENA set; TS 38.101-1 |
+| Thermal noise | −104.3 dBm | −174 dBm/Hz over 52 × 12 × 15 kHz |
+| gNB antenna gain | **14 dBi** | Simu5G has no array model: 8 dBi element + 10·log10(4) = 6 dB array gain (assumption) |
+| Background load | 3 UEs per cell, 750 B / 2 ms → **48 %** of RBs | method of [0011](#0011--background-load-level); 750 B because the carrier has half the RBs per ms (measured in EXP-003) |
+| Kept from earlier decisions | TR 38.901 UMa path loss, shadowing, Jakes fading, UE 23 dBm / 9 dB NF, MIESM (0012) | not given by 5G-LENA |
+
+### Consequences
+- [0005](#0005--radio-model-and-parameters) (3.45 GHz, 20 MHz, 49 dBm, 25 m) and the HetNet of
+  [0004](#0004--tower-layout-method-hetnet-grid-driven-by-population) / [0008](#0008--small-cell-layer-values) stay
+  in the code as configs `Uniform` / `Hetnet`. 500 m macro only is used for the final validation (below).
+- Fewer migrations per trip: about 0–2 tower changes instead of ~10. We compensate with more trips (the 180 trips of
+  [0009](#0009--ambulance-trip-values)).
+- Thesis: state that 1732 m is a sparse urban layout and that the antenna array is modelled as one gain value.
+
+### Validation plan: 1732 m for development, 500 m for the final check
+| | 1732 m (this decision) | 500 m macro only (0005 values) |
+|---|---|---|
+| Role | Development and training of the decision and agent layers | Final validation of the finished method |
+| Trips | All 180 of 0009 (3 seeds × 2 traffic levels × 30), one overnight run | 30 trips × 1 seed, one overnight run |
+| Data (estimate) | ~36,000 rows (one per second), ~100–150 tower changes | ~5× more tower changes per trip |
+
+**Why both.** 1732 m is enough to build and compare the methods: the prediction learns from every second of every
+trip, and ~100–150 tower changes allow averages with confidence intervals. Its weaknesses:
+1. **"Which tower is next" is easy:** only 7 sites, 2–3 near any route, so prediction has little to choose from.
+2. **Few migrations per trip:** a typical trip (~3.2 min, ~2 km) is about one site spacing, so many trips have 0–1
+   tower changes.
+3. **Sparser than a real city:** real Colombo sites are much closer than 1.7 km.
+
+The 500 m run answers "does the method still work in a dense city network?". The code already exists (config
+`Uniform` with `--radius` set to keep all sites), so it adds one overnight run, not new work.
+
+**Option for the decision layer (design choice, not decided here):** let the agent also move because of edge-server
+load, not only at tower changes. This creates decisions on trips without a tower change and fits the research goal
+(keep the agent at the edge without interruption).
+
+### Open, for the supervisor
+1. Is ~0–2 tower changes per trip enough, with 180 trips, if the method is validated on 500 m at the end?
+2. Does one edge server serve one site (3 sectors) or a group of sites? This sets the number of agent migrations.
+3. Should the agent also move because of edge-server load, not only at tower changes?
 
 ---
 

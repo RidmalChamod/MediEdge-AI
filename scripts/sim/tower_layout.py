@@ -11,15 +11,17 @@ Method: decision 0004 (HetNet, WorldPop demand). Values: decision 0005 (UMa / UM
 Usage
   python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529
   python scripts/sim/tower_layout.py --bbox ... --pop-percentile 85      # sensitivity: more small cells
+  python scripts/sim/tower_layout.py --bbox ... --macro-isd 1732 --macro-height 30 --macro-power 43 --tag _isd1732
+      # macro-only test set (1732 m ISD, 30 m, 43 dBm/sector): writes towers_uniform_isd1732.csv (+ hetnet, unused)
 
 Input
   data/raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   (download: docs/data.md section 4)
   data/processed/colombo.graphml                         (optional, roads on the map; scripts/data/download_osm.py)
 
-Output
-  data/processed/towers_hetnet.csv    one row per cell (macro + small)
-  data/processed/towers_uniform.csv   baseline: macro grid only
-  docs/img/tower-layout.png           map of both layouts
+Output (<tag> = --tag, empty by default)
+  data/processed/towers_hetnet<tag>.csv    one row per cell (macro + small)
+  data/processed/towers_uniform<tag>.csv   baseline: macro grid only
+  docs/img/tower-layout<tag>.png           map of both layouts
 """
 import argparse
 import math
@@ -136,7 +138,7 @@ def cells_table(sites: list[dict], to_wgs: Transformer) -> pd.DataFrame:
     return pd.DataFrame(rows)[COLUMNS]
 
 
-def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_area_km2, out: Path):
+def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_area_km2, out: Path, isd: float):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -149,7 +151,7 @@ def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_are
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 7.2), constrained_layout=True)
     density = people / cell_area_km2
-    for ax, df, title in ((axes[0], uniform, "Baseline: uniform macro grid (UMa, 500 m)"),
+    for ax, df, title in ((axes[0], uniform, f"Baseline: uniform macro grid (UMa, {isd:g} m)"),
                           (axes[1], hetnet, "HetNet: macro grid + small cells (UMi)")):
         im = ax.imshow(density, origin="lower", extent=(west, east, south, north),
                        cmap="Greys", alpha=0.55, aspect="auto")
@@ -182,14 +184,21 @@ def main() -> None:
     ap.add_argument("--bbox", required=True, nargs=4, type=float,
                     metavar=("NORTH", "SOUTH", "EAST", "WEST"), help="study area in WGS84 degrees (decision 0003)")
     ap.add_argument("--macro-isd", type=float, default=500, help="macro inter-site distance, m (0005: 500)")
+    ap.add_argument("--macro-height", type=float, default=SITE_TYPES["macro"]["height_m"],
+                    help="macro antenna height, m (0005: 25)")
+    ap.add_argument("--macro-power", type=float, default=SITE_TYPES["macro"]["tx_power_dbm"],
+                    help="macro transmit power per sector, dBm (0005: 49)")
+    ap.add_argument("--tag", default="", help="suffix for the output files, e.g. _isd1732 (default: none)")
     ap.add_argument("--pop-cell", type=float, default=250, help="population grid cell size, m (0008: 250)")
     ap.add_argument("--pop-percentile", type=float, default=90, help="hotspot threshold percentile (0008: 90)")
     ap.add_argument("--small-min-dist", type=float, default=200, help="min small-small distance, m (0008: 200)")
     ap.add_argument("--small-macro-dist", type=float, default=75, help="min small-macro distance, m (0008: 75)")
     ap.add_argument("--share-4g", type=float, default=0.0, help="share of macro sites that are 4G only (0008: 0)")
     ap.add_argument("--seed", type=int, default=1, help="random seed for choosing 4G-only sites")
-    ap.add_argument("--map", type=Path, default=REPO_ROOT / "docs" / "img" / "tower-layout.png")
+    ap.add_argument("--map", type=Path, default=None, help="map file (default: docs/img/tower-layout<tag>.png)")
     args = ap.parse_args()
+    args.map = args.map or REPO_ROOT / "docs" / "img" / f"tower-layout{args.tag}.png"
+    SITE_TYPES["macro"].update(height_m=args.macro_height, tx_power_dbm=args.macro_power)
 
     if not WORLDPOP.exists():
         sys.exit(f"WorldPop file not found: {WORLDPOP}\n-> download it (docs/data.md section 4)")
@@ -226,10 +235,11 @@ def main() -> None:
     hetnet = cells_table(macro + small, to_wgs)
     assert hetnet.cell_id.is_unique, "duplicate cell IDs"
     DATA_PROCESSED.mkdir(parents=True, exist_ok=True)
-    out_h, out_u = DATA_PROCESSED / "towers_hetnet.csv", DATA_PROCESSED / "towers_uniform.csv"
+    out_h = DATA_PROCESSED / f"towers_hetnet{args.tag}.csv"
+    out_u = DATA_PROCESSED / f"towers_uniform{args.tag}.csv"
     hetnet.to_csv(out_h, index=False)
     uniform.to_csv(out_u, index=False)
-    draw_map(args.bbox, people, uniform, hetnet, cell_area_km2, args.map)
+    draw_map(args.bbox, people, uniform, hetnet, cell_area_km2, args.map, args.macro_isd)
 
     # Summary (copy into docs/data.md and decision 0008)
     area_km2 = (x1 - x0) * (y1 - y0) / 1e6
