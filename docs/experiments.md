@@ -16,6 +16,7 @@ Starts being used from the phases that produce results.
 | [EXP-001](#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) | Simu5G NR multicell example: handovers, SINR, delay | 0 | 2026-11-29 | Each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay, 58 % loss |
 | [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % was the error model: rerun with MIESM (0012, 2026-12-11) gives 1.6–2.8 % |
 | [EXP-003](#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers) | Paper1732: macro only, 1732 m grid, run time and handovers | 1 | 2026-12-19 | 7 min per trip (5× faster), SINR median 11 dB, loss 0.22 %; only 1 tower-site change per trip (4 handovers, 3 within one site) |
+| [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 667 handovers, 402 site changes (1.07 real ones per trip), 51 % ping-pong; 99.84 % packets |
 
 ---
 
@@ -237,6 +238,75 @@ changes the tower site.
 2. **Radio quality is good:** low loss, short delays; 750 B gives the same ~50 % load as 0011.
 3. **Few migrations:** one tower-site change on this route. Compensate with the 30 trips of 0009; open questions
    for the supervisor in 0013.
+
+---
+
+## EXP-004 — Task 4 traces: 180 ambulance trips on the Paper1732 network
+
+| | |
+|---|---|
+| **Date** | 2026-12-20 |
+| **Who** | RidmalChamod (runs and analysis by Claude Code on request) |
+| **Phase** | 1 (task 4, #43) |
+| **Git commit** | `2eeed17` (branch `sim/43-trace-export`) |
+| **Architecture version** | v3.1 |
+
+### Question
+Do all 180 trips of 0009 run on the Paper1732 network, and do they give enough handovers and tower-site changes to
+train and test the decision layer?
+
+### Setup
+6 runs (off-peak / peak × seeds 1–3), each with the 30 ambulances of that seed plus SUMO background traffic; network
+and radio as EXP-003 (Paper1732, MIESM, no X2), patch 2e for every cell's beacon. One 100 B / 20 ms downlink stream
+per ambulance. All 6 runs in parallel on the laptop (WSL). Commands: [data.md §7](data.md#7-ambulance-traces-simu5g).
+Raw results: `sim/omnetpp/colombo/results/Trace-<level>-s<seed>/` (git-ignored). Traces (in git):
+`data/processed/traces/`.
+
+### Results
+| | Off-peak | Peak |
+|---|---|---|
+| Run time (6 in parallel) | 1 h 53 min – 2 h 00 min | 2 h 02 min – 2 h 06 min |
+| Trips / ambulance-seconds | 90 / 18,236 | 90 / 18,490 |
+| Handovers / site changes | 331 / 201 | 336 / 201 |
+| Ping-pong handovers (back within 10 s) | 169 (51 %) | 172 (51 %) |
+| Packets received while the stream runs | 99.83–99.86 % | 99.79–99.88 % |
+
+All 180 trips: median 3 handovers per trip; site changes per trip: 31 none, 77 once, 10 twice, 62 three or more;
+192 site changes if site visits shorter than 10 s are ignored (1.07 per trip; 33 trips stay on one site). Every
+handover second loses a few packets (median 48 of 50; no X2). Delay median 5.8 ms, 99 % of per-second maxima under
+33 ms. 42 seconds in 31 trips exceed 500 ms (most about 1.0 s, worst 1.36 s in `peak-s3-amb30` at 128 s): deep fades
+without a handover (serving SINR around −6 dB), where packets are held and delivered late in a burst, not lost.
+Serving SINR (beacon) median 21 dB, worst 5 % 5.4 dB; data SINR median 12 dB.
+
+First attempt (2026-12-19) sent no packets: Simu5G's `CbrSender` counts `startTime` from the moment the car
+appears, and absolute times were used. Fixed in `make_trace_runs.py` and rerun; handovers did not change.
+
+Review fixes (PR #60, 2026-12-20, export only, no rerun):
+- **Start-up attach removed.** Simu5G attaches each new car to cell 1 before the first beacon; the first export
+  counted that as a handover in most trips (833 handovers, 532 site changes, 41 % ping-pong, 1.75 real site changes
+  per trip, "every trip changes site"). The numbers above are without it.
+- **Cell names** are read from the cell list the generator writes (`generated/uniform_isd1732_cells.csv`), with a
+  check, instead of assuming the tower file's row order.
+- **`stream_on` column.** In the Veins run ambulances arrive up to 57 s earlier or later than in task 3's SUMO run;
+  the stream stops at the planned arrival, so 46 late trips have no stream in their last seconds (612 rows). The
+  first export counted those as lost packets (98–99.7 %).
+
+### Why so much ping-pong
+Simu5G's handover rule (decision 0013, parameter table): the car moves to the cell with the best beacon SINR as soon
+as it beats the serving cell by SINR ÷ 10 (`hysteresisFactor = 10`, often under 1 dB), checked at every beacon, with
+**no time-to-trigger**. Real networks and our v3 design use 3GPP A3: about 3 dB margin held for a time-to-trigger.
+So the ping-pong rate here is higher than a real network would show; it comes from the handover settings, not from
+the roads or the tower layout.
+
+### Conclusion
+1. **Enough events, but fewer than first reported:** 1.07 real site changes per trip, and 33 of 180 trips stay on
+   one site. The decision layer has real migrations to predict and time, and also trips where the right decision is
+   "do not move".
+2. **Ping-pong is common** (51 % of handovers, caused by Simu5G's small margin and no time-to-trigger, see above).
+   Kept and marked in the traces: a "move the agent at every handover" baseline will waste migrations on them,
+   which the decision layer should avoid. A 3 dB margin is still possible later (one patch, one overnight rerun).
+3. **Peak vs off-peak hardly differ** in handovers (ambulances use bluelight, §6).
+4. The traces are ready for Phase 2; the network does not need to run again for development.
 
 ---
 

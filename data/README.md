@@ -16,6 +16,8 @@ processed/opencellid_<area-name>.csv     scripts/data/filter_opencellid.py
 raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   manual download (docs/data.md section 4)
 processed/towers_hetnet.csv              scripts/sim/tower_layout.py
 processed/towers_uniform.csv             scripts/sim/tower_layout.py
+processed/towers_uniform_isd1732.csv     scripts/sim/tower_layout.py --tag _isd1732
+processed/traces/trace_<level>-s<seed>.csv   scripts/sim/export_traces.py (docs/data.md section 7)
 ```
 
 Every dataset has a guide in [docs/data.md](../docs/data.md) recording its source, licence, download date and row counts.
