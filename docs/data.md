@@ -356,7 +356,10 @@ running Simu5G. Task 4, #43.
   21 cells, ~50 % background load). Run details and results: [EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network).
 - One Simu5G run per level and seed: all 30 ambulances of that seed drive together with the background cars; only
   the ambulances are 5G cars. Each gets a 100 B / 20 ms downlink stream from the server from 2 s after it appears
-  until 1 s before arrival.
+  until 1 s before its *planned* arrival (task 3's SUMO run; see `stream_on` below).
+- Cell names come from `sim/omnetpp/colombo/generated/uniform_isd1732_cells.csv` (written by
+  `make_simu5g_cells.py` with the network), so they stay right if the generator drops sites (`--radius`); the
+  export stops with an error if a run uses a cell that is not in that list.
 - Position, road and speed: SUMO `fcd-output` (1 s). Network values: Simu5G vectors; the beacon SINR of every cell
   needs [patch 2e](setup.md).
 
@@ -388,30 +391,44 @@ trip (from the second it appears in SUMO until arrival).
 | `time_s`, `t_trip_s` | simulation time; seconds since the ambulance departed |
 | `utm_x`, `utm_y`, `lat`, `lon` | position (UTM zone 44N, same as the tower files; WGS84) |
 | `road_id`, `speed_mps`, `heading_deg` | SUMO edge, speed, heading |
-| `serving_cell`, `serving_site` | serving cell (e.g. `M04-3`) and its site (`M04`) at the end of the second |
+| `serving_cell`, `serving_site` | serving cell (e.g. `M04-3`) and its site (`M04`) at the end of the second; the first seconds use the cell chosen at the first beacon (start-up attach removed, see Known issues) |
 | `serving_sinr_db` | beacon SINR of the serving cell |
 | `handover` | 1 if the serving cell changed in this second |
 | `site_change` | 1 if that handover changed the site (where an edge server would sit) |
 | `ping_pong` | 1 on both handovers of a pair that returns to the previous cell within 10 s (the raw simulation is kept; decision layers can ignore or learn from them) |
+| `stream_on` | 1 if the data stream ran for the whole second; use `pkts_rx` and delay only where it is 1 |
 | `data_sinr_db` | mean SINR of the data received in this second (the real link quality) |
-| `pkts_rx`, `delay_ms_mean`, `delay_ms_max` | packets received in this second (50 expected) and their delay |
+| `pkts_rx`, `delay_ms_mean`, `delay_ms_max` | packets received in this second (50 expected; more after a delayed burst) and their delay |
 | `sinr_M01-1` … `sinr_M07-3` | beacon SINR of all 21 cells (once per second; for predicting the next cell) |
 
 ### Result (2026-12-20)
 | | Off-peak | Peak | Total |
 |---|---|---|---|
 | Trips / rows | 90 / 18,236 | 90 / 18,490 | **180 / 36,726** |
-| Handovers / site changes / ping-pong handovers | 414 / 266 / 170 | 419 / 266 / 172 | **833 / 532 / 342** |
-| Packets received | 98.1–99.7 % | 98.0–98.8 % | |
+| Handovers / site changes / ping-pong handovers | 331 / 201 / 169 | 336 / 201 / 172 | **667 / 402 / 341** |
+| Packets received while `stream_on` | 99.83–99.86 % | 99.79–99.88 % | **99.84 %** |
 
-- Every trip changes site at least once: 63 trips once, 45 twice, 72 three or more times. Ignoring site visits
-  shorter than 10 s leaves 315 site changes (1.75 per trip).
+- Site changes per trip: 31 trips none, 77 once, 10 twice, 62 three or more times. Ignoring site visits shorter than
+  10 s leaves 192 site changes (1.07 per trip); 33 trips stay on one site.
 - Serving cell = strongest beacon in 97.3 % of seconds (the rest: just before a handover).
+- Every handover second loses some packets (median 48 of 50 arrive; no X2). No second with `stream_on` = 1 is empty.
+- Delay: median 5.8 ms, 99 % of per-second maxima under 33 ms. 42 seconds in 31 trips exceed 500 ms (most about
+  1.0 s, worst 1.36 s): deep fades without a handover (serving SINR around −6 dB), where packets are held and
+  delivered late in a burst, not lost.
 - Beacon SINR (median 21 dB) reads higher than data SINR (median 12 dB): use beacons to compare cells, `data_sinr_db`
   for link quality.
 
 ### Known issues
 - The first second of each trip has no beacon values (first beacon arrives within 1 s).
-- No X2 links: packets in flight at a handover are lost (1.35 % of seconds have no packets, mostly at handovers).
-- Simu5G's handover margin is small (SINR ÷ 10), so ping-pong is frequent (41 % of handovers); marked, not removed.
+- Start-up attach: Simu5G attaches every new car to cell 1 (`M01-1`) before it has heard a beacon, then picks the
+  real cell at the first beacon. The export drops that pre-beacon record when a new choice follows within 1 s, so
+  trips do not start with a fake handover (removed 166 handovers, 130 site changes).
+- Sampling: the serving cell is read once per second, at the end of the second, so a switch to another cell and
+  back within the same second is not seen.
+- Timing: position, road and speed are SUMO's snapshot at second `t`; SINR, packets and delay are aggregated over
+  `t` to `t+1`, so the two are half a second apart on average.
+- Arrival: in the Veins run, ambulances arrive up to 57 s earlier or later than in task 3's SUMO run. Early ones
+  just leave; for the 46 late ones the stream stops before the trip ends (`stream_on` = 0, 612 rows in total).
+- No X2 links: packets in flight at a handover are lost.
+- Simu5G's handover margin is small (SINR ÷ 10), so ping-pong is frequent (51 % of handovers); marked, not removed.
 - One network only (1732 m, macro only). The 500 m validation set is planned in 0013.

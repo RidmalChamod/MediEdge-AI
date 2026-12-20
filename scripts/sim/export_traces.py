@@ -24,11 +24,19 @@ SIM_DIR = ROOT / "sim" / "omnetpp" / "colombo"
 RUNS_DIR = SIM_DIR / "generated" / "runs"
 RESULTS_DIR = SIM_DIR / "results"
 NET_FILE = ROOT / "sim" / "sumo" / "colombo" / "colombo.net.xml"
-TOWERS = ROOT / "data" / "processed" / "towers_uniform_isd1732.csv"
+NETWORK = "ColomboUniformIsd1732"   # every run.ini must use this network (decision 0013)
+# Cell list written by make_simu5g_cells.py together with the .ned/.ini: mac_cell_id -> cell_id, site_id.
+# Read from here (not the tower CSV), so cell IDs stay right if the generator drops sites (--radius).
+CELLS = SIM_DIR / "generated" / "uniform_isd1732_cells.csv"
 OUT_DIR = ROOT / "data" / "processed" / "traces"
 
 PING_PONG_S = 10.0     # a handover back to the previous cell within this time is a ping-pong (both marked)
+ATTACH_FIX_S = 1.0     # Simu5G attaches a new car to cell 1 before any beacon; see clean_initial_attach()
 PACKET_PERIOD = 0.02   # s, server stream per ambulance (make_trace_runs.py)
+# Stream window (make_trace_runs.py): starts 2 s after the car appears, stops 1 s before the *planned* arrival
+# (task 3's SUMO run). In the Veins run some ambulances arrive later, so their last seconds have no stream.
+APP_START_AFTER_DEPART = 2.0
+APP_STOP_BEFORE_ARRIVAL = 1.0
 
 # vectors we need from each car (module suffix, vector name)
 WANTED = {("rrc.nrConnectionControl", "servingCell:vector"): "serving",
@@ -89,14 +97,33 @@ def per_second(t: np.ndarray, v: np.ndarray, seconds: np.ndarray, how: str) -> n
     return g.reindex(seconds.astype(int)).to_numpy(dtype=float)
 
 
+def clean_initial_attach(ts: np.ndarray, sv: np.ndarray, first_beacon: float) -> tuple:
+    """Drop Simu5G's start-up attach to cell 1, which happens before the car has heard any beacon.
+
+    If the car's first serving record comes before its first beacon and a later record follows within
+    ATTACH_FIX_S of that beacon, the first record is not a radio decision and is removed, so the trip starts on
+    the cell chosen at the first beacon (no fake handover). If no new choice follows, the car really stayed on
+    that cell and the record is kept.
+    """
+    if len(ts) > 1 and ts[0] < first_beacon and ts[1] <= first_beacon + ATTACH_FIX_S:
+        return ts[1:], sv[1:]
+    return ts, sv
+
+
 def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFrame:
     run_dir = RUNS_DIR / name
     level, seed = re.match(r"(.+)-s(\d+)$", name).groups()
+    if NETWORK not in (run_dir / "run.ini").read_text(encoding="utf-8"):
+        raise SystemExit(f"{name}: run.ini does not use network {NETWORK}; {CELLS.name} would not match")
     amb = pd.read_csv(run_dir / "ambulances.csv")
     vec = read_vec(RESULTS_DIR / f"Trace-{name}" / "run-0.vec")
     fcd = read_fcd(run_dir / "fcd.xml", to_ll, off_x, off_y)
-    cell_id = dict(zip(range(1, len(cells) + 1), cells.cell_id))      # macCellId k = k-th row (generated ini)
+    cell_id = dict(zip(cells.mac_cell_id, cells.cell_id))
     site_id = dict(zip(cells.cell_id, cells.site_id))
+    seen = {int(c) for v in vec.values() for k in ("serving", "beacon_cell") if k in v for c in v[k][1]}
+    unknown = seen - set(cell_id)
+    if unknown:
+        raise SystemExit(f"{name}: cell IDs {sorted(unknown)} are not in {CELLS.name}; regenerate the cells")
 
     trips = []
     for _, a in amb.iterrows():
@@ -108,10 +135,14 @@ def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFr
         tr.insert(2, "seed", int(seed))
         tr.insert(5, "t_trip_s", sec - a.depart)
 
-        # serving cell at the end of each second; handover = serving cell changed during that second
+        # serving cell at the end of each second; handover = serving cell changed during that second.
+        # Before the first kept record (only after the start-up attach is removed) the trip uses that first cell.
         ts, sv = v.get("serving", (np.array([]), np.array([])))
+        tb = v.get("beacon_cell", (np.array([]), np.array([])))[0]
+        if len(tb):
+            ts, sv = clean_initial_attach(ts, sv, tb[0])
         idx = np.searchsorted(ts, sec + 1, side="left") - 1
-        serv = np.where(idx >= 0, sv[np.clip(idx, 0, None)] if len(sv) else 0, 0).astype(int)
+        serv = sv[np.clip(idx, 0, None)].astype(int) if len(sv) else np.zeros(len(sec), int)
         tr["serving_cell"] = [cell_id.get(c, "") for c in serv]
         tr["serving_site"] = tr.serving_cell.map(site_id).fillna("")
         tr["handover"] = (tr.serving_cell != tr.serving_cell.shift()).astype(int)
@@ -137,7 +168,10 @@ def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFr
             tr[f"sinr_{cid}"] = col.reindex(sec.astype(int)).round(2).to_numpy()
         tr["serving_sinr_db"] = [tr.at[i, f"sinr_{c}"] if c else np.nan for i, c in enumerate(tr.serving_cell)]
 
-        # data plane: SINR of received data, packets and delay per second
+        # data plane: SINR of received data, packets and delay per second.
+        # stream_on = 1 when the server stream ran for the whole second; pkts_rx/delay mean nothing outside it.
+        tr["stream_on"] = ((sec >= a.depart + APP_START_AFTER_DEPART)
+                           & (sec + 1 <= a.arrival - APP_STOP_BEFORE_ARRIVAL)).astype(int)
         tr["data_sinr_db"] = per_second(*v.get("data_sinr", (np.array([]), np.array([]))), sec, "mean").round(2)
         td, dl = v.get("delay", (np.array([]), np.array([])))
         tr["pkts_rx"] = np.nan_to_num(per_second(td, dl, sec, "count")).astype(int)
@@ -148,7 +182,7 @@ def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFr
     df = pd.concat(trips, ignore_index=True)
     front = ["trip_id", "traffic", "seed", "amb", "time_s", "t_trip_s", "utm_x", "utm_y", "lat", "lon", "road_id",
              "speed_mps", "heading_deg", "serving_cell", "serving_site", "serving_sinr_db", "handover",
-             "site_change", "ping_pong", "data_sinr_db", "pkts_rx", "delay_ms_mean", "delay_ms_max"]
+             "site_change", "ping_pong", "stream_on", "data_sinr_db", "pkts_rx", "delay_ms_mean", "delay_ms_max"]
     return df[front + [c for c in df.columns if c.startswith("sinr_")]]
 
 
@@ -162,7 +196,7 @@ def main():
     loc = ET.parse(NET_FILE).getroot().find("location")
     off_x, off_y = (float(x) for x in loc.get("netOffset").split(","))
     to_ll = Transformer.from_crs("EPSG:32644", "EPSG:4326", always_xy=True)
-    cells = pd.read_csv(TOWERS)
+    cells = pd.read_csv(CELLS).sort_values("mac_cell_id")
     args.out.mkdir(parents=True, exist_ok=True)
 
     for name in names:
@@ -170,11 +204,11 @@ def main():
         path = args.out / f"trace_{name}.csv"
         df.to_csv(path, index=False)
         per_trip = df.groupby("trip_id").agg(ho=("handover", "sum"), sc=("site_change", "sum"),
-                                             pp=("ping_pong", "sum"), pk=("pkts_rx", "sum"), n=("time_s", "size"))
-        expected = ((per_trip.n - 3) / PACKET_PERIOD).clip(lower=1)   # stream runs from +2 s to arrival -1 s
+                                             pp=("ping_pong", "sum"))
+        on = df[df.stream_on == 1]
         print(f"[ok] {name}: {len(per_trip)} trips, {len(df)} rows | handovers {per_trip.ho.sum()}, "
               f"site changes {per_trip.sc.sum()}, ping-pong handovers {per_trip.pp.sum()} | "
-              f"packets received {per_trip.pk.sum() / expected.sum():.1%} of sent | "
+              f"packets received {on.pkts_rx.sum() * PACKET_PERIOD / len(on):.2%} of sent while streaming | "
               f"empty serving cell rows {(df.serving_cell == '').sum()} -> {path.relative_to(ROOT)}")
 
 
