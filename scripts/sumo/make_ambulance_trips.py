@@ -20,6 +20,7 @@ Requires: scripts/sumo/build_sumo_net.py --name colombo --lefthand --seed 1, and
 
 Output (git-ignored, regenerate any time)
   sim/sumo/colombo/trips/seed<N>/ambulances.rou.xml, background.rou.xml, trips.sumocfg, pickups.csv
+      (--out sim/sumo/colombo/trips/offpeak: the same below that folder, one folder per traffic level)
   sim/sumo/colombo/trips/seed<N>/tripinfo.xml, stats.xml          (with --run)
   sim/sumo/colombo/trips/summary.csv                               (with --run: one row per ambulance)
   docs/img/ambulance-trips.png                                     (with --run: map of the first seed)
@@ -133,7 +134,7 @@ def write_config(path, seed, end, bluelight):
     path.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <input>
-        <net-file value="../../{NET_FILE.name}"/>
+        <net-file value="{Path(os.path.relpath(NET_FILE, path.parent)).as_posix()}"/>
         <route-files value="ambulances.rou.xml,background.rou.xml"/>
     </input>
     <time><begin value="0"/><end value="{end}"/><step-length value="1"/></time>
@@ -202,6 +203,8 @@ def main() -> None:
                     help="ambulances drive like normal cars (0009: bluelight on)")
     ap.add_argument("--run", action="store_true", help="run SUMO for each seed and check the trips")
     ap.add_argument("--map", type=Path, default=REPO_ROOT / "docs" / "img" / "ambulance-trips.png")
+    ap.add_argument("--out", type=Path, default=TRIPS_DIR,
+                    help="output folder (default sim/sumo/colombo/trips), e.g. .../trips/offpeak for one traffic level")
     args = ap.parse_args()
 
     import sumolib
@@ -216,7 +219,7 @@ def main() -> None:
     end = args.warmup + (args.n_trips - 1) * args.spacing + 1800
     summary, seed1_pickups = [], None
     for seed in args.seeds:
-        seed_dir = TRIPS_DIR / f"seed{seed}"
+        seed_dir = args.out / f"seed{seed}"
         seed_dir.mkdir(parents=True, exist_ok=True)
         rng = np.random.default_rng(seed)
         pickups = sample_pickups(net, args.n_trips, rng, args.min_route)
@@ -253,7 +256,7 @@ def main() -> None:
                   f"{max(durs) / 60:.1f}); background {st['bg_cars']} cars, avg {st['bg_speed_kmh']:.1f} km/h")
 
     if args.run and summary:
-        out = TRIPS_DIR / "summary.csv"
+        out = args.out / "summary.csv"
         with open(out, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(summary[0].keys()))
             w.writeheader()
