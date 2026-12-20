@@ -22,7 +22,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
 | [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
-| [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Proposed | 2026-12-20 |
+| [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
 
 ---
 
@@ -801,9 +801,9 @@ load, not only at tower changes. This creates decisions on trips without a tower
 
 ## 0014 — Road graph for the decision engine: SUMO's network via sumolib
 
-- **Status:** Proposed (waiting for the team)
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Decided by:** RidmalChamod (proposed with Claude Code); team to confirm
+- **Decided by:** RidmalChamod (proposed with Claude Code); accepted by the team 2026-12-20
 
 ### Context
 The decision engine (L4) must look ahead: from the ambulance's current road, which roads come next, when it reaches
