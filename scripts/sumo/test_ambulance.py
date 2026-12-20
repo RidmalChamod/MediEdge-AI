@@ -27,22 +27,9 @@ from mediedge.config import REPO_ROOT, SIM_DIR  # noqa: E402
 # --- Values decided in Phase 0 (see docs/data.md §1 "Hospital entrance" and decision 0003) ---
 AREA = "colombo"
 STUDY_BOX = {"N": 6.9364, "S": 6.9002, "E": 79.8891, "W": 79.8529}
-GATE = (6.918915, 79.867364)  # Gate 1, Regent Street (lat, lon)
-# SUMO has no hospital driveway (OSM service roads are dropped), so the trip ends on
-# Regent Street at the gate: edge id -> position of the gate along that edge (m).
-GATE_EDGES = {"390003247#0": 284.0, "-390003247#4": 35.0}
-
-
-def route_to_gate(net, start_edge):
-    """Shortest route from start_edge to the gate, trying both directions of Regent Street."""
-    best = None
-    for eid, pos in GATE_EDGES.items():
-        path, _ = net.getShortestPath(start_edge, net.getEdge(eid), vClass="passenger")
-        if path:
-            length = sum(e.getLength() for e in path[:-1]) + pos
-            if best is None or length < best[0]:
-                best = (length, [e.getID() for e in path], pos)
-    return best
+# Gate 1 (lat, lon), the gate edges on Regent Street and the shortest route to them live in the decision engine's
+# road graph (decision 0014), so the simulated trips and the decision engine use the same route.
+from mediedge.road_graph import GATE, GATE_EDGES, route_to_gate  # noqa: E402,F401
 
 
 def farthest_corner_route(net):

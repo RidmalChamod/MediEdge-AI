@@ -10,6 +10,7 @@ File locations are listed in [data/README.md](../data/README.md).
 5. [Tower layout (synthetic HetNet sites)](#5-tower-layout-synthetic-hetnet-sites)
 6. [Ambulance trips (SUMO)](#6-ambulance-trips-sumo)
 7. [Ambulance traces (Simu5G)](#7-ambulance-traces-simu5g)
+8. [Road graph: speeds and road → cell map](#8-road-graph-speeds-and-road--cell-map)
 
 ---
 
@@ -432,3 +433,74 @@ trip (from the second it appears in SUMO until arrival).
 - No X2 links: packets in flight at a handover are lost.
 - Simu5G's handover margin is small (SINR ÷ 10), so ping-pong is frequent (51 % of handovers); marked, not removed.
 - One network only (1732 m, macro only). The 500 m validation set is planned in 0013.
+
+---
+
+## 8. Road graph: speeds and road → cell map
+
+**Used by:** the decision engine (L4, Phase 2): route to Gate 1, ETA, the roads ahead, and which tower comes next.
+Task 5, #44, [decision 0014](decisions.md#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib).
+
+### Source
+- Road network: SUMO's `sim/sumo/colombo/colombo.net.xml` ([§1](#1-road-map-openstreetmap)), read with `sumolib`. Same
+  road IDs as the simulation and the trace column `road_id`.
+- Speeds and towers: the 180 traces of [§7](#7-ambulance-traces-simu5g). Nothing else is needed; no simulation runs.
+
+### How to use
+```python
+from mediedge.road_graph import RoadGraph      # src/ on the path (scripts add it)
+g = RoadGraph()                                 # loads the net (~2 s), road_speeds.csv and road_cells.csv
+pos = g.position_from_utm(road_id, utm_x, utm_y)           # a trace row has no SUMO position column
+g.route(road_id)                    # (roads to Gate 1, length m): the trip generator's route
+g.eta(road_id, pos)                 # seconds to Gate 1
+g.ahead(road_id, pos, horizon_s=60) # [(road, seconds until reached), ...]
+g.cell_of(road_id)                  # usual cell/site of the road, with its share
+g.next_site_change(road_id, pos, current_site)   # (seconds, road, new site) or None within 120 s
+```
+- Junctions: inside a junction SUMO reports an internal edge (`:` + ID, 16.6 % of trace rows). It is mapped to the
+  road the ambulance drives into, at position 0.
+- `route_to_gate()`, `GATE` and `GATE_EDGES` live in this module; `scripts/sumo/test_ambulance.py` and
+  `make_ambulance_trips.py` import them, so simulated trips and the decision engine use one route function.
+
+### How to reproduce
+```powershell
+python scripts/sim/make_road_speeds.py   # road_speeds.csv + route and ETA check (16 s)
+python scripts/sim/make_road_cells.py    # road_cells.csv + next-site check (19 s)
+```
+
+### Output (in git)
+**`data/processed/road_speeds.csv`**: all 3,994 roads.
+
+| Column | Meaning |
+|---|---|
+| `road_id`, `length_m`, `limit_mps` | SUMO road, length, speed limit |
+| `seconds`, `passes` | trace seconds on the road and number of trips that drove it fully (first/last road of a trip left out) |
+| `time_s` | mean seconds per pass (junction seconds count for the road entered; red lights and traffic included) |
+| `speed_mps` | `length_m / time_s` if at least 3 passes, else speed limit × 0.68 (median measured/limit ratio) |
+| `source` | `trace` or `limit x 0.68` |
+
+**`data/processed/road_cells.csv`**: all 3,994 roads.
+
+| Column | Meaning |
+|---|---|
+| `road_id` | SUMO road |
+| `cell_id`, `cell_share` | cell that served ambulances there most often, and its share of trace seconds |
+| `site_id`, `site_share` | the same for the tower site (where an edge server would sit) |
+| `seconds`, `trips` | trace seconds and trips on the road |
+| `source` | `trace`, or `nearest <road>` for roads no ambulance drove (shares empty) |
+
+### Result (2026-12-20, [EXP-005](experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower))
+- Route: all 180 trips drove exactly the route `route()` gives from their first road, in order.
+- ETA (leave one seed out): median error 5.6 s, 90 % within 17 s (speed limits: 28 s and 68 s).
+- Next site change within 60 s: seen in 94.3 %, right site 95.9 %, time error median 2.1 s; false alarms 0.3 %.
+- Speeds: 256 roads measured (median 7.8 m/s), the rest from the limit. Towers: 536 roads from traces (site share
+  median 1.00; 26 roads under 0.8, where two sites compete), 3,458 from the nearest driven road.
+
+### Known issues
+- Only roads on the 180 trips have measured values. New pickups may route over roads with fallback speeds and cells
+  (nearest driven road), which are less accurate.
+- One site per road: a site change in the middle of a long road is timed at the road's start. Splitting roads into
+  50 m or 25 m pieces did not improve the timing (EXP-005).
+- Speeds and towers come from the Paper1732 network and the ambulances with bluelight (§6, 0013). If either
+  changes, rerun task 4 and both scripts.
+- In a real deployment, GPS positions need map-matching to SUMO road IDs (future work, 0014).

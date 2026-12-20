@@ -22,6 +22,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
 | [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
+| [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
 
 ---
 
@@ -795,6 +796,69 @@ load, not only at tower changes. This creates decisions on trips without a tower
 1. Is ~0–2 tower changes per trip enough, with 180 trips, if the method is validated on 500 m at the end?
 2. Does one edge server serve one site (3 sectors) or a group of sites? This sets the number of agent migrations.
 3. Should the agent also move because of edge-server load, not only at tower changes?
+
+---
+
+## 0014 — Road graph for the decision engine: SUMO's network via sumolib
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
+- **Decided by:** RidmalChamod (proposed with Claude Code); accepted by the team 2026-12-20
+
+### Context
+The decision engine (L4) must look ahead: from the ambulance's current road, which roads come next, when it reaches
+them (ETA, every 1 s in [v3](architecture/v3.md)), and therefore which tower comes next. Task 5 (#44) planned this as
+the OSMnx graph `colombo.graphml` (v3 design), matched to SUMO's road IDs, with a check that Python and SUMO give the
+same route from every pickup to Gate 1.
+
+Since v3.1 ([0002](#0002--architecture-v31-as-the-working-draft)) the ambulance moves in SUMO, and the task 4 traces
+([data.md §7](data.md#7-ambulance-traces-simu5g)) give its road as a SUMO edge ID (`road_id`). OSMnx and SUMO are
+built from the same `.osm` file but split roads differently (netconvert joins junctions, removes geometry nodes,
+splits edges at lane changes), so the IDs do not match one-to-one.
+
+### Options considered
+1. **OSMnx graph matched to SUMO edges (original task 5)**: a mapping table OSMnx edge ↔ SUMO edge(s), via the OSM
+   way IDs (`osmid` in OSMnx, `origId` in SUMO) and geometry.
+   - Pro: OSMnx tools (plots, centrality); the v3 text describes it.
+   - Con: many-to-many matching (one OSM way becomes several SUMO edges and the reverse); the route check can fail
+     on small differences (turn restrictions, joined junctions, the De Soysa Circus fix of §1); 2–3 days of work,
+     and every network rebuild needs the matching again.
+2. **SUMO's own network in Python via `sumolib` (proposed)**: the decision engine reads `colombo.net.xml`, the file
+   SUMO and Simu5G already use.
+   - Pro: same road IDs as the traces and the simulation, by construction; same shortest-path routine as the
+     trip generator (`route_to_gate()` in `test_ambulance.py`), so the route check holds by design; lengths, speed
+     limits, lanes and connections included; `sumolib` is already in `requirements.txt` and used in task 3.
+   - Con: fewer graph-analysis tools than OSMnx/networkx (a `sumolib` net can be converted to networkx if needed);
+     the thesis text must say why the v3 OSMnx graph is not used by L4.
+3. **No road graph, learn only from signal data**: predict the next tower from SINR trends alone.
+   - Pro: no road model.
+   - Con: no ETA and no look-ahead beyond a few seconds; loses the main input of the v3 design.
+
+### Decision
+**Option 2.** The decision engine's road graph is SUMO's network, read with `sumolib`. OSMnx stays for downloading the
+roads and drawing maps only.
+
+Task 5 (#44) becomes:
+1. A small Python module that loads `colombo.net.xml` and gives, for any SUMO edge: the route to Gate 1, the ETA
+   (remaining travel time) and the edges coming up in the next N seconds.
+2. Travel time per edge: length ÷ speed limit first; then the median speed driven on that edge in the task 4 traces
+   (ambulances with bluelight drive at their own speed, not the limit).
+3. **Edge → cell map**, learned from the traces: which cell serves each edge most often (and how sure). This links
+   "next roads" to "next tower" for the Predict step.
+4. Check on the 180 traces: the predicted route equals the driven route (should hold by design), and the ETA error
+   over the trip (median and 90th percentile).
+5. Entry in [data.md](data.md).
+
+### Consequences
+- No OSMnx ↔ SUMO matching table; the "same road sequence" check in #44 becomes a check of the module against the
+  traces. Update #44 when accepted.
+- Every component (simulation, traces, decision engine) uses the same edge IDs. If the SUMO network is rebuilt, the
+  edge → cell map and ETA speeds are recomputed from new traces.
+- The edge → cell map is a first piece of the Phase 2 Predict step (the v3 HMM can use it as its prior).
+- Thesis: say that L4 uses the simulator's road network to avoid a second, mismatched road model; OSMnx is kept for
+  data preparation.
+- In a real deployment the same idea needs a map-matching step from GPS to road IDs (future work, not needed in
+  simulation).
 
 ---
 

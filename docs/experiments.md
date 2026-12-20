@@ -17,6 +17,7 @@ Starts being used from the phases that produce results.
 | [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % was the error model: rerun with MIESM (0012, 2026-12-11) gives 1.6–2.8 % |
 | [EXP-003](#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers) | Paper1732: macro only, 1732 m grid, run time and handovers | 1 | 2026-12-19 | 7 min per trip (5× faster), SINR median 11 dB, loss 0.22 %; only 1 tower-site change per trip (4 handovers, 3 within one site) |
 | [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 667 handovers, 402 site changes (1.07 real ones per trip), 51 % ping-pong; 99.84 % packets |
+| [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
 
 ---
 
@@ -307,6 +308,67 @@ the roads or the tower layout.
    which the decision layer should avoid. A 3 dB margin is still possible later (one patch, one overnight rerun).
 3. **Peak vs off-peak hardly differ** in handovers (ambulances use bluelight, §6).
 4. The traces are ready for Phase 2; the network does not need to run again for development.
+
+---
+
+## EXP-005 — Task 5 road graph: route, ETA and next tower
+
+| | |
+|---|---|
+| **Date** | 2026-12-20 |
+| **Who** | RidmalChamod (analysis by Claude Code on request) |
+| **Phase** | 1 (task 5, #44) |
+| **Git commit** | `3431038` (branch `data/44-road-graph`) |
+| **Architecture version** | v3.1 |
+
+### Question
+Can the decision engine, from the ambulance's road alone, know its route to Gate 1, when it arrives, and which tower
+site comes next and when (decision 0014)?
+
+### Setup
+`RoadGraph` (`src/mediedge/road_graph.py`) on SUMO's network; speeds and road → cell map learned from the 180 traces
+of EXP-004 ([data.md §8](data.md#8-road-graph-speeds-and-road--cell-map)). Checks on every trace row (36,726). ETA and
+tower checks are leave one seed out: learn from two seeds, test on the third, all three rotations, both traffic
+levels. Commands: `python scripts/sim/make_road_speeds.py`, `python scripts/sim/make_road_cells.py`.
+
+### Results
+**Route:** 180/180 trips drove exactly the route from their first road, in order (321 roads ≤ 14 m were crossed
+between two 1 s samples).
+
+**ETA** (estimate − real time left):
+
+| Speeds | Median error | 90 % within | Bias | By time left (<1 / 1–3 / >3 min) |
+|---|---|---|---|---|
+| Speed limits | 28.3 s | 68.2 s | −28.3 s | 5 / 31 / 64 s |
+| From traces | **5.6 s** | **17.0 s** | +2.0 s | 1 / 7 / 10 s |
+
+Off-peak 5.3 s, peak 5.8 s. A first version averaged per-second speeds; it lost the time spent crossing junctions
+and was always ~15 s early. Measuring seconds per road fixed it.
+
+**Next tower** (`next_site_change`, horizon 60 s):
+
+| | |
+|---|---|
+| Site of the current road right | 97.5 % |
+| Real site change within 60 s seen within 60 s | 94.3 % |
+| … with the right next site | 95.9 % |
+| … time error | median 2.1 s, 90 % within 8.9 s |
+| False alarm (no change within 120 s) | 0.3 % |
+
+Without the nearest-road fallback, 11–17 % of test rows were on roads the training seeds never drove; the current
+site was then right in only ~85 %. One site per road vs pieces of the road: time error 2.2 s (road), 2.6 s (50 m),
+1.9 s (25 m), so one site per road is kept.
+
+Example (offpeak-s1 amb01, real handover M03 → M04 at trip second 147): predicted M04 in 50.8 s at second 98,
+27.6 s at 120, 7.8 s at 140.
+
+### Conclusion
+1. The road graph gives the decision engine about a minute of warning of the next site change, with ~2 s timing
+   error, from the road position alone. Enough to prepare the agent before the handover (Phase 2, Time step).
+2. ETA from trace speeds is good to ~6 s; speed limits are not usable (always ~25 % early).
+3. Misses come from ping-pong and roads where two sites compete (26 roads with share < 0.8); the signal of all 21
+   cells in the traces can cover these in the Predict step.
+4. Task 5 is done; `road_cells.csv` is the first input (prior) for Phase 2's Predict step.
 
 ---
 

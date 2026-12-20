@@ -35,7 +35,7 @@ To discuss at the meeting: do these decisions make a new architecture version (v
 | 2 | **Simu5G Colombo scenario:** network with the gNBs from task 1, `omnetpp.ini` with the decision-0005 values, Veins manager on the Colombo SUMO network (based on `nr/cars`) | P1 | `RidmalChamod` | One car drives through the scenario with 5G; SINR levels checked (EXP-002) | #41 |
 | 3 | **Ambulance trips:** pickup points (patient homes, e.g. sampled from WorldPop) → Gate 1, with background traffic; SUMO ambulance type | P1 | `Dilumi26` | N trips generated and driven in SUMO without stuck vehicles | #42 |
 | 4 | **Trace export:** per trip and seed, one row per second: time, position, road, speed, serving cell, RSRP/SINR of nearby cells, handover events, delay | P1 | `RidmalChamod` | CSV traces readable by Python; format documented | #43 |
-| 5 | **Road graph for the decision engine:** OSMnx graph (`colombo.graphml`) with travel times, matched to SUMO road IDs | P2 | `RidmalChamod` | Route from any pickup point to Gate 1 computed in Python and in SUMO, same road sequence | #44 |
+| 5 | **Road graph for the decision engine:** SUMO's network via `sumolib` (decision 0014; was: OSMnx graph matched to SUMO road IDs), travel times and road → cell map from the traces | P2 | `RidmalChamod` | Route from any pickup point to Gate 1 computed in Python and in SUMO, same road sequence; ETA and next-tower check (EXP-005) | #44 |
 | 6 | **Phase 0 leftovers:** E1–E6, Q5, PR reviews #20–#30 | P1 | `Dilumi26` ✅ done 2026-12-08; `samadhiniperera` (joined 2026-12-08) | All merged; issues #5–#19 closed | #5–#19 |
 
 ### Open values (to decide in this phase, with sources)
@@ -60,6 +60,12 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
+
+### 2026-12-20 — Task 5: road graph, ETA and next tower (`RidmalChamod`, #44)
+- [Decision 0014](../decisions.md#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) accepted by the team: SUMO's network via `sumolib` instead of OSMnx matching.
+- `src/mediedge/road_graph.py`: route, ETA, roads ahead, `cell_of()`, `next_site_change()`; `make_road_speeds.py` and `make_road_cells.py` build `road_speeds.csv` and `road_cells.csv` from the traces ([data.md §8](../data.md#8-road-graph-speeds-and-road--cell-map)).
+- [EXP-005](../experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower): route right on 180/180 trips; ETA error 5.6 s median; next site change seen ~1 min ahead in 94 %, right site 96 %, ±2.1 s.
+- Next: Phase 2 design session (metric, baselines, plan).
 
 ### 2026-12-20 — Task 4: traces for all 180 trips (`RidmalChamod`, #43)
 - Network: [decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) (macro only, 1732 m, 5G-LENA urban set; Proposed, waiting for the supervisor), [EXP-003](../experiments.md#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers): 5× faster.
