@@ -13,17 +13,20 @@ simulation and in the trace column `road_id`. The route is the same shortest pat
 Junctions: SUMO puts a car inside a junction on an internal edge (ID starting with ':', e.g. ':12345_0'; 16.6 % of
 trace rows). Those are mapped to the road the car is driving into, at position 0.
 
-Travel time: per road, length / speed. The default speed is the speed limit, capped at the ambulance's top speed;
-`speeds` can be replaced (task 5 part 2: speeds driven in the traces).
+Travel time: per road, length / speed. Speeds come from data/processed/road_speeds.csv (speeds ambulances drove in
+the task 4 traces, made by scripts/sim/make_road_speeds.py); without that file, the speed limit capped at the
+ambulance's top speed. `speeds` overrides single roads.
 """
 from __future__ import annotations
 
+import csv
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 
-from mediedge.config import SIM_DIR
+from mediedge.config import DATA_PROCESSED, SIM_DIR
 
 NET_FILE = SIM_DIR / "sumo" / "colombo" / "colombo.net.xml"
+SPEEDS_FILE = DATA_PROCESSED / "road_speeds.csv"
 
 # Gate 1, Regent Street (docs/data.md §1 "Hospital entrance", decision 0003). SUMO has no hospital driveway, so a
 # trip ends on Regent Street at the gate: edge id -> position of the gate along that edge (m).
@@ -67,12 +70,16 @@ def _internal_targets(net_file) -> dict:
 
 
 class RoadGraph:
-    def __init__(self, net_file=NET_FILE, speeds: dict | None = None):
+    def __init__(self, net_file=NET_FILE, speeds_file=SPEEDS_FILE, speeds: dict | None = None):
+        """speeds_file=None: speed limits only (used to fit and compare)."""
         import sumolib  # imported here so `import mediedge` works without SUMO installed
         self.net = sumolib.net.readNet(str(net_file), withInternal=False)
         self.internal = _internal_targets(str(net_file))
-        # travel speed per road (m/s); task 5 part 2 replaces these with speeds driven in the traces
+        # travel speed per road (m/s): limits first, then the measured table if present, then single overrides
         self.speeds = {e.getID(): min(e.getSpeed(), AMBULANCE_MAX_SPEED) for e in self.net.getEdges()}
+        if speeds_file is not None and speeds_file.exists():
+            with open(speeds_file, newline="", encoding="utf-8") as f:
+                self.speeds.update({r["road_id"]: float(r["speed_mps"]) for r in csv.DictReader(f)})
         if speeds:
             self.speeds.update(speeds)
         self._route = lru_cache(maxsize=None)(self._route_uncached)
