@@ -248,6 +248,22 @@ made). With MIESM on, `rcvdSinrDl` is recorded for every decode attempt (before 
 lines); `useMiesm = true` (HetNet seed 0, 60 s, 47 % load) delivers 2,835 of 2,846 packets (was 632), with no
 block lost after 4 HARQ attempts. *(RidmalChamod)*
 
+**2e. Patch: record every cell's beacon (task 4 traces)**
+Every second each gNB sends a beacon, and the UE measures its SINR to choose a handover target, but Simu5G does not
+record these values. The decision layer needs them to predict the next cell. Our patch records two vectors in the UE's
+`ConnectionControlUe`, emitted together for every beacon before any filtering: `beaconCell` (cell ID) and
+`beaconSinr` (dB), pairs with equal time stamps
+([`sim/patches/simu5g-1.8.1-beacon-sinr.patch`](../sim/patches/simu5g-1.8.1-beacon-sinr.patch), 3 files, +15 lines;
+needs 2c first). Our `omnetpp.ini` turns the two vectors on for the cars.
+```bash
+cd ~/simulators/simu5g
+git apply <repo>/sim/patches/simu5g-1.8.1-beacon-sinr.patch
+cd src && make -j$(nproc) MODE=release
+```
+Check: `git status --short` still shows 13 modified files and 1 new file (2e changes files that 2c already changed).
+Tested 2026-12-19 (Paper1732, first 30 s): 609 beacons = 21 cells × 29 s; the strongest beacon each second is the
+serving cell. *(RidmalChamod)*
+
 **3. Test: Simu5G's highway example with cars**
 ```bash
 VEINS=~/simulators/veins-5.4
