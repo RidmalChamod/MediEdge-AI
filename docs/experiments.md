@@ -16,6 +16,7 @@ Starts being used from the phases that produce results.
 | [EXP-001](#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay) | Simu5G NR multicell example: handovers, SINR, delay | 0 | 2026-11-29 | Each handover pauses data ~80 ms; SINR depends on load; overload → seconds of delay, 58 % loss |
 | [EXP-002](#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) | Colombo scenario: SINR with the real tower layout, HetNet vs uniform | 1 | 2026-12-10 | SINR now realistic (median 4–10 dB at 47 % load); HetNet worse than uniform (more interference, small cells serve ~10 %); loss 5–39 % was the error model: rerun with MIESM (0012, 2026-12-11) gives 1.6–2.8 % |
 | [EXP-003](#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers) | Paper1732: macro only, 1732 m grid, run time and handovers | 1 | 2026-12-19 | 7 min per trip (5× faster), SINR median 11 dB, loss 0.22 %; only 1 tower-site change per trip (4 handovers, 3 within one site) |
+| [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 833 handovers, 532 site changes (1.75 real ones per trip), 41 % ping-pong; 98–99.7 % packets |
 
 ---
 
@@ -237,6 +238,53 @@ changes the tower site.
 2. **Radio quality is good:** low loss, short delays; 750 B gives the same ~50 % load as 0011.
 3. **Few migrations:** one tower-site change on this route. Compensate with the 30 trips of 0009; open questions
    for the supervisor in 0013.
+
+---
+
+## EXP-004 — Task 4 traces: 180 ambulance trips on the Paper1732 network
+
+| | |
+|---|---|
+| **Date** | 2026-12-20 |
+| **Who** | RidmalChamod (runs and analysis by Claude Code on request) |
+| **Phase** | 1 (task 4, #43) |
+| **Git commit** | `2eeed17` (branch `sim/43-trace-export`) |
+| **Architecture version** | v3.1 |
+
+### Question
+Do all 180 trips of 0009 run on the Paper1732 network, and do they give enough handovers and tower-site changes to
+train and test the decision layer?
+
+### Setup
+6 runs (off-peak / peak × seeds 1–3), each with the 30 ambulances of that seed plus SUMO background traffic; network
+and radio as EXP-003 (Paper1732, MIESM, no X2), patch 2e for every cell's beacon. One 100 B / 20 ms downlink stream
+per ambulance. All 6 runs in parallel on the laptop (WSL). Commands: [data.md §7](data.md#7-ambulance-traces-simu5g).
+Raw results: `sim/omnetpp/colombo/results/Trace-<level>-s<seed>/` (git-ignored). Traces (in git):
+`data/processed/traces/`.
+
+### Results
+| | Off-peak | Peak |
+|---|---|---|
+| Run time (6 in parallel) | 1 h 53 min – 2 h 00 min | 2 h 02 min – 2 h 06 min |
+| Trips / ambulance-seconds | 90 / 18,236 | 90 / 18,490 |
+| Handovers / site changes | 414 / 266 | 419 / 266 |
+| Ping-pong handovers (back within 10 s) | 170 (41 %) | 172 (41 %) |
+| Packets received | 98.1–99.7 % | 98.0–98.8 % |
+
+All 180 trips: median 4 handovers per trip; every trip changes site at least once (63 once, 45 twice, 72 three or
+more); 315 site changes if site visits shorter than 10 s are ignored (1.75 per trip). Delay median 5.8 ms, 99 % of
+per-second maxima under 33 ms. Serving SINR (beacon) median 21 dB, worst 5 % 5.4 dB; data SINR median 12 dB.
+
+First attempt (2026-12-19) sent no packets: Simu5G's `CbrSender` counts `startTime` from the moment the car
+appears, and absolute times were used. Fixed in `make_trace_runs.py` and rerun; handovers did not change.
+
+### Conclusion
+1. **Enough events:** far more site changes than the single EXP-003 route suggested (~1.75 real ones per trip), so
+   the decision layer has real migrations to predict and time.
+2. **Ping-pong is common** (41 % of handovers, small Simu5G margin). Kept and marked in the traces: a "move the
+   agent at every handover" baseline will waste migrations on them, which the decision layer should avoid.
+3. **Peak vs off-peak hardly differ** in handovers (ambulances use bluelight, §6).
+4. The traces are ready for Phase 2; the network does not need to run again for development.
 
 ---
 

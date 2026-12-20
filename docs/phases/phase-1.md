@@ -61,6 +61,13 @@ Phase 0: tools, Colombo road network, Gate 1, decisions 0001/0003/0004/0005, Sim
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2026-12-20 — Task 4: traces for all 180 trips (`RidmalChamod`, #43)
+- Network: [decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) (macro only, 1732 m, 5G-LENA urban set; Proposed, waiting for the supervisor), [EXP-003](../experiments.md#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers): 5× faster.
+- Simu5G patch 2e records every cell's beacon SINR ([setup.md](../setup.md)). **Everyone applies 2e.**
+- `make_trace_runs.py` (6 runs, 30 ambulances each) and `export_traces.py`: traces in `data/processed/traces/`, format in [data.md §7](../data.md#7-ambulance-traces-simu5g).
+- [EXP-004](../experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network): 36,726 rows; 833 handovers, 532 site changes (~1.75 real ones per trip), 41 % ping-pong (kept, marked); 98–99.7 % packets.
+- Phase 2 (decision and agent layers) can start on the traces.
+
 ### 2026-12-11 — #52: packet loss under load solved, MIESM (`RidmalChamod`, #52)
 - Cause: Simu5G judged each RB of a transport block on its own (one faded RB lost the block); not handovers.
 - [Decision 0012](../decisions.md#0012--error-model-one-effective-sinr-per-transport-block-miesm) (MIESM) accepted by the team; Simu5G patch 2d and `scripts/sim/make_miesm_tables.py` in [setup.md](../setup.md). Everyone applies 2d before task 4.

@@ -9,6 +9,7 @@ File locations are listed in [data/README.md](../data/README.md).
 4. [Demand data (WorldPop population)](#4-demand-data-worldpop-population)
 5. [Tower layout (synthetic HetNet sites)](#5-tower-layout-synthetic-hetnet-sites)
 6. [Ambulance trips (SUMO)](#6-ambulance-trips-sumo)
+7. [Ambulance traces (Simu5G)](#7-ambulance-traces-simu5g)
 
 ---
 
@@ -341,3 +342,76 @@ Options (defaults = decision 0009): `--n-trips 30`, `--seeds 1 2 3`, `--period`,
 - Peak and off-peak give almost the same ambulance travel times (bluelight: other cars make way).
 - Pickups follow night-time (residential) population (WorldPop 2020).
 - Trips end on Regent Street at the gate, not inside the hospital (no driveway in SUMO).
+
+---
+
+## 7. Ambulance traces (Simu5G)
+
+**Used by:** the decision layer and the agent layer (Phase 2): they train and are tested on these files, without
+running Simu5G. Task 4, #43.
+
+### Source
+- The 180 trips of [§6](#6-ambulance-trips-sumo) (2 traffic levels × 3 seeds × 30), driven through the Paper1732
+  network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set): 7 sites,
+  21 cells, ~50 % background load). Run details and results: [EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network).
+- One Simu5G run per level and seed: all 30 ambulances of that seed drive together with the background cars; only
+  the ambulances are 5G cars. Each gets a 100 B / 20 ms downlink stream from the server from 2 s after it appears
+  until 1 s before arrival.
+- Position, road and speed: SUMO `fcd-output` (1 s). Network values: Simu5G vectors; the beacon SINR of every cell
+  needs [patch 2e](setup.md).
+
+### How to reproduce
+```powershell
+python scripts/sumo/make_ambulance_trips.py --seeds 1 2 3 --period 4 --out sim/sumo/colombo/trips/offpeak --run
+python scripts/sumo/make_ambulance_trips.py --seeds 1 2 3 --period 2 --out sim/sumo/colombo/trips/peak --run
+python scripts/sim/make_trace_runs.py --levels offpeak peak --seeds 1 2 3   # run folders in generated/runs/
+```
+Then in WSL, one run per level and seed (each needs its own `veins_launchd` port; ~2 h each with 6 in parallel):
+```bash
+cd sim/omnetpp/colombo
+opp_run -u Cmdenv -f omnetpp.ini -f generated/runs/offpeak-s1/run.ini -c Trace-offpeak-s1 --result-dir=results ...
+```
+Finally, on Windows (15 s for all six):
+```powershell
+python scripts/sim/export_traces.py
+```
+
+### Output (in git)
+`data/processed/traces/trace_<level>-s<seed>.csv`: six files, ~1.7 MB each. One row per ambulance per second of its
+trip (from the second it appears in SUMO until arrival).
+
+### Columns
+| Column | Meaning |
+|---|---|
+| `trip_id` | `<level>-s<seed>-ambNN`, unique over all 180 trips |
+| `traffic`, `seed`, `amb` | `offpeak`/`peak`, 1–3, `amb01`–`amb30` |
+| `time_s`, `t_trip_s` | simulation time; seconds since the ambulance departed |
+| `utm_x`, `utm_y`, `lat`, `lon` | position (UTM zone 44N, same as the tower files; WGS84) |
+| `road_id`, `speed_mps`, `heading_deg` | SUMO edge, speed, heading |
+| `serving_cell`, `serving_site` | serving cell (e.g. `M04-3`) and its site (`M04`) at the end of the second |
+| `serving_sinr_db` | beacon SINR of the serving cell |
+| `handover` | 1 if the serving cell changed in this second |
+| `site_change` | 1 if that handover changed the site (where an edge server would sit) |
+| `ping_pong` | 1 on both handovers of a pair that returns to the previous cell within 10 s (the raw simulation is kept; decision layers can ignore or learn from them) |
+| `data_sinr_db` | mean SINR of the data received in this second (the real link quality) |
+| `pkts_rx`, `delay_ms_mean`, `delay_ms_max` | packets received in this second (50 expected) and their delay |
+| `sinr_M01-1` … `sinr_M07-3` | beacon SINR of all 21 cells (once per second; for predicting the next cell) |
+
+### Result (2026-12-20)
+| | Off-peak | Peak | Total |
+|---|---|---|---|
+| Trips / rows | 90 / 18,236 | 90 / 18,490 | **180 / 36,726** |
+| Handovers / site changes / ping-pong handovers | 414 / 266 / 170 | 419 / 266 / 172 | **833 / 532 / 342** |
+| Packets received | 98.1–99.7 % | 98.0–98.8 % | |
+
+- Every trip changes site at least once: 63 trips once, 45 twice, 72 three or more times. Ignoring site visits
+  shorter than 10 s leaves 315 site changes (1.75 per trip).
+- Serving cell = strongest beacon in 97.3 % of seconds (the rest: just before a handover).
+- Beacon SINR (median 21 dB) reads higher than data SINR (median 12 dB): use beacons to compare cells, `data_sinr_db`
+  for link quality.
+
+### Known issues
+- The first second of each trip has no beacon values (first beacon arrives within 1 s).
+- No X2 links: packets in flight at a handover are lost (1.35 % of seconds have no packets, mostly at handovers).
+- Simu5G's handover margin is small (SINR ÷ 10), so ping-pong is frequent (41 % of handovers); marked, not removed.
+- One network only (1732 m, macro only). The 500 m validation set is planned in 0013.
