@@ -16,6 +16,12 @@ trace rows). Those are mapped to the road the car is driving into, at position 0
 Travel time: per road, length / speed. Speeds come from data/processed/road_speeds.csv (speeds ambulances drove in
 the task 4 traces, made by scripts/sim/make_road_speeds.py); without that file, the speed limit capped at the
 ambulance's top speed. `speeds` overrides single roads.
+
+Towers: data/processed/road_cells.csv (scripts/sim/make_road_cells.py) gives the cell and site that usually serve
+each road in the traces, so the roads ahead become the tower ahead:
+
+    g.cell_of("-386048812#4")                                # {"cell_id": "M03-1", "site_id": "M03", ...}
+    g.next_site_change("-386048812#4", 40.0, "M03")          # (49.3, "50061483#4", "M04") or None
 """
 from __future__ import annotations
 
@@ -27,6 +33,7 @@ from mediedge.config import DATA_PROCESSED, SIM_DIR
 
 NET_FILE = SIM_DIR / "sumo" / "colombo" / "colombo.net.xml"
 SPEEDS_FILE = DATA_PROCESSED / "road_speeds.csv"
+CELLS_FILE = DATA_PROCESSED / "road_cells.csv"
 
 # Gate 1, Regent Street (docs/data.md §1 "Hospital entrance", decision 0003). SUMO has no hospital driveway, so a
 # trip ends on Regent Street at the gate: edge id -> position of the gate along that edge (m).
@@ -70,8 +77,10 @@ def _internal_targets(net_file) -> dict:
 
 
 class RoadGraph:
-    def __init__(self, net_file=NET_FILE, speeds_file=SPEEDS_FILE, speeds: dict | None = None):
-        """speeds_file=None: speed limits only (used to fit and compare)."""
+    def __init__(self, net_file=NET_FILE, speeds_file=SPEEDS_FILE, speeds: dict | None = None,
+                 cells_file=CELLS_FILE, cells=None):
+        """speeds_file=None: speed limits only. cells_file=None: no road -> cell map unless `cells` is given
+        (a DataFrame or list of dicts with the road_cells.csv columns; used to fit and check)."""
         import sumolib  # imported here so `import mediedge` works without SUMO installed
         self.net = sumolib.net.readNet(str(net_file), withInternal=False)
         self.internal = _internal_targets(str(net_file))
@@ -82,6 +91,18 @@ class RoadGraph:
                 self.speeds.update({r["road_id"]: float(r["speed_mps"]) for r in csv.DictReader(f)})
         if speeds:
             self.speeds.update(speeds)
+        # road -> {"cell_id", "site_id", "cell_share", "site_share", "seconds", "trips", "source"}
+        self.cells = {}
+        if cells_file is not None and cells_file.exists():
+            with open(cells_file, newline="", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    for k in ("cell_share", "site_share"):
+                        r[k] = float(r[k]) if r[k] else None     # None: road not driven, values from nearest road
+                    r["seconds"], r["trips"] = int(r["seconds"]), int(r["trips"])
+                    self.cells[r["road_id"]] = r
+        if cells is not None:
+            rows = cells.to_dict("records") if hasattr(cells, "to_dict") else cells
+            self.cells.update({r["road_id"]: r for r in rows})
         self._route = lru_cache(maxsize=None)(self._route_uncached)
 
     # --- position -------------------------------------------------------------------------------------------
@@ -94,7 +115,10 @@ class RoadGraph:
         return road_id, pos_m
 
     def position_from_utm(self, road_id: str, utm_x: float, utm_y: float) -> float:
-        """Position along the road (m) from a trace row's UTM position (traces have no SUMO `pos` column)."""
+        """Position along the road (m) from a trace row's UTM position (traces have no SUMO `pos` column).
+        Junction edges give 0 (normal_edge() puts the car at the start of the road it drives into)."""
+        if road_id.startswith(":"):
+            return 0.0
         off_x, off_y = self.net.getLocationOffset()
         lane = self.net.getEdge(road_id).getLanes()[0]
         pos, _ = lane.getClosestLanePosAndDist((utm_x + off_x, utm_y + off_y))
@@ -137,3 +161,21 @@ class RoadGraph:
             out.append((e, round(t, 1)))
             t += d / self.speeds[e]
         return out
+
+    # --- towers ---------------------------------------------------------------------------------------------
+    def cell_of(self, road_id: str) -> dict:
+        """Cell and site that usually serve this road (road_cells.csv row; junctions: the road they lead into)."""
+        edge, _ = self.normal_edge(road_id)
+        if edge not in self.cells:
+            raise KeyError(f"no cell for road {edge}: road_cells.csv missing or not loaded")
+        return self.cells[edge]
+
+    def next_site_change(self, road_id: str, pos_m: float, current_site: str,
+                         horizon_s: float = 120.0) -> tuple[float, str, str] | None:
+        """First road ahead on the route whose usual site differs from current_site:
+        (seconds until the ambulance gets there, road, new site), or None within horizon_s."""
+        for e, t in self.ahead(road_id, pos_m, horizon_s):
+            site = self.cell_of(e)["site_id"]
+            if site != current_site:
+                return t, e, site
+        return None
