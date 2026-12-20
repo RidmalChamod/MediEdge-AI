@@ -6,6 +6,9 @@ drives into (the same mapping RoadGraph uses), so junction time is not lost. Eac
 only partly driven and are left out. Roads passed by fewer than MIN_PASSES trips get speed limit x the median
 measured/limit ratio of the roads with data.
 
+Route check: for every trip, RoadGraph.route() from its first road must contain exactly the roads seen in the trace,
+in the same order (roads crossed between two 1 s samples can be missing from the trace).
+
 ETA check: leave one seed out (fit speeds on two seeds, test on the third, both traffic levels), so the error is not
 measured on the data the speeds came from. Compared with speed limits only.
 
@@ -66,6 +69,27 @@ def fit(g: RoadGraph, df: pd.DataFrame) -> pd.DataFrame:
     return t.reset_index()
 
 
+def route_check(g: RoadGraph, df: pd.DataFrame) -> None:
+    """Route from each trip's first road vs the roads driven in the trace (junction rows left out)."""
+    same, missing = 0, []
+    bad = []
+    for trip, d in df[~df.road_id.str.startswith(":")].groupby("trip_id", sort=False):
+        driven = d.road_id[d.road_id != d.road_id.shift()].tolist()
+        planned, _ = g.route(driven[0])
+        it = iter(planned)
+        in_order = all(e in it for e in driven)          # driven is an ordered subsequence of planned
+        if in_order:
+            same += 1
+            missing += [g.net.getEdge(e).getLength() for e in set(planned) - set(driven)]
+        else:
+            bad.append(trip)
+    n = same + len(bad)
+    print(f"Route check: {same}/{n} trips drove exactly the predicted route, in order"
+          + (f"; different: {bad}" if bad else "")
+          + (f" | roads not sampled (crossed between two seconds): {len(missing)}, all <= {max(missing):.1f} m"
+             if missing else ""))
+
+
 def eta_errors(g: RoadGraph, df: pd.DataFrame) -> pd.DataFrame:
     eta = np.array([g.eta(e, p) for e, p in zip(df.edge, df.pos_m)])
     return df.assign(eta_s=eta, err_s=eta - df.left_s)
@@ -84,6 +108,7 @@ def main():
     g = RoadGraph(speeds_file=None)          # speed limits only
     df = load(g)
     print(f"{len(df)} rows, {df.trip_id.nunique()} trips, {df.edge.nunique()} roads driven")
+    route_check(g, df)
 
     print("ETA error (estimate - real time left), leave one seed out:")
     base, fitted = [], []
