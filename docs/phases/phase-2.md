@@ -12,7 +12,7 @@
 |---|---|
 | **Planned weeks** | 1–3 in the work plan (overlaps Phase 1) |
 | **Start date** | after the team meeting that agrees this plan |
-| **Architecture version at start** | v3.1 + decisions 0001, 0003–0014 (0013 Proposed) |
+| **Architecture version at start** | v3.2 proposed (v3.1 + 0006: agents decide, L4 algorithms are their tools) + decisions 0001, 0003–0014 (0013 Proposed) |
 
 Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
 

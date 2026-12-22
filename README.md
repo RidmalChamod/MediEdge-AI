@@ -43,18 +43,19 @@ Four decisions, made in order. Each one removes a source of failure:
 | HMM probability model | LinUCB learner | Risk-aware readiness (95% sure) | Container lifecycle → READY |
 | *Handles: route* | *Handles: server load* | *Handles: timing & bandwidth* | *Result: ready on arrival* |
 
-When something unexpected happens, four specialist **AI agents** (Medical, Network, Resource, Coordinator)
-give advice, and after each trip they grade the outcome so the system learns.
+On every trip, four specialist **AI agents** (Triage, Network, Resource, Coordinator) make these decisions, using
+the algorithms above as tools. A safety check verifies every plan, with the algorithms' choice as fallback, and after
+each trip the Triage Agent grades the outcome so the system learns.
 
 ## Architecture
 
-> ⚠️ **Not final.** This is the current working draft (**v3.1**). It is reviewed in every phase and may change.
+> ⚠️ **Not final.** This is the current working draft (**v3.2, proposed**). It is reviewed in every phase and may change.
 > Details and history: [docs/architecture/architecture.md](docs/architecture/architecture.md)
 
 | Layer | Name | Role | Tools |
 |---|---|---|---|
-| **L5** | **AI agents** | Clinical judgement and safety checks | Fine-tuned LLMs (LoRA) |
-| **L4** | **Decision** | Predict the next tower, pick the server, time the preparation | Python |
+| **L5** | **AI agents** | Decide the preparation on every trip, using L4 as tools | Fine-tuned LLMs (LoRA) |
+| **L4** | **Decision tools** | Predict the next tower, score the servers, time the preparation; safe fallback | Python |
 | L3 | Orchestration · cloud | Start, move and stop AI containers | Kubernetes |
 | L2 | Virtualisation · edge | Run AI models on edge servers | Docker |
 | L1 | Network | 5G with a reserved emergency lane | OMNeT++ / Simu5G |
@@ -69,17 +70,20 @@ flowchart LR
         S5G["📡 OMNeT++ / Simu5G<br/>5G simulator"]
     end
     subgraph SYS["Our system"]
-        L4["🧠 Decision (L4)<br/>predict → choose → time"]
+        L5["🤖 AI Agents (L5)<br/>decide every trip"]
+        L4["🧠 Decision tools (L4)<br/>predict · choose · time"]
+        VAL["🛡️ Safety check"]
         L3["☁️ Orchestrator (L3)<br/>Kubernetes"]
         L2["🖥️ Edge server (L2)<br/>Docker: AI READY"]
     end
-    L5["🤖 AI Agents (L5)"]
     SUMO -- "position" --> S5G
     S5G -- "handovers + signal" --> L4
-    L4 -- "PREPARE" --> L3
+    L5 -- "ask" --> L4
+    L4 -- "numbers" --> L5
+    L5 -- "plan" --> VAL
+    L4 -. "fallback" .-> VAL
+    VAL -- "PREPARE" --> L3
     L3 -- "pull, load, warm up" --> L2
-    L4 -. "exceptions" .-> L5
-    L5 -- "advice + trip grade" --> L4
 ```
 
 ## Success targets

@@ -9,7 +9,7 @@ Update the status part at least once a week and at every phase change.
 |---|---|
 | **Last updated** | 2026-11-29 |
 | **Current phase** | [Phase 0 — Foundation](phases/phase-0.md): done (teammates' setup still open) · [Phase 1 — Road graph & simulator](phases/phase-1.md): draft plan |
-| **Architecture version** | [v3.1 (working draft, not final)](architecture/architecture.md) + decisions 0001, 0003–0005 |
+| **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0014 |
 | **Next meeting** | First team meeting: date to be agreed |
 
 Live task status (who is doing what) is on the **GitHub project board**. This page only gives the summary.
