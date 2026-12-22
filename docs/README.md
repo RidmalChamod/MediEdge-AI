@@ -8,9 +8,9 @@ Update the status part at least once a week and at every phase change.
 | | |
 |---|---|
 | **Last updated** | 2026-12-22 |
-| **Current phase** | [Phase 1 — Road graph & simulator](phases/phase-1.md): tasks 1–5 done; working network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) waiting for the supervisor · [Phase 2 — Handover model (A3)](phases/phase-2.md): draft plan, runs in parallel · [Phase 0](phases/phase-0.md): done (issues #5–#19 closed) |
+| **Current phase** | [Phase 1 — Road graph & simulator](phases/phase-1.md): tasks 1–5 done; working network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) waiting for the supervisor · [Phase 2 — Handover model (A3)](phases/phase-2.md): in progress since 2026-12-22, in parallel (results provisional until 0013) · [Phase 0](phases/phase-0.md): done |
 | **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0014 |
-| **Next meeting** | Supervisor meeting: decision 0013, Phase 2 draft, architecture v3.2 (date to be agreed) |
+| **Next meeting** | Supervisor meeting: decision 0013, Phase 2 plan, architecture v3.2 (date to be agreed) |
 
 Live task status (who is doing what) is on the **GitHub project board**. This page only gives the summary.
 
@@ -27,7 +27,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
     [0005](decisions.md#0005--radio-model-and-parameters) radio model
   - First experiment: [EXP-001](experiments.md#exp-001--simu5g-nr-multicell-example-handovers-sinr-delay)
 - **SparkX '26 Submission 1** (2026-11-29): problem and solution proposal in [submission_1/](submission_1/SparkX_ProjectProposal_MediEdgeAI.pdf), tag `submission-1`
-- **Phase 0 catch-up** (2026-12-08): roles agreed (Q5), Phase 0 issues #5–#19 closed
+- **Phase 0 catch-up**: roles agreed (Q5, 2026-12-08), all members set up, Phase 0 issues #5–#19 closed
 - **Phase 1 tasks 1–5** (2026-12-09 → 2026-12-20, PRs #49–#61), see the [Phase 1 log](phases/phase-1.md#log):
   - Task 1 tower layout, task 2 Simu5G Colombo scenario ([EXP-002](experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform)),
     task 3 ambulance trips (180/180 arrive), task 4 traces for 180 trips ([EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)),
@@ -40,13 +40,16 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 | Task | Owner | Notes |
 |---|---|---|
 | Supervisor approval of the working network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) | `RidmalChamod` | Plus 0013's open questions (edge server per site or group; move on load) |
-| Plan Phase 2 | Team | Draft in [phase-2.md](phases/phase-2.md); owners to agree |
+| Phase 2 task 1: design session (metrics, baselines, A3 values) | Team | [phase-2.md](phases/phase-2.md#tasks) |
+| Phase 2 tasks 2, 6: A3 replay code, layout re-run path | `RidmalChamod` | |
+| Phase 2 tasks 3, 4: A3 vs Simu5G (EXP-006), ground-truth labels | `Dilumi26` | Need task 2 first |
+| Phase 2 task 5: simple baselines | `samadhiniperera` | Needs task 1 metrics |
 | Close Phase 1 | Team | Fill in the [Review](phases/phase-1.md#review) after 0013; issues #40 and #42 still open although their tasks are done |
 
 ### Next
-- Supervisor meeting: 0013, Phase 2 draft, architecture v3.2 (or v4)
-- If the gNB layout changes: re-run the traces and the road → cell map (Phase 2 task 6)
-- Phase 2: A3 handover replay on the traces, metrics and baselines
+- Supervisor meeting: 0013, Phase 2 plan, architecture v3.2 (or v4)
+- If the gNB layout changes: re-run the traces and the road → cell map (Phase 2 task 6), then Phase 2 tasks 3–5
+- GitHub: milestone "Phase 2 — Handover model (A3)", label `phase-2`, one issue per Phase 2 task
 
 ### Blockers
 _None._ Phase 2 results stay provisional until decision 0013 is accepted.
