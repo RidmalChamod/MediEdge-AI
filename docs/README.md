@@ -44,7 +44,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 | Phase 2 tasks 2, 6: A3 replay code, layout re-run path | `RidmalChamod` | |
 | Phase 2 tasks 3, 4: A3 vs Simu5G (EXP-006), ground-truth labels | `Dilumi26` | Need task 2 first |
 | Phase 2 task 5: simple baselines | `samadhiniperera` | Needs task 1 metrics |
-| Close Phase 1 | Team | Fill in the [Review](phases/phase-1.md#review) after 0013; issues #40 and #42 still open although their tasks are done |
+| Close Phase 1 | Team | Fill in the [Review](phases/phase-1.md#review) after 0013, then close the Phase 1 milestone (all its issues are closed) |
 
 ### Next
 - Supervisor meeting: 0013, Phase 2 plan, architecture v3.2 (or v4)
