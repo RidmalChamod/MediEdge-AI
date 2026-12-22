@@ -41,12 +41,12 @@ will be scored on from Phase 3 onwards.
 
 | # | Task | Priority | Owner | Done when (verification) | Layout | Issue |
 |---|---|---|---|---|---|---|
-| 1 | **Design session:** metrics (e.g. interruption time, wasted preparations, prediction accuracy), baselines (open question 4), what counts as a "handover" for the decision layer | P1 | Team | Decision record(s) accepted; metrics defined with formulas | No | # |
-| 2 | **A3 replay in Python:** read the per-cell beacon SINR columns of the traces, apply A3 (margin, time-to-trigger), output the serving cell per second and the handover events per trip. Values from a config file, not in the code | P1 | `RidmalChamod` | Unit tests on small made-up traces; runs on all 180 trips | No (code) | # |
-| 3 | **Compare A3 with Simu5G's handovers:** handovers, site changes and ping-pong per trip, for the A3 values agreed in the meeting | P1 | `Dilumi26` | New entry EXP-006 in [experiments.md](../experiments.md) | Results: yes | # |
-| 4 | **Ground-truth labels:** per trip, the list of site changes (time, from, to, ping-pong yes/no) the Predict step and baselines are scored on | P1 | `Dilumi26` | Label file + format documented in [data.md](../data.md); checked against task 3 | Results: yes | # |
-| 5 | **Simple baselines on the traces:** the ones agreed in task 1 that need only the traces (e.g. nearest gNB, strongest signal, A3, road graph of task 5 / EXP-005), scored with the task 1 metrics | P2 | `samadhiniperera` | One table of baseline scores (provisional) | Results: yes | # |
-| 6 | **Layout re-run path:** one documented list of commands that rebuilds everything after a layout change (layout → Simu5G traces → road → cell map → A3 events → labels → baseline scores); check no code hard-codes cell IDs, site count or the `sinr_M01-1 … sinr_M07-3` columns | P1 | `RidmalChamod` | Commands in [data.md](../data.md); a check that the code reads the cell list from the generated cell file | **Yes** | # |
+| 1 | **Design session:** metrics (e.g. interruption time, wasted preparations, prediction accuracy), baselines (open question 4), what counts as a "handover" for the decision layer | P1 | Team | Decision record(s) accepted; metrics defined with formulas | No | #63 |
+| 2 | **A3 replay in Python:** read the per-cell beacon SINR columns of the traces, apply A3 (margin, time-to-trigger), output the serving cell per second and the handover events per trip. Values from a config file, not in the code | P1 | `RidmalChamod` | Unit tests on small made-up traces; runs on all 180 trips | No (code) | #64 |
+| 3 | **Compare A3 with Simu5G's handovers:** handovers, site changes and ping-pong per trip, for the A3 values agreed in the meeting | P1 | `Dilumi26` | New entry EXP-006 in [experiments.md](../experiments.md) | Results: yes | #65 |
+| 4 | **Ground-truth labels:** per trip, the list of site changes (time, from, to, ping-pong yes/no) the Predict step and baselines are scored on | P1 | `Dilumi26` | Label file + format documented in [data.md](../data.md); checked against task 3 | Results: yes | #66 |
+| 5 | **Simple baselines on the traces:** the ones agreed in task 1 that need only the traces (e.g. nearest gNB, strongest signal, A3, road graph of task 5 / EXP-005), scored with the task 1 metrics | P2 | `samadhiniperera` | One table of baseline scores (provisional) | Results: yes | #67 |
+| 6 | **Layout re-run path:** one documented list of commands that rebuilds everything after a layout change (layout → Simu5G traces → road → cell map → A3 events → labels → baseline scores); check no code hard-codes cell IDs, site count or the `sinr_M01-1 … sinr_M07-3` columns | P1 | `RidmalChamod` | Commands in [data.md](../data.md); a check that the code reads the cell list from the generated cell file | **Yes** | #68 |
 
 ### Open values (to decide in this phase, with sources)
 - A3 margin (hysteresis) and time-to-trigger. Reference ranges: v3 (3 dB, 10 steps); 3GPP TR 36.839 Table 5.3.2.1
@@ -80,7 +80,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 - Started while Phase 1's working network (decision 0013) waits for the supervisor. Work uses the current traces;
   results are provisional until 0013 is accepted (task 6 re-runs them if the layout changes).
 - Owners: task 1 team · tasks 2, 6 `RidmalChamod` · tasks 3, 4 `Dilumi26` · task 5 `samadhiniperera`.
-- Next: GitHub milestone "Phase 2", label `phase-2`, one issue per task; task 1 design session.
+- GitHub: milestone "Phase 2 — Handover model (A3)", label `phase-2`, issues #63–#68 (one per task).
+- Next: task 1 design session (#63).
 
 ### 2026-12-22 — Draft plan
 - Draft written by `RidmalChamod` while Phase 1 (decision 0013) waits for the supervisor.

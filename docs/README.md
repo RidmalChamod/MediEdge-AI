@@ -49,7 +49,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 ### Next
 - Supervisor meeting: 0013, Phase 2 plan, architecture v3.2 (or v4)
 - If the gNB layout changes: re-run the traces and the road → cell map (Phase 2 task 6), then Phase 2 tasks 3–5
-- GitHub: milestone "Phase 2 — Handover model (A3)", label `phase-2`, one issue per Phase 2 task
+- Phase 2 task 1 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): metrics, baselines, A3 values
 
 ### Blockers
 _None._ Phase 2 results stay provisional until decision 0013 is accepted.
