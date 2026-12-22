@@ -1,0 +1,112 @@
+# Phase 2 — Handover model (A3)
+
+> **DRAFT** (written 2026-12-22 by `RidmalChamod`). Goal, tasks and owners are proposals for the team and
+> supervisor meetings. Nothing here is decided until the team agrees; open values are listed, not chosen.
+>
+> **Runs in parallel with the Phase 1 supervisor review.** The working network
+> ([decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) is still
+> *Proposed*. Phase 2 code is built on the current traces; results are **provisional** until 0013 is accepted or
+> changed. If the gNB layout changes, the traces are regenerated and the results re-run (task 6); the code stays.
+
+| | |
+|---|---|
+| **Planned weeks** | 1–3 in the work plan (overlaps Phase 1) |
+| **Start date** | after the team meeting that agrees this plan |
+| **Architecture version at start** | v3.1 + decisions 0001, 0003–0014 (0013 Proposed) |
+
+Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
+
+---
+
+## Plan
+
+### Goal
+For every one of the 180 trips, a **list of handovers made with the 3GPP A3 rule** (margin + time-to-trigger),
+computed in Python from the traces, plus the **metrics and baselines** the decision layer (Predict / Choose / Time)
+will be scored on from Phase 3 onwards.
+
+### Architecture review
+- v3.1 uses 3GPP A3 (3 dB hysteresis, 10-step time-to-trigger, [v3.md](../architecture/v3.md)). Simu5G uses its own
+  rule (best SINR + SINR ÷ 10, no time-to-trigger), which gives 51 % ping-pong
+  ([EXP-004](../experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)). Phase 2 adds
+  A3 **offline**, on the beacon SINR of all cells already in the traces, without re-running Simu5G.
+- Baselines are still an open question (architecture [open question 4](../architecture/architecture.md#open-questions-for-this-version):
+  the v3 list vs the presentation list A–E).
+- To discuss at the meeting: do the A3 handover lists replace Simu5G's handovers as the "truth" the decision layer
+  predicts, or are both kept?
+
+### Tasks (draft)
+"Layout" = does this task depend on the gNB layout waiting for the supervisor (decision 0013)?
+
+| # | Task | Priority | Owner | Done when (verification) | Layout | Issue |
+|---|---|---|---|---|---|---|
+| 1 | **Design session:** metrics (e.g. interruption time, wasted preparations, prediction accuracy), baselines (open question 4), what counts as a "handover" for the decision layer | P1 | Team | Decision record(s) accepted; metrics defined with formulas | No | # |
+| 2 | **A3 replay in Python:** read the per-cell beacon SINR columns of the traces, apply A3 (margin, time-to-trigger), output the serving cell per second and the handover events per trip. Values from a config file, not in the code | P1 | TBD | Unit tests on small made-up traces; runs on all 180 trips | No (code) | # |
+| 3 | **Compare A3 with Simu5G's handovers:** handovers, site changes and ping-pong per trip, for the A3 values agreed in the meeting | P1 | TBD | New entry EXP-006 in [experiments.md](../experiments.md) | Results: yes | # |
+| 4 | **Ground-truth labels:** per trip, the list of site changes (time, from, to, ping-pong yes/no) the Predict step and baselines are scored on | P1 | TBD | Label file + format documented in [data.md](../data.md); checked against task 3 | Results: yes | # |
+| 5 | **Simple baselines on the traces:** the ones agreed in task 1 that need only the traces (e.g. nearest gNB, strongest signal, A3, road graph of task 5 / EXP-005), scored with the task 1 metrics | P2 | TBD | One table of baseline scores (provisional) | Results: yes | # |
+| 6 | **Layout re-run path:** one documented list of commands that rebuilds everything after a layout change (layout → Simu5G traces → road → cell map → A3 events → labels → baseline scores); check no code hard-codes cell IDs, site count or the `sinr_M01-1 … sinr_M07-3` columns | P1 | TBD | Commands in [data.md](../data.md); a check that the code reads the cell list from the generated cell file | **Yes** | # |
+
+### Open values (to decide in this phase, with sources)
+- A3 margin (hysteresis) and time-to-trigger. Reference ranges: v3 (3 dB, 10 steps); 3GPP TR 36.839 Table 5.3.2.1
+  (offset −1 … 3 dB, TTT 40 … 480 ms), listed in [decision 0010](../decisions.md#0010--antenna-gain-noise-and-cell-range-expansion).
+- A3 measurement: beacon SINR (in the traces) or RSRP (not in the traces now).
+- Ping-pong window (the traces use 10 s) and whether short site visits are ignored.
+- Which baselines and metrics (task 1).
+
+### Depends on
+- Phase 1: traces ([data.md §7](../data.md#7-ambulance-traces-simu5g)), road graph and road → cell map
+  ([data.md §8](../data.md#8-road-graph-speeds-and-road--cell-map)), decisions 0013 and 0014.
+- **Supervisor answers on 0013**: the layout itself, and "one edge server per site or per group of sites?" (sets
+  what a migration is, so it changes tasks 1, 4 and 5).
+
+### Risks
+| Risk | What we do if it happens |
+|---|---|
+| Supervisor changes the gNB layout (0013) | Task 6: re-run the pipeline, then tasks 3–5; code unchanged |
+| Supervisor asks for small cells / HetNet again | Trace columns change (more `sinr_*` columns); code reads them by name, so only the re-run is needed. Simu5G run time is the real cost (~70 min per trip, EXP-002) |
+| Traces are 1 s, but 3GPP time-to-trigger is 40–480 ms | Time-to-trigger can only be modelled in whole seconds from these traces. Discuss at the meeting: accept 1 s steps, or export beacon SINR more often (one Simu5G re-run) |
+| Results tuned to the 1732 m layout | Do not fine-tune values to these traces; final check on the 500 m network (0013 validation plan) |
+| Edge-server question (per site / per group) not answered | Score per site for now; keep the site → edge server mapping in one config file |
+
+---
+
+## Log
+
+Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-22 — Draft plan
+- Draft written by `RidmalChamod` while Phase 1 (decision 0013) waits for the supervisor; to be agreed at the team
+  meeting.
+
+---
+
+## Review
+
+_Fill in at the end-of-phase meeting._
+
+| | |
+|---|---|
+| **End date** | |
+| **Architecture version at end** | vX.Y |
+
+### Done
+| Task | Result / evidence (link) |
+|---|---|
+| | |
+
+### Not done
+| Task | Why | Moved to |
+|---|---|---|
+| | | |
+
+### What we learned
+- 
+
+### Architecture changes from this phase
+| Change | Decision record | New version |
+|---|---|---|
+| None / ... | | |
+
+### Input for the thesis
+Results, figures or problems from this phase worth writing about.
