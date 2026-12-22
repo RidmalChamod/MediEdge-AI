@@ -6,7 +6,7 @@
 
 <!-- Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya -->
 
-**Current phase:** Phase 0 — Foundation (done) → Phase 1 (planning) &nbsp;·&nbsp; **Architecture:** v3.1 (working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
+**Current phase:** Phase 1 — Road graph & simulator (tasks 1–5 done, network waiting for the supervisor) · Phase 2 (draft plan) &nbsp;·&nbsp; **Architecture:** v3.2 (proposed, working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
 
 </div>
 
@@ -97,8 +97,8 @@ flowchart LR
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundation: install tools and collect data | 🟢 Done (teammates' setup still open) |
-| 1 | Road graph & simulator | 🟡 Planning (draft) |
-| 2 | Handover model (A3) | ⚪ Not started |
+| 1 | Road graph & simulator | 🟡 In progress (tasks 1–5 done; decision 0013 waiting for the supervisor) |
+| 2 | Handover model (A3) | 🟡 Planning (draft) |
 | 3 | HMM build + validate | ⚪ Not started |
 | 4 | LinUCB edge scorer | ⚪ Not started |
 | 5 | L4 decision engine | ⚪ Not started |
