@@ -1,12 +1,13 @@
 # Phase 1 — Road graph & simulator: the Colombo simulation map
 
-> **DRAFT** (written 2026-11-29 by `RidmalChamod`). Goal, tasks and owners are proposals for the first team meeting.
-> Nothing here is decided until the team agrees; open values are listed, not chosen.
+> **In progress.** Plan drafted 2026-11-29 by `RidmalChamod`; owners agreed 2026-12-08. Tasks 1–5 done (see the
+> [Log](#log)); the working network ([decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set))
+> waits for the supervisor. [Phase 2](phase-2.md) runs in parallel.
 
 | | |
 |---|---|
 | **Planned weeks** | ~2 (work plan: weeks 0–2) |
-| **Start date** | after the first team meeting |
+| **Start date** | 2026-12-08 (owners agreed) |
 | **Architecture version at start** | v3.1 + decisions 0001, 0003–0005 |
 
 Sections: [Plan](#plan) · [Log](#log) · [Review](#review)

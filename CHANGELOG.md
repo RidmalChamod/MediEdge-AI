@@ -2,6 +2,27 @@
 
 Project milestones, newest first. Detailed history is in each phase file's **Log** (`docs/phases/`) and in git.
 
+## 2026-12-22
+- **Phase 2 — Handover model (A3) started**, in parallel with Phase 1: owners agreed; results provisional until the
+  supervisor accepts the working network (decision 0013).
+- **Architecture v3.2 (proposed)** from decision 0006: agents decide the preparation on every trip, using the L4
+  algorithms as tools. v3.1 frozen in `docs/architecture/v3.1.md`. Team to confirm v3.2 or v4.
+- `main` is protected: every change goes through a reviewed pull request.
+
+## 2026-12-20
+- **Phase 1 tasks 4 and 5 done:** traces for 180 ambulance trips (EXP-004), road graph with ETA and next tower (EXP-005).
+- Decisions: 0013 working network, macro only, 1732 m (proposed, waiting for the supervisor); 0014 road graph via sumolib.
+- SparkX '26 Submission 3 with anonymised form responses.
+
+## 2026-12-11
+- Decision 0012 (MIESM error model) and Simu5G patch 2d; EXP-002 rerun.
+- SparkX '26 Submission 2 (UI/UX prototype).
+
+## 2026-12-08 – 2026-12-10
+- Team complete (3 members); roles agreed; Phase 1 started. Decisions 0006 (agents decide, algorithms as tools),
+  0007 (L2/L3), 0008–0011 accepted.
+- **Phase 1 tasks 1–3 done:** tower layout, Simu5G Colombo scenario (EXP-002), ambulance trips (180/180 arrive).
+
 ## 2026-11-29
 - **Phase 0 done** (PRs #20–#31, reviewed and merged): tools installed and documented, Colombo road network,
   hospital entrance, OpenCelliD and WorldPop data, first experiment (EXP-001). Teammates' setup (E1–E6) and roles still open.

@@ -221,7 +221,7 @@ Still open: the teammates' own setup (E1–E6) and the roles (Q5). To confirm wi
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19). `Dilumi26` done and Q5 agreed 2026-12-08; `samadhiniperera` joined 2026-12-08, catch-up in progress |
+| E1–E6 (teammates), Q5 roles | Teammates had not joined yet | Stay in Phase 0 as catch-up (#5, #6, #7, #19). `Dilumi26` done and Q5 agreed 2026-12-08; `samadhiniperera` joined 2026-12-08, catch-up done (confirmed 2026-12-22) |
 | End-of-phase demo with a live repeat | Team not complete | First team meeting |
 
 ### What we learned
