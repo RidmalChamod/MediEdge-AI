@@ -515,8 +515,8 @@ site comes next, and when. Phase 2 task 4, #66.
 
 ### Source
 - The serving site per second in the 180 traces of [§7](#7-ambulance-traces-simu5g) (handover source `simu5g`).
-- Site → edge server map: `sim/edge_servers.csv` (one edge server per site for now; decision 0013 open question 2
-  may group sites, then only this file changes).
+- Edge servers: one per site by default, for any layout. To group sites (decision 0013 open question 2), pass a
+  CSV `site_id,edge_id` with `--edge-map`; sites not listed keep their own server.
 - Later: the A3 handover replay of Phase 2 task 2 (#64), source `a3` (not available yet).
 
 ### Definitions
@@ -531,8 +531,10 @@ site comes next, and when. Phase 2 task 4, #66.
 
 ### How to reproduce
 ```powershell
-python scripts/sim/make_site_labels.py                # source simu5g (1 s)
+python scripts/sim/make_site_labels.py                # source simu5g, working network (1 s)
 python scripts/sim/make_site_labels.py --source a3    # after task 2: writes *_a3.csv
+# another layout (e.g. 600 m), once its traces exist; output site_labels_isd600.csv
+python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --tag _isd600
 ```
 
 ### Output (in git)
@@ -546,7 +548,7 @@ python scripts/sim/make_site_labels.py --source a3    # after task 2: writes *_a
 | `ping_pong` | 1 = ping-pong handover (trace flag) |
 | `real` | 1 = this change starts a real move |
 | `real_from` | for a real move: the site of the last long stay (empty otherwise) |
-| `from_edge`, `to_edge` | edge servers of the two sites (`sim/edge_servers.csv`) |
+| `from_edge`, `to_edge` | edge servers of the two sites (`E-<site>`, or the `--edge-map` group) |
 | `migration` | 1 = real move to another edge server: the agent must be ready there |
 | `source` | handover source: `simu5g` or `a3` |
 
@@ -568,8 +570,9 @@ python scripts/sim/make_site_labels.py --source a3    # after task 2: writes *_a
   (402 site changes; 31 / 77 / 10 / 62 trips with 0 / 1 / 2 / 3+; 192 real, 33 trips on one site).
 
 ### Known issues
-- Provisional: based on the Paper1732 network (decision 0013, waiting for the supervisor). If the layout changes,
-  rerun task 4 and this script.
+- Provisional: based on the Paper1732 network (decision 0013). The supervisor asked for more inter-site distances
+  (e.g. 600 m, 700 m); the script reads the sites from the traces, so each layout only needs its traces and a run
+  with `--traces` and `--tag`.
 - Simu5G's handover rule gives many ping-pongs (EXP-004); which source is the truth (Simu5G, A3 or both) is decided
   in task 1 (#63).
 - The 10 s limit for a real move is the trace's ping-pong window; task 1 may change it (`MIN_VISIT_S`).
