@@ -20,6 +20,7 @@ processed/towers_uniform_isd1732.csv     scripts/sim/tower_layout.py --tag _isd1
 processed/traces/trace_<level>-s<seed>.csv   scripts/sim/export_traces.py (docs/data.md section 7)
 processed/road_speeds.csv                scripts/sim/make_road_speeds.py (docs/data.md section 8)
 processed/road_cells.csv                 scripts/sim/make_road_cells.py (docs/data.md section 8)
+processed/a3/a3_serving.csv, a3_events.csv   scripts/sim/make_a3_handovers.py (docs/data.md section 9)
 ```
 
 Every dataset has a guide in [docs/data.md](../docs/data.md) recording its source, licence, download date and row counts.

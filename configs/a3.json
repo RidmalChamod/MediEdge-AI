@@ -1,0 +1,12 @@
+{
+  "_note": "A3 handover values for src/mediedge/a3.py (Phase 2 task 2, #64). Left empty on purpose: decided in the Phase 2 design session (#63) and recorded in docs/decisions.md. The code stops while any value is null. Keys starting with '_' are ignored.",
+  "_reference_ranges": {
+    "hysteresis_db + offset_db": "v3 architecture: 3 dB hysteresis (docs/architecture/v3.md); 3GPP TR 36.839 Table 5.3.2.1: offset -1 ... 3 dB (decision 0010)",
+    "ttt_s": "v3: 10 steps; TR 36.839: 40 ... 480 ms. Traces are 1 s, so whole seconds only (0 = hand over at once; see docs/phases/phase-2.md Risks)",
+    "ping_pong_s": "export_traces.py and EXP-004 use 10 s"
+  },
+  "hysteresis_db": null,
+  "offset_db": null,
+  "ttt_s": null,
+  "ping_pong_s": null
+}

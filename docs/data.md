@@ -11,6 +11,7 @@ File locations are listed in [data/README.md](../data/README.md).
 6. [Ambulance trips (SUMO)](#6-ambulance-trips-sumo)
 7. [Ambulance traces (Simu5G)](#7-ambulance-traces-simu5g)
 8. [Road graph: speeds and road → cell map](#8-road-graph-speeds-and-road--cell-map)
+9. [A3 handovers (replayed on the traces)](#9-a3-handovers-replayed-on-the-traces)
 
 ---
 
@@ -504,3 +505,46 @@ python scripts/sim/make_road_cells.py    # road_cells.csv + next-site check (19 
 - Speeds and towers come from the Paper1732 network and the ambulances with bluelight (§6, 0013). If either
   changes, rerun task 4 and both scripts.
 - In a real deployment, GPS positions need map-matching to SUMO road IDs (future work, 0014).
+
+---
+
+## 9. A3 handovers (replayed on the traces)
+
+**Used by:** Phase 2 tasks 3–5 (#65 comparison with Simu5G, #66 ground-truth labels, #67 baselines). Task 2, #64.
+
+### Source
+- The 180 traces of [§7](#7-ambulance-traces-simu5g): the beacon SINR of every cell (`sinr_<cell>` columns). No
+  simulation runs. Cells and sites from the same cell file as §7, so a new layout needs no code change (#68).
+- Rule: 3GPP A3 event (TS 38.331 §5.5.4.4), in `src/mediedge/a3.py`. A neighbour is in the A3 condition when its
+  SINR is above the serving cell's by more than `hysteresis_db + offset_db`; the handover happens after `ttt_s`
+  seconds in the condition (each neighbour its own counter; if several trigger together, the strongest). At the start
+  the ambulance attaches to the strongest cell at the first beacon (not counted as a handover).
+- Values: `configs/a3.json`. **Empty until the Phase 2 design session (#63)**; the script stops while they are.
+
+### How to reproduce
+```powershell
+python scripts/sim/make_a3_handovers.py   # configs/a3.json -> data/processed/a3/ (~4 s), prints A3 vs Simu5G
+python -m unittest discover tests          # unit tests on small made-up traces
+```
+
+### Output
+Not made yet (values open, #63). **`data/processed/a3/a3_serving.csv`**: one row per trace row; join to the traces
+on `trip_id` + `time_s`.
+
+| Column | Meaning |
+|---|---|
+| `a3_serving_cell`, `a3_serving_site` | serving cell and site under A3 (empty before the first beacon) |
+| `a3_handover`, `a3_site_change`, `a3_ping_pong` | same meaning as `handover`, `site_change`, `ping_pong` in §7, ping-pong window `ping_pong_s` |
+
+**`data/processed/a3/a3_events.csv`**: one row per A3 handover: `trip_id`, `time_s`, `from_cell`, `to_cell`,
+`site_change`, `ping_pong`.
+
+### Known issues
+- Time-to-trigger in whole seconds only (traces are 1 s; 3GPP uses 40–480 ms). `ttt_s` = N means the condition
+  holds in N + 1 rows in a row; 0 = hand over at once.
+- One value per cell per second, no L3 filter (smoothing) before A3. Simu5G decides on every beacon inside the
+  second, so even A3 with 0 dB and no time-to-trigger is not the same as Simu5G's rule.
+- Beacon SINR, not RSRP (RSRP is not in the traces). A missing beacon keeps the cell's last value (only the first
+  second of each trip is missing now).
+- The decisions come from SINR on the Paper1732 network (0013, Proposed); results are provisional until 0013 is
+  accepted.
