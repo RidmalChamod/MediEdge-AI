@@ -514,18 +514,28 @@ python scripts/sim/make_road_cells.py    # road_cells.csv + next-site check (19 
 
 ### Source
 - The 180 traces of [§7](#7-ambulance-traces-simu5g): the beacon SINR of every cell (`sinr_<cell>` columns). No
-  simulation runs. Cells and sites from the same cell file as §7, so a new layout needs no code change (#68).
+  simulation runs. Cells and sites from a cell file with `cell_id` and `site_id` (default
+  `data/processed/towers_uniform_isd1732.csv`, in git, same IDs as §7), so a new layout needs no code change (#68).
 - Rule: 3GPP A3 event (TS 38.331 §5.5.4.4), in `src/mediedge/a3.py`. A neighbour is in the A3 condition when its
   SINR is above the serving cell's by more than `hysteresis_db + offset_db`; the handover happens after `ttt_s`
-  seconds in the condition (each neighbour its own counter; if several trigger together, the strongest). At the start
-  the ambulance attaches to the strongest cell at the first beacon (not counted as a handover).
+  seconds in the condition (each neighbour its own counter; if several trigger together, the strongest). Each trip
+  starts on Simu5G's serving cell in its first row (`serving_cell`, §7), so both rules start on the same cell; A3
+  leaves it only through the rule above, and the start is not counted as a handover.
 - Values: `configs/a3.json`. **Empty until the Phase 2 design session (#63)**; the script stops while they are.
 
 ### How to reproduce
 ```powershell
 python scripts/sim/make_a3_handovers.py   # configs/a3.json -> data/processed/a3/ (~4 s), prints A3 vs Simu5G
 python -m unittest discover tests          # unit tests on small made-up traces
+
+# another gNB layout (#68): its cell file, its traces, its own output folder, e.g. a 600 m layout
+python scripts/sim/make_a3_handovers.py --cells data/processed/towers_<tag>.csv `
+    --traces <folder with that layout's trace_*.csv> --out data/processed/a3_<tag>
 ```
+`--cells` takes a tower file (`data/processed/towers_*.csv`) or the Simu5G cell file
+(`sim/omnetpp/colombo/generated/*_cells.csv`, git-ignored, only after building that network); both have
+`cell_id` and `site_id`. `--config` takes another A3 values file. The traces and the cell file must come from the same
+layout: the script stops if a trace has a cell that is not in the cell file.
 
 ### Output
 Not made yet (values open, #63). **`data/processed/a3/a3_serving.csv`**: one row per trace row; join to the traces
@@ -533,7 +543,7 @@ on `trip_id` + `time_s`.
 
 | Column | Meaning |
 |---|---|
-| `a3_serving_cell`, `a3_serving_site` | serving cell and site under A3 (empty before the first beacon) |
+| `a3_serving_cell`, `a3_serving_site` | serving cell and site under A3 (never empty: the first row is Simu5G's start cell) |
 | `a3_handover`, `a3_site_change`, `a3_ping_pong` | same meaning as `handover`, `site_change`, `ping_pong` in §7, ping-pong window `ping_pong_s` |
 
 **`data/processed/a3/a3_events.csv`**: one row per A3 handover: `trip_id`, `time_s`, `from_cell`, `to_cell`,
@@ -546,5 +556,9 @@ on `trip_id` + `time_s`.
   second, so even A3 with 0 dB and no time-to-trigger is not the same as Simu5G's rule.
 - Beacon SINR, not RSRP (RSRP is not in the traces). A missing beacon keeps the cell's last value (only the first
   second of each trip is missing now).
+- Start cell: Simu5G's first serving cell is the one it chose at its first beacon inside the first second (§7,
+  start-up attach). In 2 of 180 trips that is not the strongest cell in the first row with beacon values; A3 then
+  stays on it until a neighbour meets the A3 condition. A trace without `serving_cell` falls back to the strongest
+  cell at the first beacon.
 - The decisions come from SINR on the Paper1732 network (0013, Proposed); results are provisional until 0013 is
   accepted.

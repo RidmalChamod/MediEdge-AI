@@ -1,7 +1,7 @@
 """A3 handovers for all trips of the task 4 traces (Phase 2 task 2, #64). Uses src/mediedge/a3.py.
 
-Reads data/processed/traces/trace_*.csv, the cell file and the A3 values in configs/a3.json (stops while they are
-empty: decided in #63), replays A3 on every trip and writes:
+Reads data/processed/traces/trace_*.csv, the cell file (default data/processed/towers_uniform_isd1732.csv) and the
+A3 values in configs/a3.json (stops while they are empty: decided in #63), replays A3 on every trip and writes:
   <out>/a3_serving.csv   one row per trace row: trip_id, time_s, a3_serving_cell, a3_serving_site, a3_handover,
                          a3_site_change, a3_ping_pong (join to the traces on trip_id + time_s)
   <out>/a3_events.csv    one row per A3 handover: trip_id, time_s, from_cell, to_cell, site_change, ping_pong
@@ -10,6 +10,8 @@ and prints totals next to Simu5G's handovers in the same traces.
 Usage:
   python scripts/sim/make_a3_handovers.py                       # configs/a3.json -> data/processed/a3/
   python scripts/sim/make_a3_handovers.py --config other.json --out some/folder
+  # another gNB layout (#68): its cell file (towers_*.csv or Simu5G *_cells.csv), its traces, its own output folder
+  python scripts/sim/make_a3_handovers.py --cells data/processed/towers_<tag>.csv --traces <folder> --out data/processed/a3_<tag>
 """
 import argparse
 import sys
