@@ -394,12 +394,12 @@ session (#63)?
   (2 traffic levels × 3 seeds × 30), 1 s rows, beacon SINR of all 21 cells.
 - A3: `src/mediedge/a3.py` (task 2, [data.md §10](data.md#10-a3-handovers-replayed-on-the-traces)), started on
   Simu5G's first serving cell. Candidates (offset 0 dB): hysteresis 0, 1, 2, 3, 4, 5 dB; time-to-trigger 1 s
-  (0 s for 0 dB; 2 s also for 3 dB). Ping-pong window 10 s.
+  (also 0 s for 0, 2 and 3 dB; 2 s for 3 dB). Ping-pong window 10 s.
 - Site changes and real moves: the label rules of [data.md §9](data.md#9-site-change-labels-ground-truth) (site visits
   under 10 s ignored), the same for both rules. One edge server per site.
 - Matched real moves: an A3 real move with the same trip, from site and to site as a Simu5G real move (nearest in
   time); "A3 later by" is the median time difference A3 − Simu5G.
-- Command: `python scripts/sim/compare_a3_simu5g.py` (52 s). Output: `results/exp006/a3_vs_simu5g.csv` (not in git).
+- Command: `python scripts/sim/compare_a3_simu5g.py` (about 1 min; the 0 s rows for 2 and 3 dB added 2026-12-26). Output: `results/exp006/a3_vs_simu5g.csv` (not in git).
 
 ### Results
 All 180 trips:
@@ -409,7 +409,9 @@ All 180 trips:
 | **Simu5G** | 667 | 402 | 341 | 192 (1.07) | 33 | 100 % | |
 | A3 0 dB / 0 s | 454 | 230 | 43 | 202 (1.12) | 33 | 97.3 % | −1 s |
 | A3 1 dB / 1 s | 406 | 207 | 6 | 204 (1.13) | 33 | 97.0 % | 2 s |
+| A3 2 dB / 0 s | 381 | 186 | 0 | 186 (1.03) | 33 | 96.8 % | 3 s |
 | A3 2 dB / 1 s | 381 | 186 | 0 | 186 (1.03) | 33 | 96.1 % | 4 s |
+| A3 3 dB / 0 s | 372 | 178 | 0 | 178 (0.99) | 35 | 95.7 % | 5 s |
 | **A3 3 dB / 1 s** | 372 | 178 | 0 | 178 (0.99) | 35 | 94.7 % | 6 s |
 | A3 3 dB / 2 s | 373 | 178 | 0 | 178 (0.99) | 35 | 93.6 % | 7 s |
 | A3 4 dB / 1 s | 359 | 167 | 0 | 167 (0.93) | 36 | 93.2 % | 8 s |
@@ -428,7 +430,8 @@ moves, only later.
 2. **The real moves stay about the same** (0.93–1.13 per trip for all values, Simu5G 1.07), so the decision layer
    has about one migration per trip to predict whichever rule is chosen.
 3. **A higher margin moves later:** about 2 s per dB (2 dB: 4 s, 3 dB: 6 s, 5 dB: 9 s after Simu5G). The
-   time-to-trigger hardly matters (3 dB: 1 s → 2 s adds 1 s), because the traces have one value per second.
+   time-to-trigger hardly matters (3 dB: 0 s → 1 s → 2 s adds 1 s each; 2 and 3 dB give no ping-pong even with
+   0 s), because the traces have one value per second.
 4. **Peak and off-peak hardly differ.**
 5. For the design session (#63): 2 or 3 dB with 1 s time-to-trigger both give no ping-pong; 3 dB matches the v3
    design and the top of the 3GPP range (TR 36.839: −1 … 3 dB). The chosen row becomes the A3 labels
