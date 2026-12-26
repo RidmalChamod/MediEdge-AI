@@ -518,7 +518,8 @@ site comes next, and when. Phase 2 task 4, #66.
 - The serving site per second in the 180 traces of [§7](#7-ambulance-traces-simu5g) (handover source `simu5g`).
 - Edge servers: one per site by default, for any layout. To group sites (decision 0013 open question 2), pass a
   CSV `site_id,edge_id` with `--edge-map`; sites not listed keep their own server.
-- Later: the A3 handover replay of Phase 2 task 2 (#64), source `a3` (not available yet).
+- Source `a3`: the A3 replay of Phase 2 task 2 ([§10](#10-a3-handovers-replayed-on-the-traces)),
+  `data/processed/a3/a3_serving.csv` joined to the traces on `trip_id` + `time_s`. A3 values: `configs/a3.json` (#63).
 
 ### Definitions
 - **Site change:** the serving site differs from the second before (a handover between two sectors of the same
@@ -533,7 +534,7 @@ site comes next, and when. Phase 2 task 4, #66.
 ### How to reproduce
 ```powershell
 python scripts/sim/make_site_labels.py                # source simu5g, working network (1 s)
-python scripts/sim/make_site_labels.py --source a3    # after task 2: writes *_a3.csv
+python scripts/sim/make_site_labels.py --source a3    # after make_a3_handovers.py: writes *_a3.csv
 # another layout (e.g. 600 m), once its traces exist; output site_labels_isd600.csv
 python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --tag _isd600
 ```

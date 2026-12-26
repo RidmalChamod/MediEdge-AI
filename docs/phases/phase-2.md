@@ -76,6 +76,13 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-26 — Task 3: A3 vs Simu5G for several A3 values, EXP-006 (`Dilumi26`, #65)
+- `scripts/sim/compare_a3_simu5g.py` replays A3 for 0–5 dB (time-to-trigger 1 s, also 0 s and 2 s) and compares with
+  Simu5G, peak and off-peak: [EXP-006](../experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values).
+- A3 ≥ 2 dB: no ping-pong, every site change a real move (178–186), about 1 per trip as with Simu5G (192); A3 moves
+  about 2 s later per dB. Input for the design session (#63); provisional until the values and 0013 are decided.
+- `make_site_labels.py --source a3` reads the A3 replay output (task 4, #66), with the same rules as Simu5G.
+
 ### 2026-12-24 — Task 2: A3 replay code (`RidmalChamod`, #64)
 - `src/mediedge/a3.py` (A3 rule, per-neighbour time-to-trigger, flags as in the traces), `scripts/sim/make_a3_handovers.py`
   (all trips, A3 vs Simu5G totals) and `tests/test_a3.py` (16 unit tests, `python -m unittest discover tests`).

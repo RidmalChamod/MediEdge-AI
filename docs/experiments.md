@@ -18,6 +18,7 @@ Starts being used from the phases that produce results.
 | [EXP-003](#exp-003--paper1732-macro-only-1732-m-grid-run-time-and-handovers) | Paper1732: macro only, 1732 m grid, run time and handovers | 1 | 2026-12-19 | 7 min per trip (5× faster), SINR median 11 dB, loss 0.22 %; only 1 tower-site change per trip (4 handovers, 3 within one site) |
 | [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 667 handovers, 402 site changes (1.07 real ones per trip), 51 % ping-pong; 99.84 % packets |
 | [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
+| [EXP-006](#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) | A3 handovers vs Simu5G's, for several A3 values | 2 | 2026-12-26 | Provisional. A3 ≥ 2 dB: no ping-pong (402 → 178–186 site changes), same ~1 real move per trip, about 2 s later per dB; peak ≈ off-peak |
 
 ---
 
@@ -369,6 +370,69 @@ Example (offpeak-s1 amb01, real handover M03 → M04 at trip second 147): predic
 3. Misses come from ping-pong and roads where two sites compete (26 roads with share < 0.8); the signal of all 21
    cells in the traces can cover these in the Predict step.
 4. Task 5 is done; `road_cells.csv` is the first input (prior) for Phase 2's Predict step.
+
+## EXP-006 — A3 handovers vs Simu5G's, for several A3 values
+
+| | |
+|---|---|
+| **Date** | 2026-12-26 |
+| **Who** | Dilumi26 |
+| **Phase** | 2 (task 3, issue #65) |
+| **Git commit** | branch `exp/65-a3-vs-simu5g` on `75ffc3a` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0014 (0013 Proposed) |
+
+**Provisional:** the traces are from the 1732 m network (decision 0013, waiting for the supervisor) and the A3
+values are not chosen yet (#63). Rerun for every new layout.
+
+### Question
+How do the handovers change when the 3GPP A3 rule (margin + time-to-trigger) replaces Simu5G's own rule (best SINR
++ SINR ÷ 10, no time-to-trigger, 51 % ping-pong in EXP-004)? Which A3 values are worth choosing in the design
+session (#63)?
+
+### Setup
+- Traces: the 180 trips of [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)
+  (2 traffic levels × 3 seeds × 30), 1 s rows, beacon SINR of all 21 cells.
+- A3: `src/mediedge/a3.py` (task 2, [data.md §10](data.md#10-a3-handovers-replayed-on-the-traces)), started on
+  Simu5G's first serving cell. Candidates (offset 0 dB): hysteresis 0, 1, 2, 3, 4, 5 dB; time-to-trigger 1 s
+  (0 s for 0 dB; 2 s also for 3 dB). Ping-pong window 10 s.
+- Site changes and real moves: the label rules of [data.md §9](data.md#9-site-change-labels-ground-truth) (site visits
+  under 10 s ignored), the same for both rules. One edge server per site.
+- Matched real moves: an A3 real move with the same trip, from site and to site as a Simu5G real move (nearest in
+  time); "A3 later by" is the median time difference A3 − Simu5G.
+- Command: `python scripts/sim/compare_a3_simu5g.py` (52 s). Output: `results/exp006/a3_vs_simu5g.csv` (not in git).
+
+### Results
+All 180 trips:
+
+| Rule | Handovers | Site changes | Ping-pong handovers | Real moves (per trip) | Trips without a real move | Same cell as Simu5G | A3 later by (median) |
+|---|---|---|---|---|---|---|---|
+| **Simu5G** | 667 | 402 | 341 | 192 (1.07) | 33 | 100 % | |
+| A3 0 dB / 0 s | 454 | 230 | 43 | 202 (1.12) | 33 | 97.3 % | −1 s |
+| A3 1 dB / 1 s | 406 | 207 | 6 | 204 (1.13) | 33 | 97.0 % | 2 s |
+| A3 2 dB / 1 s | 381 | 186 | 0 | 186 (1.03) | 33 | 96.1 % | 4 s |
+| **A3 3 dB / 1 s** | 372 | 178 | 0 | 178 (0.99) | 35 | 94.7 % | 6 s |
+| A3 3 dB / 2 s | 373 | 178 | 0 | 178 (0.99) | 35 | 93.6 % | 7 s |
+| A3 4 dB / 1 s | 359 | 167 | 0 | 167 (0.93) | 36 | 93.2 % | 8 s |
+| A3 5 dB / 1 s | 355 | 167 | 0 | 167 (0.93) | 36 | 91.8 % | 9 s |
+
+Off-peak vs peak (90 trips each), site changes / real moves: Simu5G 201 / 95 and 201 / 97; A3 3 dB / 1 s 89 / 89
+and 89 / 89; A3 2 dB / 1 s 93 / 93 and 93 / 93. The two traffic levels differ by at most 4 real moves for every
+rule (ambulances use bluelight, §6).
+
+From 2 dB on, every A3 real move matches a Simu5G real move (same trip, same sites): A3 makes the same tower-site
+moves, only later.
+
+### Conclusion
+1. **A3 removes ping-pong from 2 dB on.** Simu5G: 402 site changes for 192 real moves; A3 ≥ 2 dB: every site change
+   is a real move. The ping-pong in EXP-004 comes from Simu5G's rule, not from the roads or the layout.
+2. **The real moves stay about the same** (0.93–1.13 per trip for all values, Simu5G 1.07), so the decision layer
+   has about one migration per trip to predict whichever rule is chosen.
+3. **A higher margin moves later:** about 2 s per dB (2 dB: 4 s, 3 dB: 6 s, 5 dB: 9 s after Simu5G). The
+   time-to-trigger hardly matters (3 dB: 1 s → 2 s adds 1 s), because the traces have one value per second.
+4. **Peak and off-peak hardly differ.**
+5. For the design session (#63): 2 or 3 dB with 1 s time-to-trigger both give no ping-pong; 3 dB matches the v3
+   design and the top of the 3GPP range (TR 36.839: −1 … 3 dB). The chosen row becomes the A3 labels
+   (`make_site_labels.py --source a3`).
 
 ---
 
