@@ -11,6 +11,7 @@ File locations are listed in [data/README.md](../data/README.md).
 6. [Ambulance trips (SUMO)](#6-ambulance-trips-sumo)
 7. [Ambulance traces (Simu5G)](#7-ambulance-traces-simu5g)
 8. [Road graph: speeds and road → cell map](#8-road-graph-speeds-and-road--cell-map)
+9. [Site-change labels (ground truth)](#9-site-change-labels-ground-truth)
 
 ---
 
@@ -504,3 +505,75 @@ python scripts/sim/make_road_cells.py    # road_cells.csv + next-site check (19 
 - Speeds and towers come from the Paper1732 network and the ambulances with bluelight (§6, 0013). If either
   changes, rerun task 4 and both scripts.
 - In a real deployment, GPS positions need map-matching to SUMO road IDs (future work, 0014).
+
+---
+
+## 9. Site-change labels (ground truth)
+
+**Used by:** the Predict step (Phase 3) and the baselines (Phase 2 task 5) are scored on these files: which tower
+site comes next, and when. Phase 2 task 4, #66.
+
+### Source
+- The serving site per second in the 180 traces of [§7](#7-ambulance-traces-simu5g) (handover source `simu5g`).
+- Edge servers: one per site by default, for any layout. To group sites (decision 0013 open question 2), pass a
+  CSV `site_id,edge_id` with `--edge-map`; sites not listed keep their own server.
+- Later: the A3 handover replay of Phase 2 task 2 (#64), source `a3` (not available yet).
+
+### Definitions
+- **Site change:** the serving site differs from the second before (a handover between two sectors of the same
+  site is not one).
+- **Ping-pong:** the trace's `ping_pong` flag of that handover (back to the previous cell within 10 s, both marked).
+- **Real move:** site visits shorter than 10 trace seconds are ignored (the ambulance only bounced through), except
+  the first and last site of the trip. A real move from A to B is marked on the first change into B after the
+  ambulance's last long stay at A. Example `offpeak-s1-amb02`: M07 → M04 (55 s), M04 → M07 (56 s), M07 → M04 (57 s)
+  is one real move, M07 → M04 at 55 s.
+- **Migration:** a real move whose edge server changes (with one server per site: every real move).
+
+### How to reproduce
+```powershell
+python scripts/sim/make_site_labels.py                # source simu5g, working network (1 s)
+python scripts/sim/make_site_labels.py --source a3    # after task 2: writes *_a3.csv
+# another layout (e.g. 600 m), once its traces exist; output site_labels_isd600.csv
+python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --tag _isd600
+```
+
+### Output (in git)
+**`data/processed/site_labels.csv`**: one row per site change (402 rows).
+
+| Column | Meaning |
+|---|---|
+| `trip_id`, `traffic`, `seed`, `amb` | trip, as in the traces |
+| `t_trip_s`, `time_s` | second of the trip and simulation time of the first second on the new site |
+| `from_site`, `to_site` | site before and after the change |
+| `ping_pong` | 1 = ping-pong handover (trace flag) |
+| `real` | 1 = this change starts a real move |
+| `real_from` | for a real move: the site of the last long stay (empty otherwise) |
+| `from_edge`, `to_edge` | edge servers of the two sites (`E-<site>`, or the `--edge-map` group) |
+| `migration` | 1 = real move to another edge server: the agent must be ready there |
+| `source` | handover source: `simu5g` or `a3` |
+
+**`data/processed/site_labels_trips.csv`**: one row per trip (all 180, also the trips without a change).
+
+| Column | Meaning |
+|---|---|
+| `trip_id`, `traffic`, `seed`, `amb` | trip |
+| `duration_s` | trace seconds of the trip |
+| `first_site`, `last_site` | site at the start and at the end |
+| `site_changes`, `real_moves`, `migrations` | counts per trip |
+| `source` | handover source |
+
+### Result (source `simu5g`, 2026-12-24)
+- 402 site changes (263 ping-pong), **192 real moves (1.07 per trip)**, 192 migrations; 33 trips without a real
+  move. Off-peak 201 / 95, peak 201 / 97 (site changes / real moves).
+- Real moves per trip: 0 in 33 trips, 1 in 115, 2 in 22, 3 in 7, 4 in 3.
+- Same totals as [EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)
+  (402 site changes; 31 / 77 / 10 / 62 trips with 0 / 1 / 2 / 3+; 192 real, 33 trips on one site).
+
+### Known issues
+- Provisional: based on the Paper1732 network (decision 0013). The supervisor asked for more inter-site distances
+  (e.g. 600 m, 700 m); the script reads the sites from the traces, so each layout only needs its traces and a run
+  with `--traces` and `--tag`.
+- Simu5G's handover rule gives many ping-pongs (EXP-004); which source is the truth (Simu5G, A3 or both) is decided
+  in task 1 (#63).
+- The 10 s limit for a real move is the trace's ping-pong window; task 1 may change it (`MIN_VISIT_S`).
+- 1 s traces: a change is timed to the second.

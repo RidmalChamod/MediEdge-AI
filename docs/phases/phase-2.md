@@ -76,6 +76,13 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-24 — Task 4: site-change labels, source simu5g (`Dilumi26`, #66)
+- `scripts/sim/make_site_labels.py` writes `data/processed/site_labels.csv` (402 site changes) and
+  `site_labels_trips.csv` (180 trips); format in [data.md §9](../data.md#9-site-change-labels-ground-truth).
+- 192 real moves (site visits under 10 s ignored), 1.07 per trip, 33 trips without one: same as EXP-004.
+- One edge server per site by default; `--edge-map` groups sites. Works for any layout (`--traces`, `--tag`), for the
+  other inter-site distances the supervisor asked for. Source `a3` follows when task 2 (#64) is ready.
+
 ### 2026-12-22 — Phase 2 started in parallel with Phase 1 (`RidmalChamod`)
 - Started while Phase 1's working network (decision 0013) waits for the supervisor. Work uses the current traces;
   results are provisional until 0013 is accepted (task 6 re-runs them if the layout changes).

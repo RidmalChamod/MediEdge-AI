@@ -1,0 +1,141 @@
+"""Ground-truth site-change labels for every trip (Phase 2 task 4, #66).
+
+The decision layer must prepare the medical agent at the next tower site (where the edge server sits). This script
+lists, for every trip, the site changes it is scored on:
+
+- every site change of the handover source (one row each), with its ping-pong flag, and
+- which of them is a **real move**: site visits shorter than MIN_VISIT_S seconds are ignored (the ambulance only
+  bounced through), except the first and last site of the trip. A real move from site A to site B is marked on the
+  first change into B after the ambulance's last long stay at A. Same rule as EXP-004's "192 site changes, 1.07 per
+  trip, 33 trips stay on one site".
+- whether a real move is a **migration**: the edge server changes. By default every site has its own edge server,
+  for any layout (7 sites at 1732 m, more at 600-700 m). To group sites (decision 0013 open question 2), pass a
+  CSV site_id,edge_id with --edge-map; sites not listed in it keep their own server.
+
+Handover source:
+  simu5g  the serving cell in the task 4 traces (Simu5G's own rule, EXP-004)
+  a3      the A3 replay of task 2 (#64): not available yet
+
+Outputs (data/processed/, <tag> and _<source> only when given / not simu5g):
+  site_labels<tag>.csv        one row per site change
+  site_labels_trips<tag>.csv  one row per trip (also the trips without a change)
+
+Usage:
+  python scripts/sim/make_site_labels.py                  # source simu5g, traces of the working network
+  python scripts/sim/make_site_labels.py --source a3      # after task 2
+  python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --tag _isd600   # another layout
+  python scripts/sim/make_site_labels.py --edge-map sim/edge_groups.csv --tag _grouped         # grouped servers
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+TRACES = ROOT / "data" / "processed" / "traces"
+OUT_DIR = ROOT / "data" / "processed"
+MIN_VISIT_S = 10       # a site visit shorter than this (in trace seconds) is a bounce, not a real move
+TRACE_COLS = ["trip_id", "traffic", "seed", "amb", "time_s", "t_trip_s", "serving_site", "ping_pong"]
+
+
+def load_simu5g(traces: Path) -> pd.DataFrame:
+    """Per-second serving site of every trip, from the task 4 traces."""
+    files = sorted(traces.glob("trace_*.csv"))
+    if not files:
+        sys.exit(f"no traces in {traces}")
+    df = pd.concat([pd.read_csv(p, usecols=TRACE_COLS) for p in files], ignore_index=True)
+    return df.sort_values(["trip_id", "t_trip_s"]).reset_index(drop=True)
+
+
+def load_a3() -> pd.DataFrame:
+    sys.exit("source a3: the A3 replay (task 2, #64) is not ready yet; its output format is needed first")
+
+
+def visits(tr: pd.DataFrame) -> list[dict]:
+    """Stays on one site: [{site, start, end, n}] in time order (n = trace seconds on the site)."""
+    out = []
+    for t, site in zip(tr.t_trip_s, tr.serving_site):
+        if out and out[-1]["site"] == site:
+            out[-1]["end"] = t
+            out[-1]["n"] += 1
+        else:
+            out.append({"site": site, "start": t, "end": t, "n": 1})
+    return out
+
+
+def real_moves(v: list[dict]) -> list[tuple]:
+    """(from site, end of the long stay there, to site, start of the long stay there) per real move."""
+    kept = [x for i, x in enumerate(v) if x["n"] >= MIN_VISIT_S or i in (0, len(v) - 1)]
+    merged = []
+    for x in kept:
+        if merged and merged[-1]["site"] == x["site"]:
+            merged[-1] = {**merged[-1], "end": x["end"]}
+        else:
+            merged.append(dict(x))
+    return [(a["site"], a["end"], b["site"], b["start"]) for a, b in zip(merged, merged[1:])]
+
+
+def label_trip(tr: pd.DataFrame, edge: dict) -> tuple[list[dict], dict]:
+    t = tr.t_trip_s.to_numpy()
+    site = tr.serving_site.to_numpy()
+    change = [i for i in range(1, len(tr)) if site[i] != site[i - 1]]
+    rows = {i: {"t_trip_s": int(t[i]), "time_s": int(tr.time_s.iat[i]), "from_site": site[i - 1],
+                "to_site": site[i], "ping_pong": int(tr.ping_pong.iat[i]), "real": 0, "real_from": "",
+                "from_edge": edge[site[i - 1]], "to_edge": edge[site[i]], "migration": 0} for i in change}
+    for a, a_end, b, b_start in real_moves(visits(tr)):
+        # the first change into B after the last long stay at A
+        i = next(i for i in change if a_end < t[i] <= b_start and site[i] == b)
+        rows[i].update(real=1, real_from=a, migration=int(edge[a] != edge[b]))
+    first = tr.iloc[0]
+    labels = [{"trip_id": first.trip_id, "traffic": first.traffic, "seed": int(first.seed), "amb": first.amb, **r}
+              for r in rows.values()]
+    trip = {"trip_id": first.trip_id, "traffic": first.traffic, "seed": int(first.seed), "amb": first.amb,
+            "duration_s": int(t[-1]) + 1, "first_site": site[0], "last_site": site[-1],
+            "site_changes": len(rows), "real_moves": sum(r["real"] for r in rows.values()),
+            "migrations": sum(r["migration"] for r in rows.values())}
+    return labels, trip
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--source", choices=["simu5g", "a3"], default="simu5g")
+    ap.add_argument("--traces", type=Path, default=TRACES, help="folder with trace_*.csv (one layout)")
+    ap.add_argument("--tag", default="", help="suffix for the output files, e.g. _isd600")
+    ap.add_argument("--edge-map", type=Path, help="CSV site_id,edge_id to group sites (default: one per site)")
+    args = ap.parse_args()
+
+    df = load_simu5g(args.traces) if args.source == "simu5g" else load_a3()
+    sites = sorted(set(df.serving_site))
+    edge = {s: f"E-{s}" for s in sites}                    # default: one edge server per site
+    if args.edge_map:
+        given = dict(pd.read_csv(args.edge_map).itertuples(index=False))
+        unknown = sorted(set(given) - set(sites))
+        if unknown:
+            print(f"note: sites in {args.edge_map} not in these traces (other layout?): {unknown}")
+        edge.update({s: e for s, e in given.items() if s in edge})
+    print(f"{len(sites)} sites, {len(set(edge.values()))} edge servers")
+
+    labels, trips = [], []
+    for _, tr in df.groupby("trip_id", sort=True):
+        lab, trip = label_trip(tr.reset_index(drop=True), edge)
+        labels += lab
+        trips.append(trip)
+    labels = pd.DataFrame(labels).assign(source=args.source)
+    trips = pd.DataFrame(trips).assign(source=args.source)
+
+    suffix = args.tag + ("" if args.source == "simu5g" else f"_{args.source}")
+    labels.to_csv(OUT_DIR / f"site_labels{suffix}.csv", index=False)
+    trips.to_csv(OUT_DIR / f"site_labels_trips{suffix}.csv", index=False)
+
+    n = len(trips)
+    print(f"source {args.source}: {n} trips, {len(labels)} site changes "
+          f"({labels.ping_pong.sum()} ping-pong), {labels.real.sum()} real moves "
+          f"({labels.real.sum() / n:.2f} per trip), {labels.migration.sum()} migrations, "
+          f"{(trips.real_moves == 0).sum()} trips without a real move")
+    for lvl, g in trips.groupby("traffic"):
+        print(f"  {lvl}: {len(g)} trips, {g.site_changes.sum()} site changes, {g.real_moves.sum()} real moves")
+
+
+if __name__ == "__main__":
+    main()
