@@ -23,6 +23,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
 | [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
 | [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
+| [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Proposed | 2026-12-26 |
 
 ---
 
@@ -859,6 +860,89 @@ Task 5 (#44) becomes:
   data preparation.
 - In a real deployment the same idea needs a map-matching step from GPS to road IDs (future work, not needed in
   simulation).
+
+---
+
+## 0015 — A3 handover values and the handover "truth" for Phase 2
+
+- **Status:** Proposed
+- **Date:** 2026-12-26
+- **Decided by:** team, at the Phase 2 design session (#63) (proposed by Dilumi26)
+
+### Context
+Simu5G's own handover rule (best beacon SINR + SINR ÷ 10, no time-to-trigger) gives 51 % ping-pong handovers
+([EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)). Phase 2 replays
+the 3GPP A3 rule on the traces instead (task 2, [data.md §10](data.md#10-a3-handovers-replayed-on-the-traces)), but
+its values in `configs/a3.json` are empty, and tasks 3–5 need to know which handovers the decision layer is scored
+on (the site-change labels, [data.md §9](data.md#9-site-change-labels-ground-truth)).
+
+Reference values:
+
+| Item | Value | Source |
+|---|---|---|
+| A3 hysteresis | 3 dB | v3 architecture ([v3.md](architecture/v3.md)) |
+| A3 offset / time-to-trigger in HetNet mobility studies | −1 … 3 dB / 40 … 480 ms | TR 36.839 Table 5.3.2.1 (also in [0010](#0010--antenna-gain-noise-and-cell-range-expansion)) |
+| Ping-pong window | 10 s | traces and EXP-004 |
+
+The traces have **one row per second**, so the time-to-trigger can only be whole seconds (`ttt_s`; 0 = hand over at
+the first second the condition holds). RSRP is not in the traces, so A3 uses the beacon SINR of every cell.
+
+Evidence from [EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) (all 180 trips, offset 0 dB):
+
+| Rule | Site changes | Ping-pong handovers | Real moves (per trip) | Later than Simu5G (median) |
+|---|---|---|---|---|
+| Simu5G | 402 | 341 | 192 (1.07) | |
+| A3 1 dB / 1 s | 207 | 6 | 204 (1.13) | 2 s |
+| A3 2 dB / 0 s | 186 | 0 | 186 (1.03) | 3 s |
+| A3 3 dB / 0 s | 178 | 0 | 178 (0.99) | 5 s |
+| A3 3 dB / 1 s | 178 | 0 | 178 (0.99) | 6 s |
+| A3 4 dB / 1 s | 167 | 0 | 167 (0.93) | 8 s |
+
+### Options considered
+**Which handovers are the truth**
+1. **Simu5G's handovers.** No extra step, and they are what the simulator did. But half of them are ping-pong
+   caused by the rule, not by the roads or the layout; baselines would be scored on artificial events.
+2. **A3 handovers, Simu5G kept for comparison.** Standard 3GPP rule, as in the v3 design; same tower-site moves as
+   Simu5G without the ping-pong (EXP-006: from 2 dB on every A3 real move matches a Simu5G one).
+   − A3 is applied offline on 1 s samples of SINR, not inside the simulator.
+
+**A3 margin (hysteresis + offset)**
+1. 1 dB or less: still some ping-pong (6–43 handovers).
+2. **2 dB:** no ping-pong, 3–4 s after Simu5G; inside the 3GPP range, below the v3 value.
+3. **3 dB:** no ping-pong, 5–6 s after Simu5G; the v3 value and the top of the TR 36.839 range.
+4. 4 dB or more: outside the TR 36.839 range, fewer moves and 8–9 s later.
+
+**Time-to-trigger**
+1. **0 s:** hand over at the first 1 s sample where the condition holds. Closest to 3GPP's 40–480 ms, which is
+   shorter than one trace sample.
+2. 1 s: the condition must hold in two samples in a row; 1 s later, the same moves. Closer to v3's "10 steps" if a
+   step is 100 ms (v3 does not say).
+3. 2 s or more: later still, with no further gain (EXP-006).
+
+### Decision (proposed)
+| Value | Choice | Source / reason |
+|---|---|---|
+| Handover truth | **A3**, for the labels and all scoring; Simu5G's handovers kept as a comparison (`--source simu5g`) | EXP-006 |
+| `hysteresis_db` | **3** | v3; top of TR 36.839 |
+| `offset_db` | **0** | the margin is the hysteresis alone, as in v3 |
+| `ttt_s` | **0** (alternative for the meeting: 1) | 40–480 ms is below one 1 s sample; EXP-006: 0 and 1 s give the same moves |
+| `ping_pong_s` | **10** | EXP-004, data.md §7 and §9 |
+| Real move | site visits under 10 s ignored (`MIN_VISIT_S`) | data.md §9; with A3 3 dB every site change is a real move |
+| Measurement | beacon SINR of every cell | RSRP is not in the traces (data.md §10) |
+
+Not decided here (also for #63): the metrics, the baselines, and one edge server per site or per group of sites
+(0013 open question 2).
+
+### Consequences
+- `configs/a3.json` gets these values; then `make_a3_handovers.py` writes `data/processed/a3/` and
+  `make_site_labels.py --source a3` writes the A3 labels (`site_labels_a3.csv`, 178 real moves, 0.99 per trip).
+  These become the answer key for the Predict step (Phase 3) and the baselines (task 5, #67).
+- EXP-006 marks the chosen row; issues #65 and #66 can be closed.
+- A3 moves about 5 s after Simu5G; the timing the decision layer must beat comes from A3, not from Simu5G.
+- Thesis: state that A3 is replayed offline on 1 s beacon SINR (no L3 filter, whole-second time-to-trigger), not run
+  inside Simu5G.
+- Provisional with 0013: for the other inter-site distances the supervisor asked for (e.g. 600 m, 700 m), rerun
+  `compare_a3_simu5g.py` and check that 3 dB still removes the ping-pong before reusing these values.
 
 ---
 

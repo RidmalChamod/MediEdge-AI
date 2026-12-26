@@ -76,6 +76,11 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-26 — Decision 0015 proposed: A3 values and handover truth (`Dilumi26`, for #63)
+- [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) (Proposed): A3 as the truth,
+  3 dB hysteresis, 0 dB offset, time-to-trigger 0 s (alternative 1 s), ping-pong 10 s; evidence EXP-006 (0 s rows for
+  2 and 3 dB added). Metrics, baselines and edge servers stay open for the design session.
+
 ### 2026-12-26 — Task 3: A3 vs Simu5G for several A3 values, EXP-006 (`Dilumi26`, #65)
 - `scripts/sim/compare_a3_simu5g.py` replays A3 for 0–5 dB (time-to-trigger 1 s, also 0 s and 2 s) and compares with
   Simu5G, peak and off-peak: [EXP-006](../experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values).
