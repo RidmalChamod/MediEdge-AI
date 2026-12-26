@@ -20,10 +20,13 @@ NAN = np.nan
 CELLS = {"A-1": "A", "A-2": "A", "B-1": "B"}   # two cells on site A, one on site B
 
 
-def trace(trip="t1", **sinr):
-    """One trip, one row per second; keyword = cell id with '-' written as '_' (A_1 -> sinr_A-1)."""
+def trace(trip="t1", serving=None, **sinr):
+    """One trip, one row per second; keyword = cell id with '-' written as '_' (A_1 -> sinr_A-1).
+    serving: Simu5G's serving cell in every row (the start cell); None = no serving_cell column."""
     n = len(next(iter(sinr.values())))
     df = pd.DataFrame({"trip_id": trip, "time_s": np.arange(n, dtype=float)})
+    if serving is not None:
+        df["serving_cell"] = serving
     for k, v in sinr.items():
         df[f"sinr_{k.replace('_', '-')}"] = v
     return df
@@ -71,6 +74,30 @@ class TestA3(unittest.TestCase):
         out = run(df, cfg())
         self.assertEqual(out.a3_serving_cell.tolist(), ["", "", "B-1", "B-1"])
         self.assertEqual(out.a3_handover.sum(), 0)
+
+    def test_start_on_simu5g_cell(self):
+        # Simu5G starts on A-1: A3 starts there in row 0 (no beacon yet), so no empty row and no handover at the start
+        df = trace(serving="A-1", A_1=[NAN, 10, 10, 10], B_1=[NAN, 8, 8, 8])
+        out = run(df, cfg())
+        self.assertEqual(out.a3_serving_cell.tolist(), ["A-1"] * 4)
+        self.assertEqual(out.a3_serving_site.tolist(), ["A"] * 4)
+        self.assertEqual(out.a3_handover.sum(), 0)
+
+    def test_start_on_weaker_cell_needs_a3_to_leave(self):
+        # Simu5G starts on A-1, B-1 is stronger at the first beacon: A3 stays on A-1 until B-1 meets margin + ttt
+        df = trace(serving="A-1", A_1=[NAN, 10, 10, 10, 10], B_1=[NAN, 12, 15, 15, 15])
+        out = run(df, cfg(margin=3, ttt=1))
+        self.assertEqual(out.a3_serving_cell.tolist(), ["A-1", "A-1", "A-1", "B-1", "B-1"])
+        self.assertEqual(out.a3_handover.tolist(), [0, 0, 0, 1, 0])
+
+    def test_empty_start_cell_falls_back_to_first_beacon(self):
+        df = trace(serving=["", "", "B-1", "B-1"], A_1=[NAN, NAN, 5, 5], B_1=[NAN, NAN, 8, 8])
+        self.assertEqual(run(df, cfg()).a3_serving_cell.tolist(), ["", "", "B-1", "B-1"])
+
+    def test_unknown_start_cell_stops(self):
+        df = trace(serving="Z-1", A_1=[NAN, 10], B_1=[NAN, 5])
+        with self.assertRaisesRegex(ValueError, "Z-1"):
+            run(df, cfg())
 
     def test_ping_pong_window(self):
         # A-1 -> B-1 at row 2, back to A-1 at row 3 (1 s later)

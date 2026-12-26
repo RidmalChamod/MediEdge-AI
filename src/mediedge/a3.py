@@ -11,8 +11,10 @@ A3 rule (3GPP TS 38.331 §5.5.4.4, simplified to one measurement per cell, no L3
   the same second, the one with the highest SINR is chosen. After a handover all counters start again.
 - The traces have one row per second, so ttt_s is a whole number of seconds: the condition must hold in ttt_s + 1
   consecutive rows (ttt_s = 0: hand over in the first row the condition holds).
-- Start of a trip: the ambulance attaches to the cell with the highest SINR in the first row that has any beacon
-  (the first second of every trip has none; data.md §7). Rows before that have no serving cell ("").
+- Start of a trip: A3 starts on Simu5G's serving cell in the first row (`serving_cell`), so both rules start on the
+  same cell and every row has a serving cell (the first second has no beacon yet; data.md §7). Only if a trace has
+  no `serving_cell` (or it is empty in the first row) does A3 attach to the strongest cell at the first beacon, with
+  no serving cell ("") before that. The start is never counted as a handover.
 - A missing beacon value keeps the last value of that cell (the UE keeps its last measurement).
 
 Values (hysteresis_db, offset_db, ttt_s, ping_pong_s) come from configs/a3.json, not from this code; they are decided
@@ -93,14 +95,15 @@ def cell_columns(df: pd.DataFrame, cells: dict[str, str]) -> list[str]:
     return cols
 
 
-def replay(sinr: np.ndarray, cfg: A3Config) -> np.ndarray:
-    """A3 on one trip. sinr: rows = seconds, columns = cells (NaN = no beacon). Returns the serving cell index per
-    row, -1 before the first beacon."""
+def replay(sinr: np.ndarray, cfg: A3Config, start: int = -1) -> np.ndarray:
+    """A3 on one trip. sinr: rows = seconds, columns = cells (NaN = no beacon). start: index of the cell the trip
+    starts on (Simu5G's first serving cell); -1 = attach to the strongest cell at the first beacon. Returns the
+    serving cell index per row (-1 = not attached yet, only when start = -1)."""
     n, k = sinr.shape
     sinr = pd.DataFrame(sinr).ffill().to_numpy()       # missing beacon: keep the cell's last value
     serving = np.full(n, -1, dtype=int)
     count = np.zeros(k, dtype=int)                     # rows in a row each neighbour has been in the A3 condition
-    cur = -1
+    cur = start
     for t in range(n):
         row = sinr[t]
         if cur < 0:                                    # not attached yet: strongest cell at the first beacon
@@ -135,15 +138,28 @@ def mark_events(serving_cell: list[str], time_s: np.ndarray, cells: dict[str, st
     return pd.DataFrame({"a3_serving_site": site, "a3_handover": ho, "a3_site_change": site_change, "a3_ping_pong": pp})
 
 
+def start_index(tr: pd.DataFrame, names: np.ndarray, trip) -> int:
+    """Index of Simu5G's serving cell in the first row of one trip, or -1 if the trace has none there."""
+    if "serving_cell" not in tr.columns:
+        return -1
+    first = tr.serving_cell.iloc[0]
+    if pd.isna(first) or first == "":
+        return -1
+    hit = np.flatnonzero(names[:-1] == first)
+    if not len(hit):
+        raise ValueError(f"trip {trip}: first serving cell {first!r} has no '{SINR_PREFIX}{first}' column")
+    return int(hit[0])
+
+
 def replay_trace(df: pd.DataFrame, cfg: A3Config, cells: dict[str, str]) -> pd.DataFrame:
-    """Replay A3 on a trace table (one or more trips, columns trip_id, time_s, sinr_*). Returns a copy with
-    a3_serving_cell, a3_serving_site, a3_handover, a3_site_change, a3_ping_pong."""
+    """Replay A3 on a trace table (one or more trips, columns trip_id, time_s, sinr_*, and serving_cell for the start
+    cell). Returns a copy with a3_serving_cell, a3_serving_site, a3_handover, a3_site_change, a3_ping_pong."""
     cols = cell_columns(df, cells)
     names = np.array([c[len(SINR_PREFIX):] for c in cols] + [""])   # index -1 -> ""
     out = []
-    for _, tr in df.groupby("trip_id", sort=False):
+    for trip, tr in df.groupby("trip_id", sort=False):
         tr = tr.sort_values("time_s")
-        idx = replay(tr[cols].to_numpy(dtype=float), cfg)
+        idx = replay(tr[cols].to_numpy(dtype=float), cfg, start_index(tr, names, trip))
         serving = names[idx].tolist()
         flags = mark_events(serving, tr.time_s.to_numpy(), cells, cfg.ping_pong_s)
         flags.index = tr.index
