@@ -79,12 +79,19 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 ### 2026-12-24 — Task 2: A3 replay code (`RidmalChamod`, #64)
 - `src/mediedge/a3.py` (A3 rule, per-neighbour time-to-trigger, flags as in the traces), `scripts/sim/make_a3_handovers.py`
   (all trips, A3 vs Simu5G totals) and `tests/test_a3.py` (16 unit tests, `python -m unittest discover tests`).
-  Method and output in [data.md §9](../data.md#9-a3-handovers-replayed-on-the-traces).
+  Method and output in [data.md §10](../data.md#10-a3-handovers-replayed-on-the-traces).
 - Values in `configs/a3.json` are **empty** until task 1 (#63); the script stops until they are set. Runs on all 180
   trips (~4 s) with test values; no output committed yet.
 - Cell list read from the `sinr_` columns and a cell file (default: the tower file in git; `--cells` for another
   layout), not hard-coded (part of task 6, #68). Each trip starts on Simu5G's first serving cell.
 - For the design session: time-to-trigger only in whole seconds; no L3 filter; ping-pong window is a config value too.
+
+### 2026-12-24 — Task 4: site-change labels, source simu5g (`Dilumi26`, #66)
+- `scripts/sim/make_site_labels.py` writes `data/processed/site_labels.csv` (402 site changes) and
+  `site_labels_trips.csv` (180 trips); format in [data.md §9](../data.md#9-site-change-labels-ground-truth).
+- 192 real moves (site visits under 10 s ignored), 1.07 per trip, 33 trips without one: same as EXP-004.
+- One edge server per site by default; `--edge-map` groups sites. Works for any layout (`--traces`, `--tag`), for the
+  other inter-site distances the supervisor asked for. Source `a3` follows when task 2 (#64) is ready.
 
 ### 2026-12-22 — Phase 2 started in parallel with Phase 1 (`RidmalChamod`)
 - Started while Phase 1's working network (decision 0013) waits for the supervisor. Work uses the current traces;
