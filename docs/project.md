@@ -79,9 +79,9 @@ If we miss 95%, the baselines show which part failed.
 ### Members
 | Name | GitHub username | Role(s) | Main areas |
 |---|---|---|---|
-| Ridmal Chamod | `RidmalChamod` | Phase 1: tasks 2, 4, 5 | Simulators (Simu5G, Veins), traces, road graph |
-| Dilumi Vindya | `Dilumi26` | Phase 1: tasks 1, 3 | Tower layout, ambulance trips (SUMO) |
-| Samadhini Perera | `samadhiniperera` | Joined 2026-12-08: Phase 0 catch-up (E1–E6) | To be decided by the team |
+| Ridmal Chamod | `RidmalChamod` | Phase 1: tasks 2, 4, 5 · Phase 2: tasks 2, 6 | Simulators (Simu5G, Veins), traces, road graph, A3 replay |
+| Dilumi Vindya | `Dilumi26` | Phase 1: tasks 1, 3 · Phase 2: tasks 3, 4 | Tower layout, ambulance trips (SUMO), handover comparison and labels |
+| Samadhini Perera | `samadhiniperera` | Joined 2026-12-08 (Phase 0 catch-up done) · Phase 2: task 5 | SparkX Submission 2 prototype, baselines |
 
 ### Supervisor(s)
 | Name | Role | How / when we meet |
@@ -90,8 +90,9 @@ If we miss 95%, the baselines show which part failed.
 
 ### Responsibilities
 Roles are agreed per phase and recorded in each phase plan ([phases/](phases/)).
-Phase 1: `RidmalChamod` and `Dilumi26` share the tasks and review each other's pull requests;
-`samadhiniperera` does the Phase 0 catch-up first.
+Phase 1: `RidmalChamod` and `Dilumi26` share the tasks and review each other's pull requests.
+Phase 2 (from 2026-12-22, in parallel with Phase 1): all three members own tasks; task 1 (design session) is the
+whole team. Every pull request is reviewed by another member (`main` is protected).
 
 ### How we communicate
 | Channel | Used for |
