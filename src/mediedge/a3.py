@@ -16,7 +16,8 @@ A3 rule (3GPP TS 38.331 §5.5.4.4, simplified to one measurement per cell, no L3
 - A missing beacon value keeps the last value of that cell (the UE keeps its last measurement).
 
 Values (hysteresis_db, offset_db, ttt_s, ping_pong_s) come from configs/a3.json, not from this code; they are decided
-in the Phase 2 design session (#63). Cells and sites come from the cell file written by make_simu5g_cells.py, and the
+in the Phase 2 design session (#63). Cells and sites come from a cell file with `cell_id` and `site_id` columns
+(default: the tower file in git, data/processed/towers_uniform_isd1732.csv; for another layout pass its file), and the
 cell list from the `sinr_` column names, so nothing here depends on the gNB layout (#68).
 
     from mediedge.a3 import load_config, load_cells, replay_trace
@@ -31,10 +32,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from mediedge.config import DATA_PROCESSED, REPO_ROOT, SIM_DIR
+from mediedge.config import DATA_PROCESSED, REPO_ROOT
 
 CONFIG_FILE = REPO_ROOT / "configs" / "a3.json"
-CELLS_FILE = SIM_DIR / "omnetpp" / "colombo" / "generated" / "uniform_isd1732_cells.csv"
+# In git, same cell_id/site_id as the generated Simu5G cell file (which is git-ignored). Other layouts: --cells.
+CELLS_FILE = DATA_PROCESSED / "towers_uniform_isd1732.csv"
 TRACES_DIR = DATA_PROCESSED / "traces"
 SINR_PREFIX = "sinr_"
 
@@ -71,7 +73,11 @@ def load_config(path: Path | str = CONFIG_FILE) -> A3Config:
 
 
 def load_cells(path: Path | str = CELLS_FILE) -> dict[str, str]:
-    """cell_id -> site_id from the cell file written with the Simu5G network."""
+    """cell_id -> site_id from a cell file (tower file or Simu5G cell file; both have these columns)."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"cell file not found: {path} (default is the tower file in git; for another layout "
+                                f"pass --cells with its towers_*.csv or Simu5G *_cells.csv)")
     cells = pd.read_csv(path, usecols=["cell_id", "site_id"])
     return dict(zip(cells.cell_id, cells.site_id))
 

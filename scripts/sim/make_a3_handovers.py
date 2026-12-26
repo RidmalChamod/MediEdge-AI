@@ -44,7 +44,10 @@ def main():
         cfg = load_config(args.config)
     except ValueError as e:
         raise SystemExit(f"[stop] {e}")
-    cells = load_cells(args.cells)
+    try:
+        cells = load_cells(args.cells)
+    except FileNotFoundError as e:
+        raise SystemExit(f"[stop] {e}")
     files = sorted(args.traces.glob("trace_*.csv"))
     if not files:
         raise SystemExit(f"[stop] no trace_*.csv in {args.traces}")
