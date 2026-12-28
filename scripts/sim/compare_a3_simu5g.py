@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "sim"))
 from make_site_labels import TRACES, build, edge_servers, from_a3, load_simu5g  # noqa: E402
 from mediedge.a3 import CELLS_FILE, A3Config, load_cells, replay_trace  # noqa: E402
 
-DEFAULT_SETS = ["0:0", "1:1", "2:1", "3:1", "3:2", "4:1", "5:1"]   # hysteresis_db:ttt_s, offset 0
+DEFAULT_SETS = ["0:0", "1:1", "2:0", "2:1", "3:0", "3:1", "3:2", "4:1", "5:1"]   # hysteresis_db:ttt_s, offset 0
 PING_PONG_S = 10.0     # same window as the traces (EXP-004) and the labels
 OUT = ROOT / "results" / "exp006" / "a3_vs_simu5g.csv"
 

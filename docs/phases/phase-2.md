@@ -74,6 +74,11 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Decision 0015 accepted, values provisional (`Dilumi26`, PR #72)
+- After #63: [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) Accepted. A3
+  3 dB / 0 s; fallback 3 dB / 1 s if 5 % or more of the handovers are ping-pong on the 180 trips at 800 m; a
+  migration is an A3 site change where the edge server also changes (0016 groups). Merged with main (0016, 0017).
+
 ### 2026-12-28 — Task 1: design session answered (team, #63)
 - Truth: A3, 3 dB / 0 s, provisional until the 800 m traces are checked (record 0015, PR #72).
 - Five metrics and the baselines B0–B6: [0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer). Main results: interruption time and
@@ -86,6 +91,16 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
   migrations, no ping-pong with A3.
 - Peak trips now use seeds 4–6 (180 different pickups). `make_trace_runs.py` and `export_traces.py` take `--isd 800`.
 - Next: the first 180 trips at 800 m, then re-run tasks 2–5 on them.
+
+### 2026-12-28 — Decision 0015 review changes (`Dilumi26`, PR #72)
+- From `RidmalChamod`'s review: edge servers removed from "not decided" (supervisor: one per group of sites, 11 at
+  800 m); 0015 now re-checks the time-to-trigger as well as the margin on the new layout (800 m, 1000 m fallback),
+  with 3 dB / 1 s as the fallback; EXP-006 now marks 3 dB / 0 s, matching 0015.
+
+### 2026-12-26 — Decision 0015 proposed: A3 values and handover truth (`Dilumi26`, for #63)
+- [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) (Proposed): A3 as the truth,
+  3 dB hysteresis, 0 dB offset, time-to-trigger 0 s (alternative 1 s), ping-pong 10 s; evidence EXP-006 (0 s rows for
+  2 and 3 dB added). Metrics, baselines and edge servers stay open for the design session.
 
 ### 2026-12-26 — Task 3: A3 vs Simu5G for several A3 values, EXP-006 (`Dilumi26`, #65)
 - `scripts/sim/compare_a3_simu5g.py` replays A3 for 0–5 dB (time-to-trigger 1 s, also 0 s and 2 s) and compares with
