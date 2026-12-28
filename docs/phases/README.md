@@ -8,7 +8,7 @@ Phase numbers follow the order of the work plan. Phase status is shown in the ro
 | 0 | Foundation: install tools and collect data | ~1 | [phase-0.md](phase-0.md) |
 | 1 | Road graph & simulator | 0–2 | [phase-1.md](phase-1.md) |
 | 2 | Handover model (A3) | 1–3 | [phase-2.md](phase-2.md) |
-| 3 | HMM build + validate | 2–5 | [phase-3.md](phase-3.md) (draft) |
+| 3 | HMM build + validate | 2–5 | [phase-3.md](phase-3.md) |
 | 4 | LinUCB edge scorer | 4–7 | |
 | 5 | L4 decision engine | 5–9 | |
 | 6 | LLM agents (LoRA) | 7–11 | |
