@@ -24,6 +24,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Layout replaced by 0016; radio values stay | 2026-12-19 |
 | [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
 | [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
+| [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 
 ---
 
@@ -930,6 +931,82 @@ fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m.
 - 0013's open questions 1 and 2 are answered. Question 3 (moving the agent because of edge load) stays open, and so
   does its 500 m final check.
 - Thesis: the layout is chosen for testing, with the reasons above; it is not a copy of a real network.
+
+---
+
+## 0017 — Metrics and baselines for the decision layer
+
+- **Status:** Accepted
+- **Date:** 2026-12-28
+- **Decided by:** team, Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): RidmalChamod,
+  Dilumi26, samadhiniperera; proposals by Claude Code on request
+
+### Context
+Every later method (HMM, LinUCB, the agents) must be scored the same way and against the same simple methods. The
+session answered five questions. The first three belong to record 0015 (A3 values, PR #72):
+
+| Question | Answer |
+|---|---|
+| 1. Handover truth | A3, replayed on the recorded signals; Simu5G's own handovers only for comparison |
+| 2. A3 values | 3 dB / 0 s, **provisional**: if 5 % or more of the handovers are ping-pong on the 180 trips at 800 m, use 3 dB / 1 s |
+| 3. Time-to-trigger under 1 s | treated as 0 s (one trace row per second); a stated limitation |
+| 4. Metrics | below |
+| 5. Baselines | below |
+
+The 5 % limit is our own choice, fixed before the 800 m results are known.
+
+### Options considered
+- **Metrics:** v3 lists nine ([v3.md](architecture/v3.md), Evaluation). We keep the ones that apply to every method; the
+  others (agent resolution time, reasoning steps, bandit learning curve, edge execution ratio) belong to the phases
+  that build those parts.
+- **Baselines:** the v3 list (A–F) or the presentation list (A–E). The v3 list is chosen: it is documented and covers
+  route, signal and load. The A3 trend and a perfect-prediction reference are added.
+
+### Decision: metrics
+A **migration** is an A3 site change where the edge server also changes (edge groups:
+[0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)). All metrics are measured on migrations;
+site changes are a second result.
+
+| # | Metric | Formula | Better |
+|---|---|---|---|
+| 1 | **Interruption time** (main) | per migration: max(0, preparation time − lead time) + switch time; summed per trip | lower |
+| 2 | **Wasted preparations** (main) | preparations not used within 60 s ÷ all preparations | lower |
+| 3 | Prediction accuracy | migrations with the right edge server predicted ÷ all migrations | higher |
+| 4 | Missed migrations | migrations with no preparation at the new edge server ÷ all migrations | lower |
+| 5 | Lead time | time of the edge change − time the preparation started (0 if none) | at least the preparation time |
+
+- **1 and 2 are always reported together:** preparing every edge server all the time gives almost no interruption but a
+  lot of waste.
+- **60 s:** the prediction horizon of [EXP-005](experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower).
+- **Preparation and switch time** are not measured yet ([0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)).
+  Until then, results are given for preparation times of 5, 10, 20 and 30 s: test values, not measurements.
+- Trips without a migration stay in: they show unnecessary preparations.
+- **3 and 4 measure different steps:** 3 is the prediction, 4 is what was really prepared. For a predictor that prepares
+  everything it predicts, 4 = 1 − 3; they differ once the decision layer can choose not to prepare.
+
+### Decision: baselines
+| # | Baseline | v3 | Next edge server is the one of … | Needs |
+|---|---|---|---|---|
+| B0 | A3 only | C | none: prepares only when the handover happens (lead time 0) | traces |
+| B1 | Nearest tower | A | the closest other tower | traces |
+| B2 | Strongest signal | B | the strongest other tower | traces |
+| B3 | A3 trend | new | the tower closest to passing the A3 margin | traces |
+| B4 | Road graph | E | the next tower on the planned route (EXP-005) | traces, road graph |
+| B5 | Signal + load | D | a tower with good signal and low edge load | simulated edge load |
+| B6 | Joint score | F | the best fixed mix of route, signal and load | simulated edge load |
+
+**Reference, not a baseline:** perfect prediction (knows the labels), the best possible score.
+
+Rules: the same trips, truth and metrics for every method; no preparation when the predicted tower is on the current
+edge server; values are tuned on the training seeds only.
+
+### Consequences
+- **B4 is the one to beat:** at 1732 m it names the right next site 96 % of the time (EXP-005). If the HMM is not better,
+  that is a result and is reported.
+- B0–B4 are Phase 2 task 5 (#67) and Phase 3 task 5a (#78); B5–B6 wait for simulated edge load (Phases 4–5).
+- The scoring tool (#75) scores predictions per second (seen, right, time error, false alarms) and lead per change. It
+  still needs metrics 1 and 2 and accuracy per migration.
+- Architecture open question 4 is answered. Video-call continuity (question 8) stays open.
 
 ---
 
