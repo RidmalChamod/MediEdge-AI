@@ -8,6 +8,7 @@ without opp_scavetool. Columns: docs/data.md section 7.
 Usage (after the runs from make_trace_runs.py have finished):
   python scripts/sim/export_traces.py                       # all runs found in generated/runs/
   python scripts/sim/export_traces.py --runs offpeak-s1     # one run
+  python scripts/sim/export_traces.py --isd 800             # 800 m layout -> data/processed/traces_isd800/
 """
 import argparse
 import re
@@ -19,16 +20,16 @@ import numpy as np
 import pandas as pd
 from pyproj import Transformer
 
+from make_trace_runs import DEFAULT_ISD, layout
+
 ROOT = Path(__file__).resolve().parents[2]
 SIM_DIR = ROOT / "sim" / "omnetpp" / "colombo"
-RUNS_DIR = SIM_DIR / "generated" / "runs"
 RESULTS_DIR = SIM_DIR / "results"
 NET_FILE = ROOT / "sim" / "sumo" / "colombo" / "colombo.net.xml"
-NETWORK = "ColomboUniformIsd1732"   # every run.ini must use this network (decision 0013)
-# Cell list written by make_simu5g_cells.py together with the .ned/.ini: mac_cell_id -> cell_id, site_id.
-# Read from here (not the tower CSV), so cell IDs stay right if the generator drops sites (--radius).
-CELLS = SIM_DIR / "generated" / "uniform_isd1732_cells.csv"
-OUT_DIR = ROOT / "data" / "processed" / "traces"
+# Network, cell list and folders of a layout: layout() in make_trace_runs.py. The cell list (mac_cell_id -> cell_id,
+# site_id) is the one make_simu5g_cells.py writes with the .ned/.ini, not the tower CSV, so cell IDs stay right if
+# the generator drops sites (--radius).
+OUT_DIR = ROOT / "data" / "processed"
 
 PING_PONG_S = 10.0     # a handover back to the previous cell within this time is a ping-pong (both marked)
 ATTACH_FIX_S = 1.0     # Simu5G attaches a new car to cell 1 before any beacon; see clean_initial_attach()
@@ -110,20 +111,20 @@ def clean_initial_attach(ts: np.ndarray, sv: np.ndarray, first_beacon: float) ->
     return ts, sv
 
 
-def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFrame:
-    run_dir = RUNS_DIR / name
+def export_run(name: str, lay: dict, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFrame:
+    run_dir = lay["runs"] / name
     level, seed = re.match(r"(.+)-s(\d+)$", name).groups()
-    if NETWORK not in (run_dir / "run.ini").read_text(encoding="utf-8"):
-        raise SystemExit(f"{name}: run.ini does not use network {NETWORK}; {CELLS.name} would not match")
+    if not re.search(rf"\b{lay['network']}\b", (run_dir / "run.ini").read_text(encoding="utf-8")):
+        raise SystemExit(f"{name}: run.ini does not use network {lay['network']}; {lay['cells'].name} would not match")
     amb = pd.read_csv(run_dir / "ambulances.csv")
-    vec = read_vec(RESULTS_DIR / f"Trace-{name}" / "run-0.vec")
+    vec = read_vec(RESULTS_DIR / f"{lay['prefix']}{name}" / "run-0.vec")
     fcd = read_fcd(run_dir / "fcd.xml", to_ll, off_x, off_y)
     cell_id = dict(zip(cells.mac_cell_id, cells.cell_id))
     site_id = dict(zip(cells.cell_id, cells.site_id))
     seen = {int(c) for v in vec.values() for k in ("serving", "beacon_cell") if k in v for c in v[k][1]}
     unknown = seen - set(cell_id)
     if unknown:
-        raise SystemExit(f"{name}: cell IDs {sorted(unknown)} are not in {CELLS.name}; regenerate the cells")
+        raise SystemExit(f"{name}: cell IDs {sorted(unknown)} are not in {lay['cells'].name}; regenerate the cells")
 
     trips = []
     for _, a in amb.iterrows():
@@ -163,9 +164,11 @@ def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFr
         _, bs = v.get("beacon_sinr", (np.array([]), np.array([])))
         b = pd.DataFrame({"s": np.floor(tb).astype(int), "cell": bc.astype(int), "sinr": bs})
         wide = b.pivot_table(index="s", columns="cell", values="sinr", aggfunc="last")
+        beacons = {}
         for k, cid in cell_id.items():
             col = wide[k] if k in wide.columns else pd.Series(dtype=float)
-            tr[f"sinr_{cid}"] = col.reindex(sec.astype(int)).round(2).to_numpy()
+            beacons[f"sinr_{cid}"] = col.reindex(sec.astype(int)).round(2).to_numpy()
+        tr = pd.concat([tr, pd.DataFrame(beacons, index=tr.index)], axis=1)   # all at once: 114 cells at 800 m
         tr["serving_sinr_db"] = [tr.at[i, f"sinr_{c}"] if c else np.nan for i, c in enumerate(tr.serving_cell)]
 
         # data plane: SINR of received data, packets and delay per second.
@@ -188,20 +191,23 @@ def export_run(name: str, cells: pd.DataFrame, to_ll, off_x, off_y) -> pd.DataFr
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--runs", nargs="*", help="run names, e.g. offpeak-s1 (default: all in generated/runs/)")
-    ap.add_argument("--out", type=Path, default=OUT_DIR)
+    ap.add_argument("--runs", nargs="*", help="run names, e.g. offpeak-s1 (default: all run folders of the layout)")
+    ap.add_argument("--isd", type=int, default=DEFAULT_ISD, help="tower layout: m between sites (1732 or 800)")
+    ap.add_argument("--out", type=Path, help="default data/processed/traces (--isd 800: traces_isd800)")
     args = ap.parse_args()
+    lay = layout(args.isd)
+    out = (args.out or OUT_DIR / lay["traces"]).resolve()
 
-    names = args.runs or sorted(p.name for p in RUNS_DIR.iterdir() if (p / "run.ini").exists())
+    names = args.runs or sorted(p.name for p in lay["runs"].iterdir() if (p / "run.ini").exists())
     loc = ET.parse(NET_FILE).getroot().find("location")
     off_x, off_y = (float(x) for x in loc.get("netOffset").split(","))
     to_ll = Transformer.from_crs("EPSG:32644", "EPSG:4326", always_xy=True)
-    cells = pd.read_csv(CELLS).sort_values("mac_cell_id")
-    args.out.mkdir(parents=True, exist_ok=True)
+    cells = pd.read_csv(lay["cells"]).sort_values("mac_cell_id")
+    out.mkdir(parents=True, exist_ok=True)
 
     for name in names:
-        df = export_run(name, cells, to_ll, off_x, off_y)
-        path = args.out / f"trace_{name}.csv"
+        df = export_run(name, lay, cells, to_ll, off_x, off_y)
+        path = out / f"trace_{name}.csv"
         df.to_csv(path, index=False)
         per_trip = df.groupby("trip_id").agg(ho=("handover", "sum"), sc=("site_change", "sum"),
                                              pp=("ping_pong", "sum"))
@@ -209,7 +215,7 @@ def main():
         print(f"[ok] {name}: {len(per_trip)} trips, {len(df)} rows | handovers {per_trip.ho.sum()}, "
               f"site changes {per_trip.sc.sum()}, ping-pong handovers {per_trip.pp.sum()} | "
               f"packets received {on.pkts_rx.sum() * PACKET_PERIOD / len(on):.2%} of sent while streaming | "
-              f"empty serving cell rows {(df.serving_cell == '').sum()} -> {path.relative_to(ROOT)}")
+              f"empty serving cell rows {(df.serving_cell == '').sum()} -> {path}")
 
 
 if __name__ == "__main__":

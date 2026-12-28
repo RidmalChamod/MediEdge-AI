@@ -13,6 +13,7 @@ File locations are listed in [data/README.md](../data/README.md).
 8. [Road graph: speeds and road → cell map](#8-road-graph-speeds-and-road--cell-map)
 9. [Site-change labels (ground truth)](#9-site-change-labels-ground-truth)
 10. [A3 handovers (replayed on the traces)](#10-a3-handovers-replayed-on-the-traces)
+11. [Next-site predictions and scores](#11-next-site-predictions-and-scores)
 
 ---
 
@@ -280,6 +281,24 @@ Takes ~20 s. Options (defaults = decision 0008): `--macro-isd 500`, `--pop-cell 
 
 ![Tower layout: baseline and HetNet](img/tower-layout.png)
 
+### Working layout: 800 m, 11 edge servers (decision 0016)
+Macro only, one site exactly at Gate 1 (`--anchor`), sites up to 400 m outside the box kept (`--margin`): 38 sites /
+114 cells, 30 m, 43 dBm.
+```powershell
+python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 --anchor 6.918915 79.867364 --margin 400
+python scripts/sim/make_edge_groups.py --tag _isd800 --edges 11
+python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd800 --macro-isd 800 --radius 10000 --bg-ues 3
+```
+| File | Contents |
+|---|---|
+| `data/processed/towers_uniform_isd800.csv` | One row per cell, columns as above; `M19` is the hospital site |
+| `data/processed/edge_groups_isd800.csv` | `site_id, edge_id`: `E-H` (hospital alone), `E-01`–`E-10` (3–4 sites each); for `--edge-map` (§9) |
+| `docs/img/tower-layout_isd800.png`, `docs/img/edge-groups_isd800.png` | Maps |
+
+The first command also writes `towers_hetnet_isd800.csv`, which is not used; delete it.
+
+![Edge groups, 800 m layout](img/edge-groups_isd800.png)
+
 ### Known issues
 - Synthetic positions: no real tower data; state as a limitation in the thesis.
 - Small cells follow night-time (residential) population (WorldPop, 2020), not daytime crowds.
@@ -338,6 +357,16 @@ Options (defaults = decision 0009): `--n-trips 30`, `--seeds 1 2 3`, `--period`,
   1 is a jam after all ambulances had arrived. Below 0.1 % of background cars ("no stuck vehicles", decision 0009).
 - Longest ambulance wait at a junction: 42 s.
 
+**Peak seeds 4–6 (2026-12-28, [decision 0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).**
+Seeds 1–3 give the same pickups at both levels, so the 180 trips above have only 90 different pickups. For the 800 m
+traces, peak uses its own seeds:
+```powershell
+python scripts/sumo/make_ambulance_trips.py --seeds 4 5 6 --period 2 --out sim/sumo/colombo/trips/peak --run --map other.png
+```
+(`--map`: otherwise the map in git is replaced; `summary.csv` holds only the seeds of the last command.) 90/90 arrived;
+route median 1.9 km (0.6–3.3); travel time median 3.5, P90 4.9, max 6.7 min; 0 ambulance teleports, 2 background
+(junction collisions). With off-peak seeds 1–3: 180 different pickups and 169 different road routes (before: 90 and 87).
+
 ![Ambulance trips, seed 1](img/ambulance-trips.png)
 
 ### Known issues
@@ -380,6 +409,15 @@ opp_run -u Cmdenv -f omnetpp.ini -f generated/runs/offpeak-s1/run.ini -c Trace-o
 Finally, on Windows (15 s for all six):
 ```powershell
 python scripts/sim/export_traces.py
+```
+
+**800 m layout** (decision 0016; needs the cells of [§5](#5-tower-layout-synthetic-hetnet-sites) and the peak seeds of
+§6): add `--isd 800`. Run folders, results and traces are separate from the 1732 m ones.
+```powershell
+python scripts/sim/make_trace_runs.py --isd 800 --levels offpeak --seeds 1 2 3   # generated/runs_isd800/
+python scripts/sim/make_trace_runs.py --isd 800 --levels peak --seeds 4 5 6
+#   WSL: -f generated/runs_isd800/offpeak-s1/run.ini -c Trace-isd800-offpeak-s1 (run time: EXP-008)
+python scripts/sim/export_traces.py --isd 800                                    # data/processed/traces_isd800/
 ```
 
 ### Output (in git)
@@ -636,3 +674,72 @@ on `trip_id` + `time_s`.
   cell at the first beacon.
 - The decisions come from SINR on the Paper1732 network (0013, Proposed); results are provisional until 0013 is
   accepted.
+
+---
+
+## 11. Next-site predictions and scores
+
+**Used by:** every next-site predictor of Phase 3 (HMM #76, baselines #78) and the validation EXP-007 (#79). Task 2,
+#75. Code: `src/mediedge/scoring.py`, `scripts/sim/score_predictions.py`.
+
+### Predictions format
+One CSV row per trip second (files under `results/predictions/`, not in git):
+
+| Column | Meaning |
+|---|---|
+| `trip_id`, `t_trip_s` | the trip and the second since its start (as in §7 and §9) |
+| `pred_site` | the site the predictor expects next; empty = no change expected |
+| `pred_in_s` | in how many seconds |
+| `prob` | optional: the predictor's probability; `--min-prob` ignores rows below a threshold |
+| `pred_edge`, `pred_edge_in_s` | optional: the next edge server and when. Without them, the edge of `pred_site`, only when it differs from the current edge |
+
+Seconds of a predicted trip without a row count as "no change expected". Only trips in the file are scored.
+
+**Rule for every predictor (#76, #78): use the same handover source as the labels.** A predictor's current site,
+and anything it learns from the traces (e.g. the road → site map), must come from the same source as the labels it
+is scored on: Simu5G's `serving_site` for `site_labels.csv`, A3's `a3_serving_site` (`a3_serving.csv`, §10, joined
+on `trip_id` + `time_s`) for `site_labels_a3.csv`. Mixing them breaks the scores: Simu5G switches about 5 s before
+A3, so a Simu5G-based prediction disappears just before the A3 change (road graph on the A3 labels, 3 dB / 0 s:
+97.8 % of moves missed, lead 0; with A3's site: 0 % missed).
+
+### Truth and definitions
+- Truth: the labels of [§9](#9-site-change-labels-ground-truth) (`--labels`, any tag or source). `--moves real`
+  (default) scores the real moves, the answer key; `--moves all` scores every site change, as EXP-005 did.
+- Two levels: **site** (next tower site) and **edge** (next edge server; a site change inside one edge group is not a
+  migration). Edge groups: `--edge-map` CSV `site_id,edge_id`, default one edge server per site.
+- For horizon H (`--horizon`, default 60 s): **seen** = share of seconds with a change within H where the predictor
+  expects one within H; **right** = of those, the right target; **time error** = |predicted − real seconds|;
+  **false alarm** = share of seconds with no change within 2H where the predictor expects one within H; **lead** =
+  per change, the seconds of unbroken right warning before it; **missed** = lead 0; `lead_ge_<L>s` = share of
+  changes warned at least L seconds ahead (`--lead`, default 15 s until decision 0007 gives the preparation time).
+- Train / test: `seed_folds()` holds out whole seeds, every traffic level of a seed together (peak and off-peak share
+  seeds and routes now). Any number of seeds and trips.
+
+### How to reproduce
+```
+python scripts/sim/predict_road_graph.py                                  # road graph, held-out seeds (~10 s)
+python scripts/sim/score_predictions.py --pred results/predictions/road_graph.csv --moves all
+python scripts/sim/predict_road_graph.py --source a3                      # after make_a3_handovers.py
+python scripts/sim/score_predictions.py --pred results/predictions/road_graph_a3.csv --labels data/processed/site_labels_a3.csv
+python -m unittest discover tests
+```
+Output: `results/scores/<predictions name>.csv`, one row per level and group (`--by`, default `traffic`).
+
+### Check: road graph (EXP-005)
+Scored with `--moves all` on the Simu5G labels, the road graph gives exactly EXP-005's numbers: 94.3 % seen, 95.9 %
+right site, time error median 2.1 s (90 % within 8.9 s), 0.3 % false alarms. On the real moves (default): 97.7 % seen,
+98.7 % right, 0 of 192 moves missed, median lead 56 s, 84.4 % warned at least 15 s ahead.
+
+On the A3 labels (3 dB / 0 s, decision 0015 proposed; made for this check, not yet the project's values) with
+`--source a3`: 95.6 % seen, 98.3 % right, time error median 3.2 s, 0 of 178 moves missed, median lead 53 s, 97.2 %
+warned at least 15 s ahead, 3.2 % false alarms.
+
+### Known issues
+- The road graph predictions use road speeds learned on all trips (as in EXP-005); only the road → site map is held
+  out.
+- The edge level without `pred_edge` columns uses the edge of the predicted next *site*: a predictor that expects a
+  move inside the current edge group gives no migration warning, even if a migration comes after it.
+- `missed` = lead 0, so a right prediction that is silent only in the last second before the change counts as missed.
+  Decision 0017 (#81) defines missed as "no preparation made at the new edge" and adds interruption time, wasted
+  preparations and accuracy per migration: follow-up PR.
+- Provisional: 1732 m traces and Simu5G labels until the A3 values (0015) and the 800 m traces exist; re-run then.

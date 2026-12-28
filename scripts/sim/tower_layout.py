@@ -13,6 +13,9 @@ Usage
   python scripts/sim/tower_layout.py --bbox ... --pop-percentile 85      # sensitivity: more small cells
   python scripts/sim/tower_layout.py --bbox ... --macro-isd 1732 --macro-height 30 --macro-power 43 --tag _isd1732
       # macro-only test set (1732 m ISD, 30 m, 43 dBm/sector): writes towers_uniform_isd1732.csv (+ hetnet, unused)
+  python scripts/sim/tower_layout.py --bbox ... --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 \
+      --anchor 6.918915 79.867364 --margin 400
+      # 800 m, one site exactly at Gate 1, and also the sites up to 400 m outside the box (they serve its edge)
 
 Input
   data/raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   (download: docs/data.md section 4)
@@ -54,9 +57,10 @@ COLUMNS = ["cell_id", "site_id", "sector", "type", "scenario", "tech", "lat", "l
 
 
 # ---------------------------------------------------------------- macro layer
-def hex_grid(x0: float, y0: float, x1: float, y1: float, isd: float) -> np.ndarray:
-    """Hexagonal grid of points inside [x0, x1] x [y0, y1], centred on the box, spacing isd."""
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+def hex_grid(x0: float, y0: float, x1: float, y1: float, isd: float, anchor=None) -> np.ndarray:
+    """Hexagonal grid of points inside [x0, x1] x [y0, y1], spacing isd, with one point at anchor (x, y); default:
+    the centre of the box."""
+    cx, cy = anchor if anchor is not None else ((x0 + x1) / 2, (y0 + y1) / 2)
     dy = isd * math.sqrt(3) / 2
     n_rows = int(math.ceil((y1 - y0) / dy)) + 1
     n_cols = int(math.ceil((x1 - x0) / isd)) + 1
@@ -138,7 +142,8 @@ def cells_table(sites: list[dict], to_wgs: Transformer) -> pd.DataFrame:
     return pd.DataFrame(rows)[COLUMNS]
 
 
-def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_area_km2, out: Path, isd: float):
+def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_area_km2, out: Path, isd: float,
+             margin: float = 0.0):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -166,8 +171,9 @@ def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_are
             if len(sel):
                 ax.scatter(sel.lon, sel.lat, c=colour, marker=marker, s=size, edgecolor="white",
                            linewidth=0.6, zorder=3, label=f"{label}: {len(sel)}")
-        ax.set_xlim(west, east)
-        ax.set_ylim(south, north)
+        pad = margin * 1.1 / 111_000  # degrees; shows the sites outside the box
+        ax.set_xlim(west - pad, east + pad)
+        ax.set_ylim(south - pad, north + pad)
         ax.set_aspect(1 / math.cos(math.radians((north + south) / 2)))
         ax.set_title(f"{title}\n{sites.site_id.nunique()} sites, {len(df)} cells", fontsize=11)
         ax.set_xlabel("Longitude")
@@ -188,6 +194,10 @@ def main() -> None:
                     help="macro antenna height, m (0005: 25)")
     ap.add_argument("--macro-power", type=float, default=SITE_TYPES["macro"]["tx_power_dbm"],
                     help="macro transmit power per sector, dBm (0005: 49)")
+    ap.add_argument("--anchor", type=float, nargs=2, metavar=("LAT", "LON"), default=None,
+                    help="put one macro site exactly here, e.g. Gate 1 (default: grid centred on the box)")
+    ap.add_argument("--margin", type=float, default=0.0,
+                    help="also keep macro sites up to this far outside the box, m (default: 0)")
     ap.add_argument("--tag", default="", help="suffix for the output files, e.g. _isd1732 (default: none)")
     ap.add_argument("--pop-cell", type=float, default=250, help="population grid cell size, m (0008: 250)")
     ap.add_argument("--pop-percentile", type=float, default=90, help="hotspot threshold percentile (0008: 90)")
@@ -212,7 +222,9 @@ def main() -> None:
     x0, x1, y0, y1 = max(xsw, xnw), min(xse, xne), max(ysw, yse), min(ynw, yne)
 
     # 1. Macro layer
-    macro_xy = hex_grid(x0, y0, x1, y1, args.macro_isd)
+    anchor = to_utm.transform(args.anchor[1], args.anchor[0]) if args.anchor else None
+    m = args.margin
+    macro_xy = hex_grid(x0 - m, y0 - m, x1 + m, y1 + m, args.macro_isd, anchor)
     rng = np.random.default_rng(args.seed)
     n_4g = int(round(args.share_4g * len(macro_xy)))
     is_4g = np.zeros(len(macro_xy), bool)
@@ -239,14 +251,14 @@ def main() -> None:
     out_u = DATA_PROCESSED / f"towers_uniform{args.tag}.csv"
     hetnet.to_csv(out_h, index=False)
     uniform.to_csv(out_u, index=False)
-    draw_map(args.bbox, people, uniform, hetnet, cell_area_km2, args.map, args.macro_isd)
+    draw_map(args.bbox, people, uniform, hetnet, cell_area_km2, args.map, args.macro_isd, args.margin)
 
     # Summary (copy into docs/data.md and decision 0008)
     area_km2 = (x1 - x0) * (y1 - y0) / 1e6
     nn = [np.sort(np.hypot(*(macro_xy - p).T))[1] for p in macro_xy]
     print(f"Box: {(x1 - x0):,.0f} m x {(y1 - y0):,.0f} m = {area_km2:.1f} km2   people: {people.sum():,.0f}")
     print(f"Macro (UMa): {len(macro)} sites ({n_4g} 4G only), {len(uniform)} cells; "
-          f"density {len(macro) / area_km2:.1f} sites/km2; nearest neighbour {np.median(nn):.0f} m")
+          f"density {len(macro) / ((x1 - x0 + 2 * m) * (y1 - y0 + 2 * m) / 1e6):.1f} sites/km2; nearest neighbour {np.median(nn):.0f} m")
     print(f"Hotspots: {n_hot} of {people.size} cells >= P{args.pop_percentile:g} "
           f"({threshold:,.0f} people/km2)")
     print(f"Small (UMi): {len(small)} sites placed, {n_skipped} hotspot cells skipped by the spacing rules")

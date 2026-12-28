@@ -17,13 +17,15 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Accepted | 2026-12-10 |
-| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted | 2026-12-10 |
+| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted (seeds extended by 0016) | 2026-12-10 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
-| [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
+| [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Layout replaced by 0016; radio values stay | 2026-12-19 |
 | [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
-| [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Proposed | 2026-12-26 |
+| [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Accepted (values provisional) | 2026-12-28 |
+| [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
+| [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 
 ---
 
@@ -445,7 +447,7 @@ changing the method.
 
 ## 0009 — Ambulance trip values
 
-- **Status:** Accepted
+- **Status:** Accepted; seeds extended by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed)
 - **Date:** 2026-12-09 (proposed); accepted 2026-12-10
 - **Decided by:** team (proposed by Dilumi26)
 
@@ -719,7 +721,7 @@ SINR** and look up one error rate (link-to-system mapping).
 
 ## 0013 — Working network: macro only, 1732 m grid (5G-LENA urban set)
 
-- **Status:** Proposed (waiting for the supervisor's approval)
+- **Status:** Layout replaced by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed); the radio values stay
 - **Date:** 2026-12-19
 - **Decided by:** RidmalChamod, on the supervisor's suggestion (parameter set); values and test by Claude Code on request
 
@@ -865,9 +867,11 @@ Task 5 (#44) becomes:
 
 ## 0015 — A3 handover values and the handover "truth" for Phase 2
 
-- **Status:** Proposed
-- **Date:** 2026-12-26
-- **Decided by:** team, at the Phase 2 design session (#63) (proposed by Dilumi26)
+- **Status:** Accepted; the values are **provisional** until checked on the 180 trips at 800 m (fallback rule below)
+- **Date:** 2026-12-28 (proposed 2026-12-26)
+- **Decided by:** team, at the Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)):
+  RidmalChamod, Dilumi26, samadhiniperera (proposed by Dilumi26). Metrics and baselines of the same session:
+  [0017](#0017--metrics-and-baselines-for-the-decision-layer).
 
 ### Context
 Simu5G's own handover rule (best beacon SINR + SINR ÷ 10, no time-to-trigger) gives 51 % ping-pong handovers
@@ -920,20 +924,22 @@ Evidence from [EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-seve
    step is 100 ms (v3 does not say).
 3. 2 s or more: later still, with no further gain (EXP-006).
 
-### Decision (proposed)
+### Decision
 | Value | Choice | Source / reason |
 |---|---|---|
 | Handover truth | **A3**, for the labels and all scoring; Simu5G's handovers kept as a comparison (`--source simu5g`) | EXP-006 |
 | `hysteresis_db` | **3** | v3; top of TR 36.839 |
 | `offset_db` | **0** | the margin is the hysteresis alone, as in v3 |
-| `ttt_s` | **0** (fallback: 1, if the new layout brings ping-pong back) | 40–480 ms is below one 1 s sample; EXP-006: 0 and 1 s give the same moves |
+| `ttt_s` | **0** (fallback: 1, by the rule below) | 40–480 ms is below one 1 s sample; EXP-006: 0 and 1 s give the same moves |
 | `ping_pong_s` | **10** | EXP-004, data.md §7 and §9 |
 | Real move | site visits under 10 s ignored (`MIN_VISIT_S`) | data.md §9; with A3 3 dB every site change is a real move |
 | Measurement | beacon SINR of every cell | RSRP is not in the traces (data.md §10) |
+| **Fallback rule** | if **5 % or more** of the handovers are ping-pong on the 180 trips at 800 m, use **3 dB / 1 s** | #63; the 5 % limit is our own choice, fixed before the 800 m results are known (also in 0017) |
+| **Migration** | an A3 site change where the edge server also changes | #63; edge groups from [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (11 at 800 m) |
 
-Not decided here (also for #63): the metrics and the baselines. Edge servers are no longer open: the supervisor
-chose one edge server per group of sites (11 at the 800 m working layout); this changes which site changes are
-migrations, not the handovers decided here.
+Not decided here: the metrics and the baselines ([0017](#0017--metrics-and-baselines-for-the-decision-layer)) and the
+layout and edge groups ([0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)). The edge groups
+change which site changes are migrations, not the handovers decided here.
 
 ### Consequences
 - `configs/a3.json` gets these values; then `make_a3_handovers.py` writes `data/processed/a3/` and
@@ -943,10 +949,158 @@ migrations, not the handovers decided here.
 - A3 moves about 5 s after Simu5G; the timing the decision layer must beat comes from A3, not from Simu5G.
 - Thesis: state that A3 is replayed offline on 1 s beacon SINR (no L3 filter, whole-second time-to-trigger), not run
   inside Simu5G.
-- Provisional with the layout: the supervisor lets us choose a practical gNB layout; the working choice is 800 m
-  (38 sites / 114 cells, 1000 m as the fallback). Re-check on the new layout with `compare_a3_simu5g.py`, for the
-  **time-to-trigger as well as the margin**: if 3 dB / 0 s brings ping-pong back, use **3 dB / 1 s** (the fallback).
-- Proposed for the meeting: agree 0015 as provisional now, and confirm the values once the new traces exist.
+- Provisional with the layout: the working layout is 800 m (0016; 38 sites / 114 cells, 1000 m as the fallback).
+  When its first 180 trips exist, re-check with `compare_a3_simu5g.py`, for the **time-to-trigger as well as the
+  margin**, and apply the fallback rule: 5 % or more ping-pong handovers at 3 dB / 0 s → **3 dB / 1 s**. Record the
+  result in EXP-006 (or a new experiment) and confirm the values here.
+- Labels at 800 m: `make_site_labels.py --source a3 --edge-map data/processed/edge_groups_isd800.csv` marks the
+  migrations by the definition above.
+
+---
+
+## 0016 — Working layout: 800 m grid, 11 edge servers, more distinct trips
+
+- **Status:** Proposed (chosen by RidmalChamod 2026-12-28 on the supervisor's guidance; for team review)
+- **Date:** 2026-12-28
+- **Decided by:** RidmalChamod; comparison and tests by Claude Code on request. Replaces the layout of
+  [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) (its radio values stay) and extends the
+  seeds of [0009](#0009--ambulance-trip-values). (0015 is the A3 record.)
+
+### Context
+The supervisor answered 0013 (via RidmalChamod): the layout does not have to follow a published spacing. Choose a
+practical number of cells and edge servers that Simu5G can run and that gives a good, testable data set, and explain
+why. One edge server serves a **group of sites**, not one site.
+
+The 1732 m network is weak for this: 7 sites, about one real site change per trip, 33 of 180 trips without one
+([EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)). The trips are weak too:
+peak and off-peak use the same seeds (1–3), so the 180 trips have only **90 different pickups**, each driven twice.
+
+What we looked for: 2–4 site changes per trip, few trips without any, enough time on each site to prepare, little
+ping-pong with A3, several possible next sites and edge servers, and a run time of a few nights.
+
+### Options considered
+Estimates from a fast Python radio model on the 180 task 4 trips, **not Simu5G** (A3 2 dB / 1 s; fitted to the 1732 m
+traces only: 403 handovers vs 381 in Simu5G, 1.07 vs 1.03 site changes per trip). Cell and edge counts are those of
+the first sweep; the final 800 m layout has 38 sites / 114 cells.
+
+| Spacing | Cells | Site changes per trip | Trips without one | Time on a site (median) | Edge servers | Migrations per trip |
+|---|---|---|---|---|---|---|
+| 600 m | 180 | 3.8 | 2 | 34 s | 16 | 2.8 |
+| 700 m | 153 | 3.5 | 6 | 35 s | 13 | 2.8 |
+| **800 m** | 123 | 2.9 | 6 | 44 s | 11 | 2.4 |
+| 900 m | 111 | 2.6 | 6 | 44 s | 9 | 2.2 |
+| 1000 m | 102 | 2.4 | 8 | 47 s | 7 | 1.8 |
+| 1732 m | 21 | 1.2 | 39 | 43 s | 4 | 1.1 |
+
+- **700 m or less:** more events, but less time to prepare and longer runs (run time grows with the number of cells).
+- **1000 m:** faster and more time to prepare, but fewer events and only 7 edge servers. A close second: the
+  **fallback**.
+- **A larger area than 4 × 4 km:** no gain. The same number of events needs about the same number of cells, and the
+  map, trips and road graph would have to be rebuilt.
+
+### Decision
+| Value | Choice | Reason |
+|---|---|---|
+| Area | 4 × 4 km around the hospital (as 0003) | see above |
+| Sites | hexagonal grid, **800 m**, one site exactly at Gate 1; sites up to 400 m outside the box kept: **38 sites / 114 cells** | table above; the margin gives the roads at the edge of the box a site on both sides |
+| Radio values | as 0013 (config `Isd800` extends `Paper1732`) | only the layout changes |
+| Edge servers | **11**: the hospital site alone (`E-H`) and 10 groups of 3–4 neighbouring sites | supervisor: one per group; 9 and 13 were also tried, 11 gave the most migrations in the model |
+| Trips, batch 1 | off-peak seeds 1–3, peak seeds **4–6**: 180 trips, 180 different pickups | same run time as before, twice the pickups |
+| Trips, batch 2 | off-peak seeds 7–9, peak seeds 10–12: 360 trips in total | in the model, next-site accuracy grows little after ~360 trips |
+| Training / test split | by whole seed, never by traffic level | no pickup in both sets |
+
+**Realism:** OpenCelliD has about 86 LTE sites of all operators in the box (roughly 460 m apart); one operator has
+fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m. Positions stay synthetic.
+
+### Test
+[EXP-008](experiments.md#exp-008--800-m-layout-one-trip-test): one trip, 3 random seeds. Signal, loss and delay as at
+1732 m; 8 site changes and 3 migrations instead of 1 site change; **no ping-pong with A3** at 2–3 dB, 0–1 s.
+
+### Consequences
+- **Provisional until batch 1 is checked:** the test is one route. If the 180 trips show ping-pong with A3, first try
+  a time-to-trigger of 1 s (0015), then 1000 m.
+- Traces go to `data/processed/traces_isd800/`; the 1732 m traces stay for development and comparison.
+- Phase 2 is run again on the new traces: road → cell map, A3 replay, labels with `--edge-map
+  data/processed/edge_groups_isd800.csv`, EXP-006 (#68).
+- 0013's open questions 1 and 2 are answered. Question 3 (moving the agent because of edge load) stays open, and so
+  does its 500 m final check.
+- Thesis: the layout is chosen for testing, with the reasons above; it is not a copy of a real network.
+
+---
+
+## 0017 — Metrics and baselines for the decision layer
+
+- **Status:** Accepted
+- **Date:** 2026-12-28
+- **Decided by:** team, Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): RidmalChamod,
+  Dilumi26, samadhiniperera; proposals by Claude Code on request
+
+### Context
+Every later method (HMM, LinUCB, the agents) must be scored the same way and against the same simple methods. The
+session answered five questions. The first three belong to record 0015 (A3 values, PR #72):
+
+| Question | Answer |
+|---|---|
+| 1. Handover truth | A3, replayed on the recorded signals; Simu5G's own handovers only for comparison |
+| 2. A3 values | 3 dB / 0 s, **provisional**: if 5 % or more of the handovers are ping-pong on the 180 trips at 800 m, use 3 dB / 1 s |
+| 3. Time-to-trigger under 1 s | treated as 0 s (one trace row per second); a stated limitation |
+| 4. Metrics | below |
+| 5. Baselines | below |
+
+The 5 % limit is our own choice, fixed before the 800 m results are known.
+
+### Options considered
+- **Metrics:** v3 lists nine ([v3.md](architecture/v3.md), Evaluation). We keep the ones that apply to every method; the
+  others (agent resolution time, reasoning steps, bandit learning curve, edge execution ratio) belong to the phases
+  that build those parts.
+- **Baselines:** the v3 list (A–F) or the presentation list (A–E). The v3 list is chosen: it is documented and covers
+  route, signal and load. The A3 trend and a perfect-prediction reference are added.
+
+### Decision: metrics
+A **migration** is an A3 site change where the edge server also changes (edge groups:
+[0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)). All metrics are measured on migrations;
+site changes are a second result.
+
+| # | Metric | Formula | Better |
+|---|---|---|---|
+| 1 | **Interruption time** (main) | per migration: max(0, preparation time − lead time) + switch time; summed per trip | lower |
+| 2 | **Wasted preparations** (main) | preparations not used within 60 s ÷ all preparations | lower |
+| 3 | Prediction accuracy | migrations with the right edge server predicted ÷ all migrations | higher |
+| 4 | Missed migrations | migrations with no preparation at the new edge server ÷ all migrations | lower |
+| 5 | Lead time | time of the edge change − time the preparation started (0 if none) | at least the preparation time |
+
+- **1 and 2 are always reported together:** preparing every edge server all the time gives almost no interruption but a
+  lot of waste.
+- **60 s:** the prediction horizon of [EXP-005](experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower).
+- **Preparation and switch time** are not measured yet ([0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)).
+  Until then, results are given for preparation times of 5, 10, 20 and 30 s: test values, not measurements.
+- Trips without a migration stay in: they show unnecessary preparations.
+- **3 and 4 measure different steps:** 3 is the prediction, 4 is what was really prepared. For a predictor that prepares
+  everything it predicts, 4 = 1 − 3; they differ once the decision layer can choose not to prepare.
+
+### Decision: baselines
+| # | Baseline | v3 | Next edge server is the one of … | Needs |
+|---|---|---|---|---|
+| B0 | A3 only | C | none: prepares only when the handover happens (lead time 0) | traces |
+| B1 | Nearest tower | A | the closest other tower | traces |
+| B2 | Strongest signal | B | the strongest other tower | traces |
+| B3 | A3 trend | new | the tower closest to passing the A3 margin | traces |
+| B4 | Road graph | E | the next tower on the planned route (EXP-005) | traces, road graph |
+| B5 | Signal + load | D | a tower with good signal and low edge load | simulated edge load |
+| B6 | Joint score | F | the best fixed mix of route, signal and load | simulated edge load |
+
+**Reference, not a baseline:** perfect prediction (knows the labels), the best possible score.
+
+Rules: the same trips, truth and metrics for every method; no preparation when the predicted tower is on the current
+edge server; values are tuned on the training seeds only.
+
+### Consequences
+- **B4 is the one to beat:** at 1732 m it names the right next site 96 % of the time (EXP-005). If the HMM is not better,
+  that is a result and is reported.
+- B0–B4 are Phase 2 task 5 (#67) and Phase 3 task 5a (#78); B5–B6 wait for simulated edge load (Phases 4–5).
+- The scoring tool (#75) scores predictions per second (seen, right, time error, false alarms) and lead per change. It
+  still needs metrics 1 and 2 and accuracy per migration.
+- Architecture open question 4 is answered. Video-call continuity (question 8) stays open.
 
 ---
 
