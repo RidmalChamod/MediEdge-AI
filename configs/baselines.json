@@ -1,0 +1,7 @@
+{
+  "_note": "Values of the simple baselines (src/mediedge/baselines.py, decision 0017 B0-B3; #67, #78). The A3 margin and time-to-trigger come from configs/a3.json. Keys starting with '_' are ignored.",
+  "_trend_windows_s": "B3 candidates: seconds of signal the trend is fitted on. scripts/sim/predict_baselines.py picks one per held-out seed, on the training seeds only.",
+  "trend_windows_s": [5, 10, 15, 20, 30, 45, 60, 90],
+  "_trend_max_s": "B3 gives no prediction if the margin is further away than this (same look-ahead as the road graph, EXP-005: 2 x 60 s).",
+  "trend_max_s": 120
+}
