@@ -24,6 +24,7 @@ processed/road_speeds.csv                scripts/sim/make_road_speeds.py (docs/d
 processed/road_cells.csv                 scripts/sim/make_road_cells.py (docs/data.md section 8)
 processed/site_labels.csv                scripts/sim/make_site_labels.py (docs/data.md section 9)
 processed/site_labels_trips.csv          scripts/sim/make_site_labels.py (docs/data.md section 9)
+processed/site_labels_a3.csv, site_labels_trips_a3.csv   make_site_labels.py --source a3 (section 9, the answer key)
 processed/a3/a3_serving.csv, a3_events.csv   scripts/sim/make_a3_handovers.py (docs/data.md section 10)
 ```
 
