@@ -74,6 +74,12 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Task 4: A3 answer key made (`Dilumi26`, #66)
+- `make_a3_handovers.py` with the values of [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)
+  (3 dB / 0 s), then `make_site_labels.py --source a3`: 178 real moves (0.99 per trip), 0 ping-pong, 35 trips without
+  a move, as EXP-006. `site_labels_a3.csv` is the answer key ([data.md §9](../data.md#9-site-change-labels-ground-truth));
+  the road graph (B4) on it: 98.3 % right site, 0 moves missed, median lead 53 s. The 800 m labels follow with #80.
+
 ### 2026-12-28 — Decision 0015 accepted, values provisional (`Dilumi26`, PR #72)
 - After #63: [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) Accepted. A3
   3 dB / 0 s; fallback 3 dB / 1 s if 5 % or more of the handovers are ping-pong on the 180 trips at 800 m; a

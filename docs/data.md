@@ -592,6 +592,9 @@ python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --t
 | `migration` | 1 = real move to another edge server: the agent must be ready there |
 | `source` | handover source: `simu5g` or `a3` |
 
+**`data/processed/site_labels_a3.csv`**, **`site_labels_trips_a3.csv`**: the same columns with source `a3`, the
+**answer key** (decision 0015: A3 3 dB / 0 s, `configs/a3.json`). The `simu5g` files stay for comparison.
+
 **`data/processed/site_labels_trips.csv`**: one row per trip (all 180, also the trips without a change).
 
 | Column | Meaning |
@@ -609,13 +612,21 @@ python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --t
 - Same totals as [EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)
   (402 site changes; 31 / 77 / 10 / 62 trips with 0 / 1 / 2 / 3+; 192 real, 33 trips on one site).
 
+### Result (source `a3`, the answer key, 2026-12-28)
+`python scripts/sim/make_a3_handovers.py` then `python scripts/sim/make_site_labels.py --source a3` (values of
+`configs/a3.json`, decision 0015): 178 site changes (0 ping-pong), **178 real moves (0.99 per trip)**, 178 migrations
+(one edge server per site); 35 trips without a real move. Off-peak 89 / 89, peak 89 / 89. Real moves per trip:
+0 in 35 trips, 1 in 119, 2 in 21, 3 in 3, 4 in 2. Same as the 3 dB / 0 s row of
+[EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values).
+
 ### Known issues
-- Provisional: based on the Paper1732 network (decision 0013). The supervisor asked for more inter-site distances
-  (e.g. 600 m, 700 m); the script reads the sites from the traces, so each layout only needs its traces and a run
-  with `--traces` and `--tag`.
-- Simu5G's handover rule gives many ping-pongs (EXP-004); which source is the truth (Simu5G, A3 or both) is decided
-  in task 1 (#63).
-- The 10 s limit for a real move is the trace's ping-pong window; task 1 may change it (`MIN_VISIT_S`).
+- Provisional: based on the 1732 m network. The working layout is now 800 m
+  ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)); the script reads the
+  sites from the traces, so it only needs its traces and a run with `--traces`, `--tag` and `--edge-map
+  data/processed/edge_groups_isd800.csv` (Phase 3 task 6, #80).
+- The truth is A3 (decision 0015); the A3 values are provisional until checked on the 800 m trips (5 % ping-pong
+  rule). Simu5G's labels stay for comparison.
+- The 10 s limit for a real move is the trace's ping-pong window (`MIN_VISIT_S`, kept in 0015).
 - 1 s traces: a change is timed to the second.
 
 ---
@@ -649,9 +660,10 @@ python scripts/sim/make_a3_handovers.py --cells data/processed/towers_<tag>.csv 
 `cell_id` and `site_id`. `--config` takes another A3 values file. The traces and the cell file must come from the same
 layout: the script stops if a trace has a cell that is not in the cell file.
 
-### Output
-Not made yet (values open, #63). **`data/processed/a3/a3_serving.csv`**: one row per trace row; join to the traces
-on `trip_id` + `time_s`.
+### Output (in git)
+Made 2026-12-28 with the values of decision 0015 (3 dB / 0 s): 372 handovers, 178 site changes, 0 ping-pong; A3's
+serving cell = Simu5G's in 95.7 % of rows. **`data/processed/a3/a3_serving.csv`** (1.4 MB): one row per trace row;
+join to the traces on `trip_id` + `time_s`.
 
 | Column | Meaning |
 |---|---|
@@ -730,8 +742,7 @@ Scored with `--moves all` on the Simu5G labels, the road graph gives exactly EXP
 right site, time error median 2.1 s (90 % within 8.9 s), 0.3 % false alarms. On the real moves (default): 97.7 % seen,
 98.7 % right, 0 of 192 moves missed, median lead 56 s, 84.4 % warned at least 15 s ahead.
 
-On the A3 labels (3 dB / 0 s, decision 0015 proposed; made for this check, not yet the project's values) with
-`--source a3`: 95.6 % seen, 98.3 % right, time error median 3.2 s, 0 of 178 moves missed, median lead 53 s, 97.2 %
+On the A3 labels (the answer key, 3 dB / 0 s, decision 0015) with `--source a3`, B4 of decision 0017: 95.6 % seen, 98.3 % right, time error median 3.2 s, 0 of 178 moves missed, median lead 53 s, 97.2 %
 warned at least 15 s ahead, 3.2 % false alarms.
 
 ### Known issues
