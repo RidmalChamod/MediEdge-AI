@@ -108,6 +108,15 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Task 5a: baselines B0–B4 (`samadhiniperera`, #78, with Phase 2 task 5 #67)
+- `predict_baselines.py` (B0–B3) and `score_baselines.py` (one table, also for other predictors with `--pred`); results in
+  [EXP-009](../experiments.md#exp-009--simple-baselines-b0b4-on-the-a3-labels), how to run in
+  [data.md §11](../data.md#11-next-site-predictions-and-scores).
+- For the HMM (#76): most of B4's wasted preparations come from predictions of 5 s or less.
+- The 0017 metrics (planned as a follow-up of task 2) are in `src/mediedge/preparations.py`.
+- B3 is built on the signal trend, because the tower closest to the margin at one second is the same as B2: to confirm in
+  the review.
+
 ### 2026-12-28 — Plan agreed, phase started (PR #73)
 - Team agreed the plan; HMM (task 3, #76) moved to `Dilumi26`, `RidmalChamod` keeps task 6 and the 800 m simulations.
 - A3 values, metrics, baselines, layout and edge groups decided (0015, 0016, 0017); task 4 also gives dwell time per
