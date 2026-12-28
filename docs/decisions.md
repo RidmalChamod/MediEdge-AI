@@ -970,13 +970,23 @@ site changes are a second result.
 | # | Metric | Formula | Better |
 |---|---|---|---|
 | 1 | **Interruption time** (main) | per migration: max(0, preparation time − lead time) + switch time; summed per trip | lower |
-| 2 | **Wasted preparations** (main) | preparations not used within 60 s ÷ all preparations | lower |
+| 2 | **Wasted preparations** (main) | preparations not used in time (rule below) ÷ all preparations | lower |
 | 3 | Prediction accuracy | migrations with the right edge server predicted ÷ all migrations | higher |
 | 4 | Missed migrations | migrations with no preparation at the new edge server ÷ all migrations | lower |
 | 5 | Lead time | time of the edge change − time the preparation started (0 if none) | at least the preparation time |
 
 - **1 and 2 are always reported together:** preparing every edge server all the time gives almost no interruption but a
   lot of waste.
+- **When a prediction counts as a preparation** (agreed by the team 2026-12-28, PR #81; for predictors without a
+  decision layer of their own):
+  - It starts the first second a different edge server is predicted within 60 s. If the method gives a probability,
+    only at 0.60 or higher (v3's PREPARE level).
+  - Repeated predictions of the same edge server are one preparation.
+  - It is used if the ambulance moves to that edge server, and wasted if that has not happened 60 s after the last
+    second it was predicted. (Counted from the last second, so a right prediction made 60 s ahead is not wasted when
+    the ambulance arrives a little late.)
+- Migrations to the hospital's edge server (`E-H`) are also reported separately: almost every trip ends there, so they
+  are easy to predict.
 - **60 s:** the prediction horizon of [EXP-005](experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower).
 - **Preparation and switch time** are not measured yet ([0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)).
   Until then, results are given for preparation times of 5, 10, 20 and 30 s: test values, not measurements.
