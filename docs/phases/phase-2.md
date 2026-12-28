@@ -76,6 +76,11 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Decision 0015 review changes (`Dilumi26`, PR #72)
+- From `RidmalChamod`'s review: edge servers removed from "not decided" (supervisor: one per group of sites, 11 at
+  800 m); 0015 now re-checks the time-to-trigger as well as the margin on the new layout (800 m, 1000 m fallback),
+  with 3 dB / 1 s as the fallback; EXP-006 now marks 3 dB / 0 s, matching 0015.
+
 ### 2026-12-26 — Decision 0015 proposed: A3 values and handover truth (`Dilumi26`, for #63)
 - [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) (Proposed): A3 as the truth,
   3 dB hysteresis, 0 dB offset, time-to-trigger 0 s (alternative 1 s), ping-pong 10 s; evidence EXP-006 (0 s rows for

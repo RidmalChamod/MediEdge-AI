@@ -914,7 +914,8 @@ Evidence from [EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-seve
 
 **Time-to-trigger**
 1. **0 s:** hand over at the first 1 s sample where the condition holds. Closest to 3GPP's 40–480 ms, which is
-   shorter than one trace sample.
+   shorter than one trace sample. − One sample above the margin is enough: fine at 1732 m (no ping-pong in
+   EXP-006), but a denser layout spends more time near cell edges, so ping-pong could come back.
 2. 1 s: the condition must hold in two samples in a row; 1 s later, the same moves. Closer to v3's "10 steps" if a
    step is 100 ms (v3 does not say).
 3. 2 s or more: later still, with no further gain (EXP-006).
@@ -925,13 +926,14 @@ Evidence from [EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-seve
 | Handover truth | **A3**, for the labels and all scoring; Simu5G's handovers kept as a comparison (`--source simu5g`) | EXP-006 |
 | `hysteresis_db` | **3** | v3; top of TR 36.839 |
 | `offset_db` | **0** | the margin is the hysteresis alone, as in v3 |
-| `ttt_s` | **0** (alternative for the meeting: 1) | 40–480 ms is below one 1 s sample; EXP-006: 0 and 1 s give the same moves |
+| `ttt_s` | **0** (fallback: 1, if the new layout brings ping-pong back) | 40–480 ms is below one 1 s sample; EXP-006: 0 and 1 s give the same moves |
 | `ping_pong_s` | **10** | EXP-004, data.md §7 and §9 |
 | Real move | site visits under 10 s ignored (`MIN_VISIT_S`) | data.md §9; with A3 3 dB every site change is a real move |
 | Measurement | beacon SINR of every cell | RSRP is not in the traces (data.md §10) |
 
-Not decided here (also for #63): the metrics, the baselines, and one edge server per site or per group of sites
-(0013 open question 2).
+Not decided here (also for #63): the metrics and the baselines. Edge servers are no longer open: the supervisor
+chose one edge server per group of sites (11 at the 800 m working layout); this changes which site changes are
+migrations, not the handovers decided here.
 
 ### Consequences
 - `configs/a3.json` gets these values; then `make_a3_handovers.py` writes `data/processed/a3/` and
@@ -941,8 +943,10 @@ Not decided here (also for #63): the metrics, the baselines, and one edge server
 - A3 moves about 5 s after Simu5G; the timing the decision layer must beat comes from A3, not from Simu5G.
 - Thesis: state that A3 is replayed offline on 1 s beacon SINR (no L3 filter, whole-second time-to-trigger), not run
   inside Simu5G.
-- Provisional with 0013: for the other inter-site distances the supervisor asked for (e.g. 600 m, 700 m), rerun
-  `compare_a3_simu5g.py` and check that 3 dB still removes the ping-pong before reusing these values.
+- Provisional with the layout: the supervisor lets us choose a practical gNB layout; the working choice is 800 m
+  (38 sites / 114 cells, 1000 m as the fallback). Re-check on the new layout with `compare_a3_simu5g.py`, for the
+  **time-to-trigger as well as the margin**: if 3 dB / 0 s brings ping-pong back, use **3 dB / 1 s** (the fallback).
+- Proposed for the meeting: agree 0015 as provisional now, and confirm the values once the new traces exist.
 
 ---
 

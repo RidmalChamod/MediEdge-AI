@@ -381,8 +381,9 @@ Example (offpeak-s1 amb01, real handover M03 → M04 at trip second 147): predic
 | **Git commit** | branch `exp/65-a3-vs-simu5g` on `75ffc3a` |
 | **Architecture version** | v3.2 proposed + decisions 0001, 0003–0014 (0013 Proposed) |
 
-**Provisional:** the traces are from the 1732 m network (decision 0013, waiting for the supervisor) and the A3
-values are not chosen yet (#63). Rerun for every new layout.
+**Provisional:** the traces are from the 1732 m network; the working layout is now 800 m (1000 m fallback), and the
+A3 values are proposed in [decision 0015](decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)
+(3 dB / 0 s, fallback 3 dB / 1 s), not yet agreed (#63). Rerun for every new layout.
 
 ### Question
 How do the handovers change when the 3GPP A3 rule (margin + time-to-trigger) replaces Simu5G's own rule (best SINR
@@ -396,7 +397,8 @@ session (#63)?
   Simu5G's first serving cell. Candidates (offset 0 dB): hysteresis 0, 1, 2, 3, 4, 5 dB; time-to-trigger 1 s
   (also 0 s for 0, 2 and 3 dB; 2 s for 3 dB). Ping-pong window 10 s.
 - Site changes and real moves: the label rules of [data.md §9](data.md#9-site-change-labels-ground-truth) (site visits
-  under 10 s ignored), the same for both rules. One edge server per site.
+  under 10 s ignored), the same for both rules. One edge server per site (the supervisor now wants one per group of
+  sites; that changes the migrations, not the handovers compared here).
 - Matched real moves: an A3 real move with the same trip, from site and to site as a Simu5G real move (nearest in
   time); "A3 later by" is the median time difference A3 − Simu5G.
 - Command: `python scripts/sim/compare_a3_simu5g.py` (about 1 min; the 0 s rows for 2 and 3 dB added 2026-12-26). Output: `results/exp006/a3_vs_simu5g.csv` (not in git).
@@ -411,8 +413,8 @@ All 180 trips:
 | A3 1 dB / 1 s | 406 | 207 | 6 | 204 (1.13) | 33 | 97.0 % | 2 s |
 | A3 2 dB / 0 s | 381 | 186 | 0 | 186 (1.03) | 33 | 96.8 % | 3 s |
 | A3 2 dB / 1 s | 381 | 186 | 0 | 186 (1.03) | 33 | 96.1 % | 4 s |
-| A3 3 dB / 0 s | 372 | 178 | 0 | 178 (0.99) | 35 | 95.7 % | 5 s |
-| **A3 3 dB / 1 s** | 372 | 178 | 0 | 178 (0.99) | 35 | 94.7 % | 6 s |
+| **A3 3 dB / 0 s** | 372 | 178 | 0 | 178 (0.99) | 35 | 95.7 % | 5 s |
+| A3 3 dB / 1 s | 372 | 178 | 0 | 178 (0.99) | 35 | 94.7 % | 6 s |
 | A3 3 dB / 2 s | 373 | 178 | 0 | 178 (0.99) | 35 | 93.6 % | 7 s |
 | A3 4 dB / 1 s | 359 | 167 | 0 | 167 (0.93) | 36 | 93.2 % | 8 s |
 | A3 5 dB / 1 s | 355 | 167 | 0 | 167 (0.93) | 36 | 91.8 % | 9 s |
@@ -433,9 +435,10 @@ moves, only later.
    time-to-trigger hardly matters (3 dB: 0 s → 1 s → 2 s adds 1 s each; 2 and 3 dB give no ping-pong even with
    0 s), because the traces have one value per second.
 4. **Peak and off-peak hardly differ.**
-5. For the design session (#63): 2 or 3 dB with 1 s time-to-trigger both give no ping-pong; 3 dB matches the v3
-   design and the top of the 3GPP range (TR 36.839: −1 … 3 dB). The chosen row becomes the A3 labels
-   (`make_site_labels.py --source a3`).
+5. For the design session (#63): 2 or 3 dB give no ping-pong with 0 s or 1 s time-to-trigger; 3 dB matches the v3
+   design and the top of the 3GPP range (TR 36.839: −1 … 3 dB). Decision 0015 proposes **3 dB / 0 s** (in bold
+   above), with 3 dB / 1 s as the fallback if a denser layout brings ping-pong back. The chosen row becomes the A3
+   labels (`make_site_labels.py --source a3`).
 
 ---
 
