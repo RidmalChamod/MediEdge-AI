@@ -19,6 +19,7 @@ Starts being used from the phases that produce results.
 | [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 667 handovers, 402 site changes (1.07 real ones per trip), 51 % ping-pong; 99.84 % packets |
 | [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
 | [EXP-006](#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) | A3 handovers vs Simu5G's, for several A3 values | 2 | 2026-12-26 | Provisional. A3 ≥ 2 dB: no ping-pong (402 → 178–186 site changes), same ~1 real move per trip, about 2 s later per dB; peak ≈ off-peak |
+| [EXP-008](#exp-008--800-m-layout-one-trip-test) | 800 m layout: one-trip test | 1 | 2026-12-28 | Signal, loss and delay as at 1732 m; 8 site changes and 3 migrations instead of 1 site change; no ping-pong with A3 (one route only) |
 
 ---
 
@@ -433,6 +434,64 @@ moves, only later.
 5. For the design session (#63): 2 or 3 dB with 1 s time-to-trigger both give no ping-pong; 3 dB matches the v3
    design and the top of the 3GPP range (TR 36.839: −1 … 3 dB). The chosen row becomes the A3 labels
    (`make_site_labels.py --source a3`).
+
+---
+
+## EXP-008 — 800 m layout: one-trip test
+
+| | |
+|---|---|
+| **Date** | 2026-12-28 |
+| **Who** | RidmalChamod (run and analysis by Claude Code on request) |
+| **Phase** | 1 (layout), for Phase 2 task 6 (#68) |
+| **Git commit** | `049d882` (branch `sim/layout-800`) |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0014, 0016 Proposed |
+
+(EXP-007 is reserved for the Phase 3 validation.)
+
+### Question
+Does the 800 m layout of [0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) run in
+Simu5G, with good signal, more tower-site changes than 1732 m and no ping-pong under A3?
+
+### Setup
+The trip of EXP-002 / EXP-003 (one ambulance, NW corner → Gate 1, 545 s). Config `Isd800`: 38 sites / 114 cells, radio
+values of 0013. Three random seeds in parallel (`-r 0,1,2 --repeat=3`). A3 replayed on the beacon SINR
+(`src/mediedge/a3.py`), migrations with `edge_groups_isd800.csv`. Raw results: WSL `~/results/isd800-test/` (not in git).
+
+### Results
+| | 800 m (3 seeds) | 1732 m (EXP-003, seed 0) |
+|---|---|---|
+| Data SINR median / worst 5 % | 11.2–12.4 / −9.8 … −16.1 dB | 11.0 / −10.9 dB |
+| Packets lost: sent minus received / Simu5G `cbrFrameLoss` | 0.08–0.10 % / 0.28–0.30 % | 0.22 % |
+| Delay median / p99 / max | 5–6 ms / 17–18 ms / 41–275 ms | 5 ms / 17 ms / 1.0 s |
+| Load (RBs in use) | 25.0 of 52 (48 %) | 48 % |
+| Memory per run | ~250 MB | not recorded |
+
+| Rule (800 m) | Handovers | Site changes | Ping-pong handovers | Real moves | Migrations |
+|---|---|---|---|---|---|
+| Simu5G | 13 / 12 / 11 | 11 / 11 / 9 | 5 / 5 / 0 | 7 | 3 |
+| A3 2 or 3 dB, 0 or 1 s (all four) | 9 | 8 | **0** | 7 | 3 |
+
+(Three values = seeds 0 / 1 / 2; one value = the same for all three.) Migrations: `E-01 → E-02 → E-04 → E-H`, ending
+on the hospital's own edge server. At 1732 m the same trip had 4 handovers and 1 site change.
+
+**Run time.** The three test runs took about 2 h each, but the laptop was also running other Docker containers and slowed
+down to half speed. Timed again with Docker empty, on 45 s copies of the six trace runs (Windows power mode Balanced):
+
+| Runs in parallel | Simulated seconds per second, each run | Estimate for the first 180 trips (six runs of 2,468–2,730 s) |
+|---|---|---|
+| 3 | 0.154 | ~10 h (3 + 3) |
+| **6** | **0.112** | **~7 h** |
+
+The speed did not drop during the 7 min of the second test, but a whole night can be slower (heat): plan for 7–12 h.
+These short runs also checked the new run folders and `export_traces.py --isd 800` (beacon SINR of all 114 cells).
+
+### Conclusion
+1. **800 m works in Simu5G:** no errors, and signal, loss and delay as at 1732 m.
+2. **Many more decisions per trip:** 8 site changes instead of 1, and 3 migrations.
+3. **No ping-pong with A3** from 2 dB, also with a time-to-trigger of 0 s.
+4. **Limits:** one route, and the three seeds give nearly the same moves, so this is not three independent tests. The
+   trip is also long (545 s; the average trip is 204 s). Check ping-pong and migrations again on the first 180 trips.
 
 ---
 

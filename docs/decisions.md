@@ -17,12 +17,13 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) | Agents decide the proactive preparation on every trip | Accepted | 2026-12-08 |
 | [0007](#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | L2/L3: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed | Accepted | 2026-12-08 |
 | [0008](#0008--small-cell-layer-values) | Small-cell layer values | Accepted | 2026-12-10 |
-| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted | 2026-12-10 |
+| [0009](#0009--ambulance-trip-values) | Ambulance trip values | Accepted (seeds extended by 0016) | 2026-12-10 |
 | [0010](#0010--antenna-gain-noise-and-cell-range-expansion) | Antenna gain, noise and cell range expansion | Accepted | 2026-12-10 |
 | [0011](#0011--background-load-level) | Background load level | Accepted | 2026-12-10 |
 | [0012](#0012--error-model-one-effective-sinr-per-transport-block-miesm) | Error model: one effective SINR per transport block (MIESM) | Accepted | 2026-12-11 |
-| [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Proposed | 2026-12-19 |
+| [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Layout replaced by 0016; radio values stay | 2026-12-19 |
 | [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
+| [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
 
 ---
 
@@ -444,7 +445,7 @@ changing the method.
 
 ## 0009 — Ambulance trip values
 
-- **Status:** Accepted
+- **Status:** Accepted; seeds extended by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed)
 - **Date:** 2026-12-09 (proposed); accepted 2026-12-10
 - **Decided by:** team (proposed by Dilumi26)
 
@@ -718,7 +719,7 @@ SINR** and look up one error rate (link-to-system mapping).
 
 ## 0013 — Working network: macro only, 1732 m grid (5G-LENA urban set)
 
-- **Status:** Proposed (waiting for the supervisor's approval)
+- **Status:** Layout replaced by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed); the radio values stay
 - **Date:** 2026-12-19
 - **Decided by:** RidmalChamod, on the supervisor's suggestion (parameter set); values and test by Claude Code on request
 
@@ -859,6 +860,76 @@ Task 5 (#44) becomes:
   data preparation.
 - In a real deployment the same idea needs a map-matching step from GPS to road IDs (future work, not needed in
   simulation).
+
+---
+
+## 0016 — Working layout: 800 m grid, 11 edge servers, more distinct trips
+
+- **Status:** Proposed (chosen by RidmalChamod 2026-12-28 on the supervisor's guidance; for team review)
+- **Date:** 2026-12-28
+- **Decided by:** RidmalChamod; comparison and tests by Claude Code on request. Replaces the layout of
+  [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) (its radio values stay) and extends the
+  seeds of [0009](#0009--ambulance-trip-values). (0015 is the A3 record.)
+
+### Context
+The supervisor answered 0013 (via RidmalChamod): the layout does not have to follow a published spacing. Choose a
+practical number of cells and edge servers that Simu5G can run and that gives a good, testable data set, and explain
+why. One edge server serves a **group of sites**, not one site.
+
+The 1732 m network is weak for this: 7 sites, about one real site change per trip, 33 of 180 trips without one
+([EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)). The trips are weak too:
+peak and off-peak use the same seeds (1–3), so the 180 trips have only **90 different pickups**, each driven twice.
+
+What we looked for: 2–4 site changes per trip, few trips without any, enough time on each site to prepare, little
+ping-pong with A3, several possible next sites and edge servers, and a run time of a few nights.
+
+### Options considered
+Estimates from a fast Python radio model on the 180 task 4 trips, **not Simu5G** (A3 2 dB / 1 s; fitted to the 1732 m
+traces only: 403 handovers vs 381 in Simu5G, 1.07 vs 1.03 site changes per trip). Cell and edge counts are those of
+the first sweep; the final 800 m layout has 38 sites / 114 cells.
+
+| Spacing | Cells | Site changes per trip | Trips without one | Time on a site (median) | Edge servers | Migrations per trip |
+|---|---|---|---|---|---|---|
+| 600 m | 180 | 3.8 | 2 | 34 s | 16 | 2.8 |
+| 700 m | 153 | 3.5 | 6 | 35 s | 13 | 2.8 |
+| **800 m** | 123 | 2.9 | 6 | 44 s | 11 | 2.4 |
+| 900 m | 111 | 2.6 | 6 | 44 s | 9 | 2.2 |
+| 1000 m | 102 | 2.4 | 8 | 47 s | 7 | 1.8 |
+| 1732 m | 21 | 1.2 | 39 | 43 s | 4 | 1.1 |
+
+- **700 m or less:** more events, but less time to prepare and longer runs (run time grows with the number of cells).
+- **1000 m:** faster and more time to prepare, but fewer events and only 7 edge servers. A close second: the
+  **fallback**.
+- **A larger area than 4 × 4 km:** no gain. The same number of events needs about the same number of cells, and the
+  map, trips and road graph would have to be rebuilt.
+
+### Decision
+| Value | Choice | Reason |
+|---|---|---|
+| Area | 4 × 4 km around the hospital (as 0003) | see above |
+| Sites | hexagonal grid, **800 m**, one site exactly at Gate 1; sites up to 400 m outside the box kept: **38 sites / 114 cells** | table above; the margin gives the roads at the edge of the box a site on both sides |
+| Radio values | as 0013 (config `Isd800` extends `Paper1732`) | only the layout changes |
+| Edge servers | **11**: the hospital site alone (`E-H`) and 10 groups of 3–4 neighbouring sites | supervisor: one per group; 9 and 13 were also tried, 11 gave the most migrations in the model |
+| Trips, batch 1 | off-peak seeds 1–3, peak seeds **4–6**: 180 trips, 180 different pickups | same run time as before, twice the pickups |
+| Trips, batch 2 | off-peak seeds 7–9, peak seeds 10–12: 360 trips in total | in the model, next-site accuracy grows little after ~360 trips |
+| Training / test split | by whole seed, never by traffic level | no pickup in both sets |
+
+**Realism:** OpenCelliD has about 86 LTE sites of all operators in the box (roughly 460 m apart); one operator has
+fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m. Positions stay synthetic.
+
+### Test
+[EXP-008](experiments.md#exp-008--800-m-layout-one-trip-test): one trip, 3 random seeds. Signal, loss and delay as at
+1732 m; 8 site changes and 3 migrations instead of 1 site change; **no ping-pong with A3** at 2–3 dB, 0–1 s.
+
+### Consequences
+- **Provisional until batch 1 is checked:** the test is one route. If the 180 trips show ping-pong with A3, first try
+  a time-to-trigger of 1 s (0015), then 1000 m.
+- Traces go to `data/processed/traces_isd800/`; the 1732 m traces stay for development and comparison.
+- Phase 2 is run again on the new traces: road → cell map, A3 replay, labels with `--edge-map
+  data/processed/edge_groups_isd800.csv`, EXP-006 (#68).
+- 0013's open questions 1 and 2 are answered. Question 3 (moving the agent because of edge load) stays open, and so
+  does its 500 m final check.
+- Thesis: the layout is chosen for testing, with the reasons above; it is not a copy of a real network.
 
 ---
 

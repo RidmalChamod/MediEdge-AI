@@ -280,6 +280,24 @@ Takes ~20 s. Options (defaults = decision 0008): `--macro-isd 500`, `--pop-cell 
 
 ![Tower layout: baseline and HetNet](img/tower-layout.png)
 
+### Working layout: 800 m, 11 edge servers (decision 0016)
+Macro only, one site exactly at Gate 1 (`--anchor`), sites up to 400 m outside the box kept (`--margin`): 38 sites /
+114 cells, 30 m, 43 dBm.
+```powershell
+python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 --anchor 6.918915 79.867364 --margin 400
+python scripts/sim/make_edge_groups.py --tag _isd800 --edges 11
+python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd800 --macro-isd 800 --radius 10000 --bg-ues 3
+```
+| File | Contents |
+|---|---|
+| `data/processed/towers_uniform_isd800.csv` | One row per cell, columns as above; `M19` is the hospital site |
+| `data/processed/edge_groups_isd800.csv` | `site_id, edge_id`: `E-H` (hospital alone), `E-01`–`E-10` (3–4 sites each); for `--edge-map` (§9) |
+| `docs/img/tower-layout_isd800.png`, `docs/img/edge-groups_isd800.png` | Maps |
+
+The first command also writes `towers_hetnet_isd800.csv`, which is not used; delete it.
+
+![Edge groups, 800 m layout](img/edge-groups_isd800.png)
+
 ### Known issues
 - Synthetic positions: no real tower data; state as a limitation in the thesis.
 - Small cells follow night-time (residential) population (WorldPop, 2020), not daytime crowds.
@@ -338,6 +356,16 @@ Options (defaults = decision 0009): `--n-trips 30`, `--seeds 1 2 3`, `--period`,
   1 is a jam after all ambulances had arrived. Below 0.1 % of background cars ("no stuck vehicles", decision 0009).
 - Longest ambulance wait at a junction: 42 s.
 
+**Peak seeds 4–6 (2026-12-28, [decision 0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).**
+Seeds 1–3 give the same pickups at both levels, so the 180 trips above have only 90 different pickups. For the 800 m
+traces, peak uses its own seeds:
+```powershell
+python scripts/sumo/make_ambulance_trips.py --seeds 4 5 6 --period 2 --out sim/sumo/colombo/trips/peak --run --map other.png
+```
+(`--map`: otherwise the map in git is replaced; `summary.csv` holds only the seeds of the last command.) 90/90 arrived;
+route median 1.9 km (0.6–3.3); travel time median 3.5, P90 4.9, max 6.7 min; 0 ambulance teleports, 2 background
+(junction collisions). With off-peak seeds 1–3: 180 different pickups and 169 different road routes (before: 90 and 87).
+
 ![Ambulance trips, seed 1](img/ambulance-trips.png)
 
 ### Known issues
@@ -380,6 +408,15 @@ opp_run -u Cmdenv -f omnetpp.ini -f generated/runs/offpeak-s1/run.ini -c Trace-o
 Finally, on Windows (15 s for all six):
 ```powershell
 python scripts/sim/export_traces.py
+```
+
+**800 m layout** (decision 0016; needs the cells of [§5](#5-tower-layout-synthetic-hetnet-sites) and the peak seeds of
+§6): add `--isd 800`. Run folders, results and traces are separate from the 1732 m ones.
+```powershell
+python scripts/sim/make_trace_runs.py --isd 800 --levels offpeak --seeds 1 2 3   # generated/runs_isd800/
+python scripts/sim/make_trace_runs.py --isd 800 --levels peak --seeds 4 5 6
+#   WSL: -f generated/runs_isd800/offpeak-s1/run.ini -c Trace-isd800-offpeak-s1 (run time: EXP-008)
+python scripts/sim/export_traces.py --isd 800                                    # data/processed/traces_isd800/
 ```
 
 ### Output (in git)

@@ -76,6 +76,14 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Task 6: 800 m layout and new trips prepared (`RidmalChamod`, #68)
+- Supervisor: free choice of layout, one edge server per group of sites. Choice: 800 m, 38 sites / 114 cells, 11 edge
+  servers ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips), Proposed).
+- One-trip test passed ([EXP-008](../experiments.md#exp-008--800-m-layout-one-trip-test)): 8 site changes, 3
+  migrations, no ping-pong with A3.
+- Peak trips now use seeds 4–6 (180 different pickups). `make_trace_runs.py` and `export_traces.py` take `--isd 800`.
+- Next: the first 180 trips at 800 m, then re-run tasks 2–5 on them.
+
 ### 2026-12-26 — Task 3: A3 vs Simu5G for several A3 values, EXP-006 (`Dilumi26`, #65)
 - `scripts/sim/compare_a3_simu5g.py` replays A3 for 0–5 dB (time-to-trigger 1 s, also 0 s and 2 s) and compares with
   Simu5G, peak and off-peak: [EXP-006](../experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values).

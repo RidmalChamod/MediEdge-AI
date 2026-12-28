@@ -17,6 +17,8 @@ raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   manual download (docs/data.md 
 processed/towers_hetnet.csv              scripts/sim/tower_layout.py
 processed/towers_uniform.csv             scripts/sim/tower_layout.py
 processed/towers_uniform_isd1732.csv     scripts/sim/tower_layout.py --tag _isd1732
+processed/towers_uniform_isd800.csv      scripts/sim/tower_layout.py --tag _isd800 (docs/data.md section 5)
+processed/edge_groups_isd800.csv         scripts/sim/make_edge_groups.py (docs/data.md section 5)
 processed/traces/trace_<level>-s<seed>.csv   scripts/sim/export_traces.py (docs/data.md section 7)
 processed/road_speeds.csv                scripts/sim/make_road_speeds.py (docs/data.md section 8)
 processed/road_cells.csv                 scripts/sim/make_road_cells.py (docs/data.md section 8)
