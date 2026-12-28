@@ -138,6 +138,11 @@ def prepare(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict | None = Non
     if "prob" in p.columns and min_prob > 0:
         low = p.prob < min_prob
         p.loc[low, "pred_site"], p.loc[low, "pred_in_s"] = None, np.nan
+        if "pred_edge" in p.columns:                              # the predictor's own edge columns too
+            p["pred_edge"] = p.pred_edge.astype(object)
+            p.loc[low, "pred_edge"] = None
+        if "pred_edge_in_s" in p.columns:
+            p.loc[low, "pred_edge_in_s"] = np.nan
     keep = PRED_COLS + [c for c in ("prob", "pred_edge", "pred_edge_in_s") if c in p.columns]
     truth = truth[truth.trip_id.isin(set(p.trip_id))]
     df = truth.merge(p[keep], on=["trip_id", "t_trip_s"], how="left", validate="one_to_one")

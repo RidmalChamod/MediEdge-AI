@@ -658,6 +658,13 @@ One CSV row per trip second (files under `results/predictions/`, not in git):
 
 Seconds of a predicted trip without a row count as "no change expected". Only trips in the file are scored.
 
+**Rule for every predictor (#76, #78): use the same handover source as the labels.** A predictor's current site,
+and anything it learns from the traces (e.g. the road → site map), must come from the same source as the labels it
+is scored on: Simu5G's `serving_site` for `site_labels.csv`, A3's `a3_serving_site` (`a3_serving.csv`, §10, joined
+on `trip_id` + `time_s`) for `site_labels_a3.csv`. Mixing them breaks the scores: Simu5G switches about 5 s before
+A3, so a Simu5G-based prediction disappears just before the A3 change (road graph on the A3 labels, 3 dB / 0 s:
+97.8 % of moves missed, lead 0; with A3's site: 0 % missed).
+
 ### Truth and definitions
 - Truth: the labels of [§9](#9-site-change-labels-ground-truth) (`--labels`, any tag or source). `--moves real`
   (default) scores the real moves, the answer key; `--moves all` scores every site change, as EXP-005 did.
@@ -675,6 +682,8 @@ Seconds of a predicted trip without a row count as "no change expected". Only tr
 ```
 python scripts/sim/predict_road_graph.py                                  # road graph, held-out seeds (~10 s)
 python scripts/sim/score_predictions.py --pred results/predictions/road_graph.csv --moves all
+python scripts/sim/predict_road_graph.py --source a3                      # after make_a3_handovers.py
+python scripts/sim/score_predictions.py --pred results/predictions/road_graph_a3.csv --labels data/processed/site_labels_a3.csv
 python -m unittest discover tests
 ```
 Output: `results/scores/<predictions name>.csv`, one row per level and group (`--by`, default `traffic`).
@@ -684,9 +693,16 @@ Scored with `--moves all` on the Simu5G labels, the road graph gives exactly EXP
 right site, time error median 2.1 s (90 % within 8.9 s), 0.3 % false alarms. On the real moves (default): 97.7 % seen,
 98.7 % right, 0 of 192 moves missed, median lead 56 s, 84.4 % warned at least 15 s ahead.
 
+On the A3 labels (3 dB / 0 s, decision 0015 proposed; made for this check, not yet the project's values) with
+`--source a3`: 95.6 % seen, 98.3 % right, time error median 3.2 s, 0 of 178 moves missed, median lead 53 s, 97.2 %
+warned at least 15 s ahead, 3.2 % false alarms.
+
 ### Known issues
 - The road graph predictions use road speeds learned on all trips (as in EXP-005); only the road → site map is held
   out.
 - The edge level without `pred_edge` columns uses the edge of the predicted next *site*: a predictor that expects a
   move inside the current edge group gives no migration warning, even if a migration comes after it.
+- `missed` = lead 0, so a right prediction that is silent only in the last second before the change counts as missed.
+  Decision 0017 (#81) defines missed as "no preparation made at the new edge" and adds interruption time, wasted
+  preparations and accuracy per migration: follow-up PR.
 - Provisional: 1732 m traces and Simu5G labels until the A3 values (0015) and the 800 m traces exist; re-run then.

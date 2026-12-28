@@ -163,6 +163,16 @@ class EdgeLevel(unittest.TestCase):
         df = prepare(p, truth, edge_map=GROUP)
         self.assertTrue((df.pred_edge == "G").all())
 
+    def test_min_prob_clears_own_edge_columns(self):
+        truth = truth_table(L1, T1, edge_map=GROUP)
+        p = perfect(truth).assign(prob=0.1, pred_edge="G", pred_edge_in_s=5.0)
+        df = prepare(p, truth, edge_map=GROUP, min_prob=0.5)
+        self.assertTrue(df.pred_edge.isna().all())
+        self.assertTrue(df.pred_edge_in_s.isna().all())
+        self.assertEqual(score(df, "edge")["seen"], 0.0)
+        kept = prepare(p, truth, edge_map=GROUP, min_prob=0.05)
+        self.assertTrue((kept.pred_edge == "G").all())
+
     def test_edge_of(self):
         self.assertEqual(edge_of("B", GROUP), "G")
         self.assertEqual(edge_of("A", GROUP), "E-A")
