@@ -107,7 +107,7 @@ These are **not decided**. They are discussed in phase meetings, and each answer
 1. ~~Study area (v3 says Aveiro; the Phase 0 plan mentions Kandy).~~ Decided: Colombo, 4 × 4 km around the National Hospital → [decision 0003](../decisions.md#0003--study-area-4--4-km-box-around-the-national-hospital-colombo).
 2. How the Python decision engine connects to SUMO + Simu5G → [decision 0001](../decisions.md#0001--how-the-python-system-connects-to-the-simulators).
 3. ~~Real Kubernetes/Docker deployment, or simulated container timing based on them?~~ Decided: measure with real Docker, simulate for experiments, validate on a small Kubernetes testbed → [decision 0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed).
-4. Which baselines (v3 list vs the presentation list A–E).
+4. ~~Which baselines (v3 list vs the presentation list A–E).~~ Decided: the v3 list, plus an A3 trend → [decision 0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer).
 5. Numeric parameters (towers, radius, edge servers, …): v3 values stay as reference until changed.
 6. Is decision 0006 a **minor** change (v3.2: L4's role changes) or a **major** one (v4: "the core idea of L4/L5
    changes", see [Version numbers](#version-numbers))? Team decides; this page says v3.2 until then.

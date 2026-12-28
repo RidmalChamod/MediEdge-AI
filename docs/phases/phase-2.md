@@ -31,10 +31,8 @@ will be scored on from Phase 3 onwards.
   rule (best SINR + SINR ÷ 10, no time-to-trigger), which gives 51 % ping-pong
   ([EXP-004](../experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)). Phase 2 adds
   A3 **offline**, on the beacon SINR of all cells already in the traces, without re-running Simu5G.
-- Baselines are still an open question (architecture [open question 4](../architecture/architecture.md#open-questions-for-this-version):
-  the v3 list vs the presentation list A–E).
-- To discuss at the meeting: do the A3 handover lists replace Simu5G's handovers as the "truth" the decision layer
-  predicts, or are both kept?
+- Metrics, baselines and the handover "truth" were open at the start; answered in the design session (#63):
+  [decision 0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer) and record 0015.
 
 ### Tasks
 "Layout" = does this task depend on the gNB layout waiting for the supervisor (decision 0013)?
@@ -75,6 +73,19 @@ will be scored on from Phase 3 onwards.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-28 — Task 1: design session answered (team, #63)
+- Truth: A3, 3 dB / 0 s, provisional until the 800 m traces are checked (record 0015, PR #72).
+- Five metrics and the baselines B0–B6: [0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer). Main results: interruption time and
+  wasted preparations.
+
+### 2026-12-28 — Task 6: 800 m layout and new trips prepared (`RidmalChamod`, #68)
+- Supervisor: free choice of layout, one edge server per group of sites. Choice: 800 m, 38 sites / 114 cells, 11 edge
+  servers ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips), Proposed).
+- One-trip test passed ([EXP-008](../experiments.md#exp-008--800-m-layout-one-trip-test)): 8 site changes, 3
+  migrations, no ping-pong with A3.
+- Peak trips now use seeds 4–6 (180 different pickups). `make_trace_runs.py` and `export_traces.py` take `--isd 800`.
+- Next: the first 180 trips at 800 m, then re-run tasks 2–5 on them.
 
 ### 2026-12-26 — Task 3: A3 vs Simu5G for several A3 values, EXP-006 (`Dilumi26`, #65)
 - `scripts/sim/compare_a3_simu5g.py` replays A3 for 0–5 dB (time-to-trigger 1 s, also 0 s and 2 s) and compares with
