@@ -91,6 +91,20 @@ class Short(unittest.TestCase):
         self.assertEqual(t.loc[20, "stays"], 2)
 
 
+class NextStays(unittest.TestCase):
+    def test_the_real_next_stay_for_each_second(self):
+        s = coverage.edge_stays(coverage.site_stays(*trip(("A", 30), ("B", 40), ("C", 20)), min_visit_s=10),
+                                {"A": "E1", "B": "E2", "C": "E3"})
+        n = coverage.next_stays(s, np.array([0, 29, 30, 75, 89]))
+        self.assertEqual(list(n.real_next[:2]), ["E2", "E2"])
+        self.assertEqual(list(n.real_in_s[:2]), [30, 1])
+        self.assertEqual(n.real_dwell_s.iat[0], 40)
+        self.assertEqual(n.real_after.iat[0], "E3")
+        self.assertEqual(n.real_next.iat[2], "E3")                    # on E2 from second 30: next is E3
+        self.assertTrue(n.real_last.iat[2])
+        self.assertNotIsInstance(n.real_next.iat[4], str)             # nothing after the last stay
+
+
 class Config(unittest.TestCase):
     def test_project_config_loads(self):
         cfg = coverage.load_config()

@@ -801,6 +801,42 @@ site is the real next site (also printed).
 - `wrong_road_share` and `wrong_road_seed` are test values of check 2, not model values.
 - `top_sites` (0 = all sites): signals of only the strongest other sites; 5 was tested (0018).
 
+#### Phase 4 columns: next edge server and the stay there (#77, #88)
+`hmm` and `road_next` also have, for every second, forecasts made only from what is known at that second (the HMM's
+belief and the route ahead), for Phase 4 ([0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4)):
+
+| Column | Meaning |
+|---|---|
+| `pred_next_edge`, `pred_next_edge_in_s` | the next edge server and when it starts. HMM: the other server with the highest summed site probability; road graph: the next server area on the route. Time from the route, else the signal trend |
+| `pred_edge_prob` | HMM only: the site probabilities summed for `pred_next_edge` (agreed in #88; `prob` stays for the site) |
+| `pred_same_edge_prob` | HMM only: the share on the current server, i.e. the next site move stays on it |
+| `stay_s`, `stay_open` | expected stay on `pred_next_edge`, from the route ahead (`stay_lookahead_s`, 300 s). `stay_open` = the stay goes on past what the route shows (the hospital at the route's end): `stay_s` is then a minimum |
+| `after_edge` | the server area after `pred_next_edge` on the route; empty when the route ends there |
+
+- Areas the route passes in under `route_min_stay_s` (10 s) are skipped, as the answer key skips visits under 10 s.
+- `pred_edge` / `pred_edge_in_s` are **not** written, so the scoring above still takes the edge of `pred_site`: the
+  Phase 3 scores do not change.
+- Check against the real stays of [§13](#13-coverage-stays-per-site-and-edge-server):
+  `python scripts/sim/check_stay_forecast.py --tag _isd800` (-> `results/scores/stay_forecast<tag>.csv`).
+
+Check (2026-12-29, seconds with a real edge change within 60 s):
+
+| | 800 m HMM | 800 m road graph | 1732 m HMM | 1732 m road graph |
+|---|---|---|---|---|
+| Next server right | 93.0 % | 96.2 % | 96.5 % | 98.4 % |
+| Stay error, median / 90 % | 5.0 / 19.7 s | 5.3 / 19.8 s | 9.0 / 24.4 s | 9.0 / 29.2 s |
+| Stay within 10 s | 71 % | 71 % | 59 % | 59 % |
+| Stay forecast too long, median | +3.2 s | +3.4 s | +9.0 s | +8.8 s |
+| Hospital stays marked open | 100 % | 100 % | 100 % | 100 % |
+| `after_edge` right | 96.2 % | 97.9 % | 100 % | 99.6 % |
+
+- **For the next server, the road graph is right more often than the HMM's summed probabilities.** `pred_edge_prob`
+  is best used as the confidence; which server to take is Phase 4's choice.
+- **Short stays are not forecast:** without the 10 s rule, 83 % of the "under 15 s" forecasts were false (road pieces
+  the road → site map gives to a neighbouring area); with it, the route skips those areas, and the few real stays of
+  10–15 s (8 edge stays at 800 m, §13) are not seen as short either. Phase 4's "skip short stays" should not rely on
+  `stay_s` under 15 s.
+
 ### Check: road graph (EXP-005)
 Scored with `--moves all` on the Simu5G labels, the road graph gives exactly EXP-005's numbers: 94.3 % seen, 95.9 %
 right site, time error median 2.1 s (90 % within 8.9 s), 0.3 % false alarms. On the real moves (default): 97.7 % seen,

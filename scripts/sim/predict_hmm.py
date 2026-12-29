@@ -19,6 +19,9 @@ Also writes the checks of what the HMM adds beyond the road graph (EXP-007):
 
 Output (git-ignored), in the scoring tool's format: results/predictions/<name><tag>_a3.csv
     trip_id, t_trip_s, pred_site, pred_in_s [, prob, tier, test_seed, beta, road_ratio]
+hmm and road_next also have the Phase 4 columns (#77, #88; data.md §11): pred_next_edge, pred_next_edge_in_s,
+stay_s, stay_open, after_edge, and for the HMM pred_edge_prob, pred_same_edge_prob. They are forecasts from what is
+known at that second; check them with scripts/sim/check_stay_forecast.py against the real stays (data.md §13).
 and results/hmm<tag>_calibration.csv.
 
 Usage:
@@ -46,33 +49,62 @@ from make_road_cells import fit  # noqa: E402
 from mediedge import a3, hmm  # noqa: E402
 from mediedge.preparations import f1, preparations  # noqa: E402
 from mediedge.road_graph import RoadGraph  # noqa: E402
-from mediedge.scoring import load_edge_map, load_labels, prepare, seed_folds, truth_table  # noqa: E402
+from mediedge.scoring import edge_of, load_edge_map, load_labels, prepare, seed_folds, truth_table  # noqa: E402
 from predict_road_graph import A3_DIR, use_a3  # noqa: E402
 
 OUT_DIR = ROOT / "results" / "predictions"
 NO_ROAD = "no road"
 
 
-def road_features(g: RoadGraph, df: pd.DataFrame, site_idx: dict, lookahead: float):
-    """Per row: first time each site appears on the route ahead, and the next site that differs from the current one
-    (-1 = none within the look-ahead)."""
-    times, nxt = [], []
+def road_features(g: RoadGraph, df: pd.DataFrame, site_idx: dict, site_edge: np.ndarray, lookahead: float,
+                  stay_lookahead: float, min_stay: float = 0.0):
+    """Per row: first time each site appears on the route ahead and the next site that differs from the current one
+    (-1 = none), both within `lookahead` (the HMM's inputs); and, within `stay_lookahead`, the edge server areas on
+    the route [(edge, entry s)] and the time of the last road shown (for stay_s and after_edge)."""
+    times, nxt, runs, end = [], [], [], []
     for e, pos, cs in zip(df.edge, df.pos_m, df.cur_site):
-        st = {}
+        st, seq = {}, []
         ns = -1
-        for road, t in g.ahead(e, pos, lookahead):
+        for road, t in g.ahead(e, pos, max(lookahead, stay_lookahead)):
             s = site_idx.get(g.cell_of(road)["site_id"])
             if s is None:
                 continue
-            st.setdefault(s, t)
-            if ns < 0 and s != cs:
-                ns = s
+            seq.append((s, t))
+            if t <= lookahead:
+                st.setdefault(s, t)
+                if ns < 0 and s != cs:
+                    ns = s
         times.append(st), nxt.append(ns)
-    return times, np.array(nxt)
+        runs.append(hmm.edge_runs(seq, site_edge, min_stay)), end.append(seq[-1][1] if seq else 0.0)
+    return times, np.array(nxt), runs, np.array(end)
 
 
-def run_hmm(trips: dict, ids, A: np.ndarray, p: hmm.Params, road: dict) -> dict:
-    """Filter the given trips; road: trip -> (road_next, road_times) or NO_ROAD. Returns {trip: (best, prob, in_s)}."""
+def edge_columns(tr: dict, nxt_edge: np.ndarray, runs: list, end: np.ndarray, site_edge: np.ndarray,
+                 edges: list) -> dict:
+    """For each second: when the given next edge server starts, the stay there and the server after it (route
+    ahead); time from the signal trend of its sites when it is not on the route."""
+    names = np.array(edges + [None], dtype=object)
+    cur_e = site_edge[tr["cur"]]
+    trend_e = np.full((len(nxt_edge), len(edges)), np.nan)
+    for k in range(len(edges)):
+        cols = np.flatnonzero(site_edge == k)
+        if len(cols):
+            with np.errstate(all="ignore"):
+                v = np.nanmin(np.where(np.isnan(tr["trend"][:, cols]), np.inf, tr["trend"][:, cols]), axis=1)
+            trend_e[:, k] = np.where(np.isfinite(v), v, np.nan)
+    f = [hmm.stay_forecast(r, c, k, x) if k >= 0 else (np.nan, np.nan, -1, False)
+         for r, c, k, x in zip(runs, cur_e, nxt_edge, end)]
+    in_s = np.array([x[0] for x in f])
+    rows = np.arange(len(nxt_edge))
+    in_s = np.where(np.isnan(in_s) & (nxt_edge >= 0), trend_e[rows, np.maximum(nxt_edge, 0)], in_s)
+    return {"pred_next_edge": names[np.where(nxt_edge >= 0, nxt_edge, len(edges))], "pred_next_edge_in_s": in_s,
+            "stay_s": np.array([x[1] for x in f]), "stay_open": np.array([x[3] for x in f]),
+            "after_edge": names[np.array([x[2] if x[2] >= 0 else len(edges) for x in f])]}
+
+
+def run_hmm(trips: dict, ids, A: np.ndarray, p: hmm.Params, road: dict, keep_belief: bool = False) -> dict:
+    """Filter the given trips; road: trip -> (road_next, road_times) or NO_ROAD. Returns
+    {trip: (best, prob, in_s[, belief])}."""
     out = {}
     for tid in ids:
         tr = trips[tid]
@@ -80,31 +112,47 @@ def run_hmm(trips: dict, ids, A: np.ndarray, p: hmm.Params, road: dict) -> dict:
             nxt, times = np.full(len(tr["t"]), -1), [{}] * len(tr["t"])
         else:
             nxt, times = road[tid]
-        best, prob = hmm.filter_trip(tr["cur"], tr["sig"], nxt, A, p)
-        out[tid] = (best, prob, hmm.predict_time(best, times, tr["trend"]))
+        r = hmm.filter_trip(tr["cur"], tr["sig"], nxt, A, p, keep_belief=keep_belief)
+        out[tid] = (r[0], r[1], hmm.predict_time(r[0], times, tr["trend"]), *r[2:])
     return out
 
 
-def hmm_frame(trips: dict, res: dict, sites: list, cfg: dict) -> pd.DataFrame:
+def hmm_frame(trips: dict, res: dict, sites: list, cfg: dict, phase4: dict | None = None) -> pd.DataFrame:
+    """The HMM's predictions; with phase4 (route runs per trip, site_edge, edges) also the Phase 4 columns: the
+    next edge server from the site belief (pred_edge_prob, #88) and the stay there (stay_s, after_edge, #77)."""
     names = np.array(sites, dtype=object)
     parts = []
-    for tid, (best, prob, in_s) in res.items():
-        parts.append(pd.DataFrame({"trip_id": tid, "t_trip_s": trips[tid]["t"],
-                                   "pred_site": np.where(best >= 0, names[np.maximum(best, 0)], None),
-                                   "pred_in_s": in_s, "prob": prob,
-                                   "tier": hmm.tier(prob, cfg["prepare_p"], cfg["standby_p"])}))
+    for tid, (best, prob, in_s, *belief) in res.items():
+        d = {"trip_id": tid, "t_trip_s": trips[tid]["t"],
+             "pred_site": np.where(best >= 0, names[np.maximum(best, 0)], None),
+             "pred_in_s": in_s, "prob": prob, "tier": hmm.tier(prob, cfg["prepare_p"], cfg["standby_p"])}
+        if phase4 is not None:
+            se, edges = phase4["site_edge"], phase4["edges"]
+            nxt_e, e_prob, same = hmm.edge_forecast(belief[0], trips[tid]["cur"], se, len(edges))
+            runs, end = phase4["runs"][tid]
+            d.update(edge_columns(trips[tid], nxt_e, runs, end, se, edges), pred_edge_prob=e_prob,
+                     pred_same_edge_prob=same)
+        parts.append(pd.DataFrame(d))
     return pd.concat(parts, ignore_index=True)
 
 
-def road_frame(trips: dict, road: dict, ids, sites: list) -> pd.DataFrame:
-    """The road graph alone: its next site and the time to it (B4 from the same route features)."""
+def road_frame(trips: dict, road: dict, ids, sites: list, phase4: dict | None = None) -> pd.DataFrame:
+    """The road graph alone: its next site and the time to it (B4 from the same route features); with phase4 also
+    its next edge server on the route, the stay there and the server after it (no probability)."""
     names = np.array(sites, dtype=object)
     parts = []
     for tid in ids:
         nxt, times = road[tid]
-        parts.append(pd.DataFrame({"trip_id": tid, "t_trip_s": trips[tid]["t"],
-                                   "pred_site": np.where(nxt >= 0, names[np.maximum(nxt, 0)], None),
-                                   "pred_in_s": [tm.get(k, np.nan) if k >= 0 else np.nan for k, tm in zip(nxt, times)]}))
+        d = {"trip_id": tid, "t_trip_s": trips[tid]["t"],
+             "pred_site": np.where(nxt >= 0, names[np.maximum(nxt, 0)], None),
+             "pred_in_s": [tm.get(k, np.nan) if k >= 0 else np.nan for k, tm in zip(nxt, times)]}
+        if phase4 is not None:
+            se = phase4["site_edge"]
+            runs, end = phase4["runs"][tid]
+            cur_e = se[trips[tid]["cur"]]
+            nxt_e = np.array([next((e for e, _ in r if e != c), -1) for r, c in zip(runs, cur_e)])
+            d.update(edge_columns(trips[tid], nxt_e, runs, end, se, phase4["edges"]))
+        parts.append(pd.DataFrame(d))
     return pd.concat(parts, ignore_index=True)
 
 
@@ -125,7 +173,7 @@ def main():
     p.add_argument("--a3", type=Path, default=A3_DIR, help="folder with a3_serving.csv")
     p.add_argument("--towers", type=Path, default=a3.CELLS_FILE, help="tower file: cell_id, site_id")
     p.add_argument("--labels", type=Path, default=ROOT / "data" / "processed" / "site_labels_a3.csv")
-    p.add_argument("--edge-map", type=Path, help="CSV site_id,edge_id, for scoring the tuning (default: one per site)")
+    p.add_argument("--edge-map", type=Path, help="CSV site_id,edge_id: edge servers (default: one per site)")
     p.add_argument("--config", type=Path, default=hmm.CONFIG_FILE)
     p.add_argument("--a3-config", type=Path, default=a3.CONFIG_FILE)
     p.add_argument("--tag", default="", help="layout suffix of the output files, e.g. _isd800")
@@ -148,6 +196,8 @@ def main():
     edge_map = load_edge_map(a.edge_map)
     sites = sorted(set(cells.values()))
     site_idx = {s: i for i, s in enumerate(sites)}
+    edges = sorted({edge_of(s, edge_map) for s in sites})
+    site_edge = np.array([edges.index(edge_of(s, edge_map)) for s in sites])
     cell_site = np.array([site_idx[cells[c]] for c in cell_names])
     cur_site = df.serving_site.map(site_idx)
     if cur_site.isna().any():
@@ -176,8 +226,11 @@ def main():
     out = {k: [] for k in ("hmm", "hmm_no_road", "hmm_wrong_road", "road_next", "road_next_wrong_road")}
     for seed, train, test in seed_folds(trip_tab):
         gfold = RoadGraph(cells_file=None, cells=fit(g0, df[df.trip_id.isin(train)]))
-        times, nxt = road_features(gfold, df, site_idx, cfg["lookahead_s"])
+        times, nxt, runs, end = road_features(gfold, df, site_idx, site_edge, cfg["lookahead_s"],
+                                              cfg["stay_lookahead_s"], cfg["route_min_stay_s"])
         road = {tid: (nxt[tr["rows"]], [times[i] for i in tr["rows"]]) for tid, tr in trips.items()}
+        phase4 = {"site_edge": site_edge, "edges": edges,
+                  "runs": {tid: ([runs[i] for i in tr["rows"]], end[tr["rows"]]) for tid, tr in trips.items()}}
         A = hmm.transitions(hmm.real_moves(labels, train), sites, cfg["alpha"])
         train_ids = [t for t in train if t in trips]
         test_ids = sorted(t for t in test if t in trips)
@@ -191,13 +244,13 @@ def main():
         prm = hmm.Params(beta=best[0], road_ratio=best[1], eps=cfg["eps"], alpha=cfg["alpha"])
         prm_nr = hmm.Params(beta=best_nr[0], road_ratio=1.0, eps=cfg["eps"], alpha=cfg["alpha"])
         tag = {"test_seed": seed}
-        out["hmm"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, road), sites, cfg)
+        out["hmm"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, road, keep_belief=True), sites, cfg, phase4)
                           .assign(**tag, beta=best[0], road_ratio=best[1]))
         out["hmm_no_road"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm_nr, NO_ROAD), sites, cfg)
                                   .assign(**tag, beta=best_nr[0], road_ratio=1.0))
         out["hmm_wrong_road"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, wrong), sites, cfg)
                                      .assign(**tag, beta=best[0], road_ratio=best[1]))
-        out["road_next"].append(road_frame(trips, road, test_ids, sites).assign(**tag))
+        out["road_next"].append(road_frame(trips, road, test_ids, sites, phase4).assign(**tag))
         out["road_next_wrong_road"].append(road_frame(trips, wrong, test_ids, sites).assign(**tag))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)

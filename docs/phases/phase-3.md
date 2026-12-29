@@ -112,14 +112,20 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-29 — Task 4 done: forecast of the next edge server and the stay there (`Dilumi26`, #77, for #88)
+- New columns in the HMM and road graph predictions for Phase 4: next edge server, `pred_edge_prob`, `stay_s`,
+  `after_edge` ([data.md §11](../data.md#phase-4-columns-next-edge-server-and-the-stay-there-77-88)); forecasts only,
+  checked against the real stays of §13. Phase 3 scores unchanged.
+- 800 m: stay error median 5 s, 71 % within 10 s, `after_edge` right 96 %. The road graph names the next server more
+  often (96 %) than the HMM's summed probabilities (93 %). Short stays are not forecast.
+
 ### 2026-12-29 — Task 4: coverage analyser (`Dilumi26`, #77)
 - Entry, exit and dwell per site and per edge server for every trip, both layouts
   ([data.md §13](../data.md#13-coverage-stays-per-site-and-edge-server)); matches the answer key move for move.
 - 800 m: edge stays between two moves last 57 s (median); 3.1 % are under 15 s (v3 minimum while the preparation time
   is not measured), but 36.6 % would be too short for a 30 s preparation. So the Docker timing (0007) decides how
   often skipping or staying on the old server matters (Phase 4, #88).
-- Still to do in #77: the predicted `stay_s` and `after_edge` for each prediction row (Phase 4 input); the real stays
-  above are for checking and scoring only.
+- The real stays above are for checking and scoring only; the forecasts came in the entry above.
 
 ### 2026-12-29 — Task 3: HMM built and tested; HMM choices proposed (`Dilumi26`, #76, for #74)
 - HMM next-site predictor ([data.md §11](../data.md#hmm-next-site-predictor)): predicts the next site only; the edge
