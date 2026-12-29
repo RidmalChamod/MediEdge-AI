@@ -1124,7 +1124,7 @@ edge server; values are tuned on the training seeds only.
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Decided by:** team, Phase 3 task 1 ([#74](https://github.com/RidmalChamod/MediEdge-AI/issues/74)): RidmalChamod,
-  Dilumi26, samadhiniperera, in the review of the HMM PR (#76); proposals by Claude Code on request
+  Dilumi26, samadhiniperera, in the review of the HMM PR (#90); proposals by Claude Code on request
 
 ### Context
 Phase 3 task 3 builds the HMM, the Network Agent's tool for "which tower comes next, and when" (architecture v3.2,

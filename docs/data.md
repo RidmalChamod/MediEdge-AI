@@ -846,7 +846,8 @@ python scripts/sim/make_site_labels.py --source a3 --traces data/processed/trace
 python scripts/sim/make_road_speeds.py --traces data/processed/traces_isd800 --out data/processed/road_speeds_isd800.csv
 python scripts/sim/make_road_cells.py --traces data/processed/traces_isd800 --source a3 --a3 data/processed/a3_isd800 --speeds data/processed/road_speeds_isd800.csv --out data/processed/road_cells_isd800_a3.csv
 
-# 5. Baselines and scores (section 11)
+# 5. Coverage (section 13), baselines and scores (section 11)
+python scripts/sim/make_coverage.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
 python scripts/sim/predict_baselines.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
 python scripts/sim/predict_road_graph.py --source a3 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --holdout-speeds --out results/predictions/road_graph_isd800_a3.csv
 python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv
@@ -860,3 +861,55 @@ python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 dat
   ~2 h at 1732 m (21 cells). Everything else takes a few minutes in total. More cells take longer.
 - **No tower names in the code:** sites, cells and edge servers are read from the files of step 1 (checked 2026-12-29).
 
+---
+
+## 13. Coverage: stays per site and edge server
+
+**Used by:** EXP-007 (#79), and Phase 4 (how long the AI would run on the next edge server). Phase 3 task 4, #77. Code:
+`src/mediedge/coverage.py`, `scripts/sim/make_coverage.py`; values in `configs/coverage.json`.
+
+### Source
+- The per-second serving site of the traces (§7), with the same handover source as the labels (A3 by default, §10).
+- The stays follow the answer key's rule (§9): site visits under 10 s are bounces and count in the stay before them.
+  Edge stays join consecutive site stays on one edge server (`--edge-map`, one server per site if none).
+- **Short stay** (v3 rule, [0018](decisions.md#0018--hmm-design-choices-for-the-next-site-predictor) choice 7): dwell under
+  max(preparation time + 5 s margin + 5, 15) s. The preparation time is not measured yet (0007), so 15 s for now; the
+  test preparation times of 0017 are printed too. Only stays **between two moves** can be short: the first (the
+  ambulance starts there) and the last (the hospital: the trip ends at arrival, the ambulance stays on).
+
+### How to reproduce
+```
+python scripts/sim/make_coverage.py                      # 1732 m, after make_site_labels.py --source a3
+python scripts/sim/make_coverage.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+python -m unittest discover tests
+```
+The script stops if the stays do not match the labels: every move between two site stays must be a real move of the
+labels at the same second, every move between two edge stays a migration, and the stays of a trip must add up to its
+recorded seconds.
+
+### Output (in git)
+`data/processed/coverage<tag>_a3.csv`, one row per stay:
+
+| Column | Meaning |
+|---|---|
+| `trip_id`, `traffic`, `seed` | the trip |
+| `level` | `site` or `edge` |
+| `unit` | the site or edge server |
+| `order` | 0 = first stay of the trip |
+| `entry_s`, `exit_s`, `dwell_s` | first and last second of the stay (seconds since the trip start), and its length |
+| `first`, `last` | first or last stay of the trip |
+| `short` | dwell under the v3 minimum, only between two moves |
+
+Counts (checked 2026-12-29; "between" = stays between two moves):
+
+| Layout | Level | Stays | Between | Dwell median (between) | Short (< 15 s) | Under 30 s (20 s prep) | Under 40 s (30 s prep) |
+|---|---|---|---|---|---|---|---|
+| 800 m | site | 743 | 384 | 46 s | 32 (8.3 %) | 83 (21.6 %) | 176 (45.8 %) |
+| 800 m | edge | 621 | 262 | 57 s | 8 (3.1 %) | 34 (13.0 %) | 96 (36.6 %) |
+| 1732 m | site = edge | 358 | 33 | 75 s | 0 | 11 (33.3 %) | 11 (33.3 %) |
+
+### Known issues
+- `peak-s6-amb26` (800 m): the trace starts at second 3, so its first stay starts there; the labels count the trip
+  from 0 (the script prints a note).
+- With a preparation time of 30 s, more than a third of the edge stays at 800 m are too short to prepare (v3 rule).
+  Whether the AI should then stay on the old server is a Phase 4 question (#88).

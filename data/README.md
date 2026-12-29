@@ -29,6 +29,7 @@ processed/site_labels.csv                scripts/sim/make_site_labels.py (docs/d
 processed/site_labels_trips.csv          scripts/sim/make_site_labels.py (docs/data.md section 9)
 processed/site_labels_a3.csv, site_labels_trips_a3.csv   make_site_labels.py --source a3 (section 9, the answer key)
 processed/a3/a3_serving.csv, a3_events.csv   scripts/sim/make_a3_handovers.py (docs/data.md section 10)
+processed/coverage_a3.csv, coverage_isd800_a3.csv   scripts/sim/make_coverage.py (docs/data.md section 13)
 ```
 
 Every dataset has a guide in [docs/data.md](../docs/data.md) recording its source, licence, download date and row counts.
