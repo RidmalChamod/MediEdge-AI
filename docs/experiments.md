@@ -20,6 +20,7 @@ Starts being used from the phases that produce results.
 | [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
 | [EXP-006](#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) | A3 handovers vs Simu5G's, for several A3 values | 2 | 2026-12-26 | Provisional. A3 ≥ 2 dB: no ping-pong (402 → 178–186 site changes), same ~1 real move per trip, about 2 s later per dB; peak ≈ off-peak |
 | [EXP-008](#exp-008--800-m-layout-one-trip-test) | 800 m layout: one-trip test | 1 | 2026-12-28 | Signal, loss and delay as at 1732 m; 8 site changes and 3 migrations instead of 1 site change; no ping-pong with A3 (one route only) |
+| [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check) | 800 m traces: 180 trips and the A3 check | 1, 2 | 2026-12-29 | 180 trips complete, 99.8 % packets; A3 3 dB / 0 s: 3.6 % ping-pong (limit 5 %), 563 real moves, 441 migrations (2.5 per trip); 800 m and 3 dB / 0 s confirmed |
 
 ---
 
@@ -499,6 +500,70 @@ These short runs also checked the new run folders and `export_traces.py --isd 80
 3. **No ping-pong with A3** from 2 dB, also with a time-to-trigger of 0 s.
 4. **Limits:** one route, and the three seeds give nearly the same moves, so this is not three independent tests. The
    trip is also long (545 s; the average trip is 204 s). Check ping-pong and migrations again on the first 180 trips.
+
+---
+
+## EXP-010 — 800 m traces: 180 trips and the A3 check
+
+| | |
+|---|---|
+| **Date** | 2026-12-28 (run) / 2026-12-29 (analysis) |
+| **Who** | RidmalChamod (run and analysis by Claude Code on request) |
+| **Phase** | 1 (traces), 2 (task 6, #68) |
+| **Git commit** | `main` after PR #81 (layout, trips and scripts) |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0017 |
+
+### Question
+Do the 180 trips at 800 m confirm the layout ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips))
+and the A3 values 3 dB / 0 s ([0015](decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2))? The
+limit was fixed before the run: 5 % or more ping-pong handovers means 3 dB / 1 s.
+
+### Setup
+Trips batch 1 of 0016: off-peak seeds 1–3 and peak seeds 4–6, 30 ambulances each, 180 different pickups. Six Simu5G runs
+in parallel (configs `Trace-isd800-<level>-s<seed>`), 2,468–2,730 simulated seconds each. Commands:
+[data.md §7](data.md#7-ambulance-traces-simu5g), §9 and §10. Data in git: `data/processed/traces_isd800/`, `a3_isd800/`,
+`site_labels_isd800_a3.csv`, `site_labels_trips_isd800_a3.csv`.
+
+### Results
+**Run:** all six finished without errors in 6 h 52 min (~0.10 simulated seconds per second each), up to 350 MB per run.
+
+**Traces:** 180 trips, 37,647 rows, no missing seconds.
+
+| | 800 m | 1732 m (EXP-004) |
+|---|---|---|
+| Packets received while `stream_on` | 99.80–99.83 % | 99.79–99.88 % |
+| Data SINR median / worst 5 % | 12.5 / −6.4 dB | 12 dB / – |
+| Delay median / worst | 6.3 ms / 0.81 s | 5.8 ms / 1.36 s |
+| Seconds with a delay over 500 ms | 3 (2 trips) | 42 (31 trips) |
+
+**Handover rules** (180 trips, offset 0 dB):
+
+| Rule | Handovers | Site changes | Ping-pong handovers | Real moves (per trip) | Later than Simu5G (median) |
+|---|---|---|---|---|---|
+| Simu5G | 1,059 | 796 | 266 (25.1 %) | 569 (3.16) | |
+| A3 2 dB / 0 s | 862 | 614 | 40 (4.6 %) | 569 (3.16) | 0 s |
+| **A3 3 dB / 0 s** | **839** | **587** | **30 (3.6 %)** | **563 (3.13)** | 2 s |
+| A3 2 dB / 1 s | 844 | 603 | 26 (3.1 %) | 565 (3.14) | 2 s |
+| A3 3 dB / 1 s | 826 | 585 | 13 (1.6 %) | 563 (3.13) | 3 s |
+
+Ping-pong per run at 3 dB / 0 s: off-peak 3.5 / 2.3 / 7.5 % (seeds 1–3), peak 5.1 / 0.0 / 3.4 % (seeds 4–6). It comes from
+12 of the 180 trips.
+
+**Migrations** (A3 3 dB / 0 s, 11 edge servers): **441, 2.45 per trip**; one trip has none (1732 m: 178, one edge server per
+site, 35 trips without). Off-peak 209, peak 232.
+
+| To edge server | `E-H` | `E-02` | `E-04` | `E-06` | `E-05` | `E-01` | `E-09` | `E-10` | `E-07` | `E-03` | `E-08` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Migrations | 179 | 111 | 48 | 45 | 36 | 8 | 5 | 4 | 3 | 1 | 1 |
+
+### Conclusion
+1. **800 m and 3 dB / 0 s are confirmed.** Ping-pong is 3.6 %, under the 5 % limit. 3 dB / 1 s gives the same real moves
+   with less ping-pong (1.6 %) and stays the fallback.
+2. **Enough decisions to learn from:** 2.5 times the migrations of 1732 m, and nearly every trip has one.
+3. **Limits:** 179 of the 441 migrations go to the hospital's own server, which is easy to predict: report them separately
+   (0017). Of the other 262, most go to four edge servers; six edge servers get 8 or fewer, too few to
+   learn or score each on its own.
+4. **Next:** road speeds and road → cell map, baselines and HMM on these traces (#80).
 
 ---
 

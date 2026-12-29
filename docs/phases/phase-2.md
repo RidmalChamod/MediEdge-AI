@@ -74,6 +74,13 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-29 — Task 6: 180 trips at 800 m simulated and checked (`RidmalChamod`, #68)
+- Six Simu5G runs without errors (6 h 52 min): [EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check).
+- A3 3 dB / 0 s: 3.6 % ping-pong, under the 5 % limit: values and layout confirmed (0015, 0016). 441 migrations
+  between 11 edge servers (2.5 per trip), 179 of them to the hospital's server.
+- Traces, A3 handovers and labels in git (`*_isd800`). Next: road graph and baselines on them (#80).
+- `tower_layout.py --macro-only` skips the unused hetnet file (review of PR #81).
+
 ### 2026-12-28 — Task 4: A3 answer key made (`Dilumi26`, #66)
 - `make_a3_handovers.py` with the values of [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)
   (3 dB / 0 s), then `make_site_labels.py --source a3`: 178 real moves (0.99 per trip), 0 ping-pong, 35 trips without

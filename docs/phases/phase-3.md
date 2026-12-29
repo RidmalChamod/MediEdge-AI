@@ -4,10 +4,10 @@
 >
 > **Runs in parallel with the new simulations.** The A3 values (3 dB / 0 s, [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)),
 > the metrics and the baselines ([0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer)) are
-> decided. `RidmalChamod` is running the simulations for the working layout, **800 m** (38 sites / 114 cells, one at
+> decided. The traces and labels of the working layout exist since 2026-12-29: **800 m** (38 sites / 114 cells, one at
 > the hospital, 11 edge servers, [0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)),
-> with 1000 m as the fallback. Phase 3 code is built on the current 1732 m traces (7 sites); results are
-> **provisional** until the 800 m traces exist (and the A3 values are re-checked on them). The code stays.
+> checked in [EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check). Phase 3 code was started on the
+> 1732 m traces (7 sites); results on those are **provisional** until re-run at 800 m (task 6). The code stays.
 
 | | |
 |---|---|
@@ -107,6 +107,10 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-29 — 800 m traces and labels ready (`RidmalChamod`, for #80)
+- `traces_isd800/`, `a3_isd800/` and `site_labels_isd800_a3.csv`: 180 trips, 441 migrations; A3 values and layout
+  confirmed ([EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check)). New work can use them now.
 
 ### 2026-12-28 — Plan agreed, phase started (PR #73)
 - Team agreed the plan; HMM (task 3, #76) moved to `Dilumi26`, `RidmalChamod` keeps task 6 and the 800 m simulations.
