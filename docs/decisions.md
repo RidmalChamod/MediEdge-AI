@@ -867,7 +867,8 @@ Task 5 (#44) becomes:
 
 ## 0015 — A3 handover values and the handover "truth" for Phase 2
 
-- **Status:** Accepted; the values are **provisional** until checked on the 180 trips at 800 m (fallback rule below)
+- **Status:** Accepted; the values are **confirmed** on the 180 trips at 800 m (2026-12-29,
+  [EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check)): 3.6 % ping-pong, below the 5 % limit, so the fallback is not used
 - **Date:** 2026-12-28 (proposed 2026-12-26)
 - **Decided by:** team, at the Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)):
   RidmalChamod, Dilumi26, samadhiniperera (proposed by Dilumi26). Metrics and baselines of the same session:
@@ -952,7 +953,9 @@ change which site changes are migrations, not the handovers decided here.
 - Provisional with the layout: the working layout is 800 m (0016; 38 sites / 114 cells, 1000 m as the fallback).
   When its first 180 trips exist, re-check with `compare_a3_simu5g.py`, for the **time-to-trigger as well as the
   margin**, and apply the fallback rule: 5 % or more ping-pong handovers at 3 dB / 0 s → **3 dB / 1 s**. Record the
-  result in EXP-006 (or a new experiment) and confirm the values here.
+  result in EXP-006 (or a new experiment) and confirm the values here. **Done 2026-12-29:** 30 of 839 handovers
+  (3.6 %) are ping-pong, so 3 dB / 0 s stays ([EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check)). Two of the six runs are above 5 %
+  on their own (7.5 % and 5.1 %); the rule is for all 180 trips together.
 - Labels at 800 m: `make_site_labels.py --source a3 --edge-map data/processed/edge_groups_isd800.csv` marks the
   migrations by the definition above.
 
@@ -1017,8 +1020,9 @@ fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m.
 1732 m; 8 site changes and 3 migrations instead of 1 site change; **no ping-pong with A3** at 2–3 dB, 0–1 s.
 
 ### Consequences
-- **Provisional until batch 1 is checked:** the test is one route. If the 180 trips show ping-pong with A3, first try
-  a time-to-trigger of 1 s (0015), then 1000 m.
+- **Batch 1 checked 2026-12-29 ([EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check)): 800 m stays**, the 1000 m fallback is not needed.
+  A3 3 dB / 0 s: 3.1 real site moves and 2.5 migrations per trip, 1 trip without one, 3.6 % ping-pong (model
+  estimate with 2 dB / 1 s: 2.9 and 2.4).
 - Traces go to `data/processed/traces_isd800/`; the 1732 m traces stay for development and comparison.
 - Phase 2 is run again on the new traces: road → cell map, A3 replay, labels with `--edge-map
   data/processed/edge_groups_isd800.csv`, EXP-006 (#68).

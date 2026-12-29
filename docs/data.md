@@ -285,7 +285,7 @@ Takes ~20 s. Options (defaults = decision 0008): `--macro-isd 500`, `--pop-cell 
 Macro only, one site exactly at Gate 1 (`--anchor`), sites up to 400 m outside the box kept (`--margin`): 38 sites /
 114 cells, 30 m, 43 dBm.
 ```powershell
-python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 --anchor 6.918915 79.867364 --margin 400
+python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 --anchor 6.918915 79.867364 --margin 400 --macro-only
 python scripts/sim/make_edge_groups.py --tag _isd800 --edges 11
 python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd800 --macro-isd 800 --radius 10000 --bg-ues 3
 ```
@@ -295,7 +295,7 @@ python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd800 --macro-i
 | `data/processed/edge_groups_isd800.csv` | `site_id, edge_id`: `E-H` (hospital alone), `E-01`–`E-10` (3–4 sites each); for `--edge-map` (§9) |
 | `docs/img/tower-layout_isd800.png`, `docs/img/edge-groups_isd800.png` | Maps |
 
-The first command also writes `towers_hetnet_isd800.csv`, which is not used; delete it.
+`--macro-only` leaves out the small cells and the hetnet file, which this layout does not use.
 
 ![Edge groups, 800 m layout](img/edge-groups_isd800.png)
 
@@ -423,6 +423,11 @@ python scripts/sim/export_traces.py --isd 800                                   
 ### Output (in git)
 `data/processed/traces/trace_<level>-s<seed>.csv`: six files, ~1.7 MB each. One row per ambulance per second of its
 trip (from the second it appears in SUMO until arrival).
+
+`data/processed/traces_isd800/`: the 800 m layout, off-peak seeds 1–3 and peak seeds 4–6, six files, ~5.5 MB each. Same
+columns, with the beacon SINR of all 114 cells (`sinr_M01-1` … `sinr_M38-3`): 180 trips, 37,647 rows. Results:
+[EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check). Peak and off-peak trips have different pickups here, but `trip_id`s of the
+off-peak trips are the same as at 1732 m: never mix the two folders.
 
 ### Columns
 | Column | Meaning |
@@ -619,13 +624,21 @@ python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --t
 0 in 35 trips, 1 in 119, 2 in 21, 3 in 3, 4 in 2. Same as the 3 dB / 0 s row of
 [EXP-006](experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values).
 
+### Result (800 m, source `a3`, the answer key for the working layout, 2026-12-29)
+```powershell
+python scripts/sim/make_a3_handovers.py --cells data/processed/towers_uniform_isd800.csv --traces data/processed/traces_isd800 --out data/processed/a3_isd800
+python scripts/sim/make_site_labels.py --source a3 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+```
+`site_labels_isd800_a3.csv` and `site_labels_trips_isd800_a3.csv`: 587 site changes, **563 real moves (3.13 per trip)**,
+**441 migrations (2.45 per trip)** between 11 edge servers, 179 of them to `E-H`; 1 trip without a move. Details:
+[EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check).
+
 ### Known issues
-- Provisional: based on the 1732 m network. The working layout is now 800 m
+- The files without `_isd800` are based on the 1732 m network. The working layout is now 800 m
   ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)); the script reads the
-  sites from the traces, so it only needs its traces and a run with `--traces`, `--tag` and `--edge-map
-  data/processed/edge_groups_isd800.csv` (Phase 3 task 6, #80).
-- The truth is A3 (decision 0015); the A3 values are provisional until checked on the 800 m trips (5 % ping-pong
-  rule). Simu5G's labels stay for comparison.
+  sites from the traces. The 800 m labels exist (Result below the 1732 m ones).
+- The truth is A3 (decision 0015); the A3 values are confirmed on the 800 m trips (EXP-010). Simu5G's labels stay for
+  comparison.
 - The 10 s limit for a real move is the trace's ping-pong window (`MIN_VISIT_S`, kept in 0015).
 - 1 s traces: a change is timed to the second.
 
@@ -644,7 +657,7 @@ python scripts/sim/make_site_labels.py --traces data/processed/traces_isd600 --t
   seconds in the condition (each neighbour its own counter; if several trigger together, the strongest). Each trip
   starts on Simu5G's serving cell in its first row (`serving_cell`, §7), so both rules start on the same cell; A3
   leaves it only through the rule above, and the start is not counted as a handover.
-- Values: `configs/a3.json`. **Empty until the Phase 2 design session (#63)**; the script stops while they are.
+- Values: `configs/a3.json` (3 dB / 0 s, decision 0015); the script stops while a value is empty.
 
 ### How to reproduce
 ```powershell
@@ -672,6 +685,9 @@ join to the traces on `trip_id` + `time_s`.
 
 **`data/processed/a3/a3_events.csv`**: one row per A3 handover: `trip_id`, `time_s`, `from_cell`, `to_cell`,
 `site_change`, `ping_pong`.
+
+**`data/processed/a3_isd800/`**: the same two files for the 800 m traces (command in §9): 839 handovers, 587 site changes,
+30 ping-pong (3.6 %); same cell as Simu5G in 93.8 % of rows.
 
 ### Known issues
 - Time-to-trigger in whole seconds only (traces are 1 s; 3GPP uses 40–480 ms). `ttt_s` = N means the condition

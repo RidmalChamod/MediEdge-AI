@@ -14,17 +14,17 @@ Usage
   python scripts/sim/tower_layout.py --bbox ... --macro-isd 1732 --macro-height 30 --macro-power 43 --tag _isd1732
       # macro-only test set (1732 m ISD, 30 m, 43 dBm/sector): writes towers_uniform_isd1732.csv (+ hetnet, unused)
   python scripts/sim/tower_layout.py --bbox ... --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 \
-      --anchor 6.918915 79.867364 --margin 400
-      # 800 m, one site exactly at Gate 1, and also the sites up to 400 m outside the box (they serve its edge)
+      --anchor 6.918915 79.867364 --margin 400 --macro-only
+      # 800 m, no small cells and no hetnet file, one site exactly at Gate 1, and also the sites up to 400 m outside the box (they serve its edge)
 
 Input
   data/raw/worldpop/lka_ppp_2020_UNadj_constrained.tif   (download: docs/data.md section 4)
   data/processed/colombo.graphml                         (optional, roads on the map; scripts/data/download_osm.py)
 
 Output (<tag> = --tag, empty by default)
-  data/processed/towers_hetnet<tag>.csv    one row per cell (macro + small)
+  data/processed/towers_hetnet<tag>.csv    one row per cell (macro + small); not with --macro-only
   data/processed/towers_uniform<tag>.csv   baseline: macro grid only
-  docs/img/tower-layout<tag>.png           map of both layouts
+  docs/img/tower-layout<tag>.png           map of both layouts (--macro-only: the macro grid)
 """
 import argparse
 import math
@@ -142,7 +142,7 @@ def cells_table(sites: list[dict], to_wgs: Transformer) -> pd.DataFrame:
     return pd.DataFrame(rows)[COLUMNS]
 
 
-def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_area_km2, out: Path, isd: float,
+def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame | None, cell_area_km2, out: Path, isd: float,
              margin: float = 0.0):
     import matplotlib
     matplotlib.use("Agg")
@@ -154,10 +154,13 @@ def draw_map(bbox, people, uniform: pd.DataFrame, hetnet: pd.DataFrame, cell_are
         import osmnx as ox
         roads = ox.graph_to_gdfs(ox.load_graphml(GRAPHML), nodes=False).to_crs("EPSG:4326")  # graphml is in metres
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 7.2), constrained_layout=True)
+    panels = [(uniform, f"Baseline: uniform macro grid (UMa, {isd:g} m)")]
+    if hetnet is not None:
+        panels.append((hetnet, "HetNet: macro grid + small cells (UMi)"))
+    fig, axes = plt.subplots(1, len(panels), figsize=(7 * len(panels), 7.2), constrained_layout=True, squeeze=False)
+    axes = axes[0]
     density = people / cell_area_km2
-    for ax, df, title in ((axes[0], uniform, f"Baseline: uniform macro grid (UMa, {isd:g} m)"),
-                          (axes[1], hetnet, "HetNet: macro grid + small cells (UMi)")):
+    for ax, (df, title) in zip(axes, panels):
         im = ax.imshow(density, origin="lower", extent=(west, east, south, north),
                        cmap="Greys", alpha=0.55, aspect="auto")
         if roads is not None:
@@ -198,6 +201,8 @@ def main() -> None:
                     help="put one macro site exactly here, e.g. Gate 1 (default: grid centred on the box)")
     ap.add_argument("--margin", type=float, default=0.0,
                     help="also keep macro sites up to this far outside the box, m (default: 0)")
+    ap.add_argument("--macro-only", action="store_true",
+                    help="no small cells: write only the uniform file, not the hetnet file")
     ap.add_argument("--tag", default="", help="suffix for the output files, e.g. _isd1732 (default: none)")
     ap.add_argument("--pop-cell", type=float, default=250, help="population grid cell size, m (0008: 250)")
     ap.add_argument("--pop-percentile", type=float, default=90, help="hotspot threshold percentile (0008: 90)")
@@ -232,24 +237,27 @@ def main() -> None:
     macro = [{"site_id": f"M{k:02d}", "type": "macro", "tech": "4G" if g else "5G", "x": x, "y": y}
              for k, ((x, y), g) in enumerate(zip(macro_xy, is_4g), start=1)]
 
-    # 2. Small cells in population hotspots
+    # 2. Small cells in population hotspots (--macro-only: population for the map only)
     n_x = int(math.ceil((x1 - x0) / args.pop_cell))
     n_y = int(math.ceil((y1 - y0) / args.pop_cell))
     cell_area_km2 = (args.pop_cell / 1000) ** 2
     people, cx, cy = population_grid(args.bbox, to_utm, x0, y0, args.pop_cell, n_x, n_y)
-    small_xy, threshold, n_hot, n_skipped = place_small_cells(
-        people, cx, cy, macro_xy, args.pop_percentile, args.small_min_dist, args.small_macro_dist, cell_area_km2)
-    small = [{"site_id": f"S{k:02d}", "type": "small", "tech": "5G", "x": x, "y": y}
-             for k, (x, y) in enumerate(small_xy, start=1)]
+    small = []
+    if not args.macro_only:
+        small_xy, threshold, n_hot, n_skipped = place_small_cells(
+            people, cx, cy, macro_xy, args.pop_percentile, args.small_min_dist, args.small_macro_dist, cell_area_km2)
+        small = [{"site_id": f"S{k:02d}", "type": "small", "tech": "5G", "x": x, "y": y}
+                 for k, (x, y) in enumerate(small_xy, start=1)]
 
     # 3. Output
     uniform = cells_table(macro, to_wgs)
-    hetnet = cells_table(macro + small, to_wgs)
-    assert hetnet.cell_id.is_unique, "duplicate cell IDs"
+    hetnet = None if args.macro_only else cells_table(macro + small, to_wgs)
+    assert (uniform if hetnet is None else hetnet).cell_id.is_unique, "duplicate cell IDs"
     DATA_PROCESSED.mkdir(parents=True, exist_ok=True)
     out_h = DATA_PROCESSED / f"towers_hetnet{args.tag}.csv"
     out_u = DATA_PROCESSED / f"towers_uniform{args.tag}.csv"
-    hetnet.to_csv(out_h, index=False)
+    if hetnet is not None:
+        hetnet.to_csv(out_h, index=False)
     uniform.to_csv(out_u, index=False)
     draw_map(args.bbox, people, uniform, hetnet, cell_area_km2, args.map, args.macro_isd, args.margin)
 
@@ -259,14 +267,16 @@ def main() -> None:
     print(f"Box: {(x1 - x0):,.0f} m x {(y1 - y0):,.0f} m = {area_km2:.1f} km2   people: {people.sum():,.0f}")
     print(f"Macro (UMa): {len(macro)} sites ({n_4g} 4G only), {len(uniform)} cells; "
           f"density {len(macro) / ((x1 - x0 + 2 * m) * (y1 - y0 + 2 * m) / 1e6):.1f} sites/km2; nearest neighbour {np.median(nn):.0f} m")
-    print(f"Hotspots: {n_hot} of {people.size} cells >= P{args.pop_percentile:g} "
-          f"({threshold:,.0f} people/km2)")
-    print(f"Small (UMi): {len(small)} sites placed, {n_skipped} hotspot cells skipped by the spacing rules")
-    if len(small):
-        covered = sum(people[int((y - y0) // args.pop_cell), int((x - x0) // args.pop_cell)] for x, y in small_xy)
-        print(f"             people in the cells that got a small cell: {covered / people.sum():.0%}")
-    print(f"HetNet total: {len(macro) + len(small)} sites, {len(hetnet)} cells")
-    print(f"saved {out_h}\nsaved {out_u}\nsaved {args.map}")
+    if hetnet is not None:
+        print(f"Hotspots: {n_hot} of {people.size} cells >= P{args.pop_percentile:g} "
+              f"({threshold:,.0f} people/km2)")
+        print(f"Small (UMi): {len(small)} sites placed, {n_skipped} hotspot cells skipped by the spacing rules")
+        if len(small):
+            covered = sum(people[int((y - y0) // args.pop_cell), int((x - x0) // args.pop_cell)] for x, y in small_xy)
+            print(f"             people in the cells that got a small cell: {covered / people.sum():.0%}")
+        print(f"HetNet total: {len(macro) + len(small)} sites, {len(hetnet)} cells")
+        print(f"saved {out_h}")
+    print(f"saved {out_u}\nsaved {args.map}")
     print("\n-> record these numbers in docs/data.md and decision 0008")
 
 
