@@ -121,3 +121,22 @@ def short_for(stays: pd.DataFrame, prep_times_s, margin_s: float, floor_s: float
                      "short": int((later.dwell_s < m).sum()),
                      "short_share": (later.dwell_s < m).mean() if len(later) else np.nan})
     return pd.DataFrame(rows)
+
+
+def next_stays(stays: pd.DataFrame, t: np.ndarray) -> pd.DataFrame:
+    """The real next stay for each second t of one trip (stays of one trip and level, in order): the stay that starts
+    after t, with its unit, seconds until it starts, dwell, whether it is the trip's last, and the unit after it.
+    For checking forecasts only: these are known after the trip."""
+    st = stays.sort_values("order")
+    entry = st.entry_s.to_numpy()
+    k = np.searchsorted(entry, np.asarray(t), side="right")      # first stay starting after t
+    n = len(st)
+    has = k < n
+    kk = np.minimum(k, n - 1)
+    unit = st.unit.to_numpy(dtype=object)
+    after = np.append(unit[1:], None)
+    return pd.DataFrame({"real_next": np.where(has, unit[kk], None),
+                         "real_in_s": np.where(has, entry[kk] - np.asarray(t), np.nan),
+                         "real_dwell_s": np.where(has, st.dwell_s.to_numpy()[kk], np.nan),
+                         "real_last": np.where(has, st["last"].to_numpy(dtype=bool)[kk], False),
+                         "real_after": np.where(has, after[kk], None)})

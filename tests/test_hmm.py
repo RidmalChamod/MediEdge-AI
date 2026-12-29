@@ -155,6 +155,45 @@ class Checks(unittest.TestCase):
         self.assertAlmostEqual(mid.right, 1.0)
 
 
+class Phase4(unittest.TestCase):
+    SITE_EDGE = np.array([0, 0, 1, 2])                                 # sites A, B on E0; C on E1; D on E2
+
+    def test_edge_probability_is_the_sum_of_its_sites(self):
+        belief = np.array([[0.0, 0.3, 0.4, 0.3], [0.0, 0.7, 0.2, 0.1]])  # current site A (E0)
+        nxt, p, same = hmm.edge_forecast(belief, np.array([0, 0]), self.SITE_EDGE, 3)
+        self.assertEqual(list(nxt), [1, 1])                           # E1 most likely among the other servers
+        np.testing.assert_allclose(p, [0.4, 0.2])
+        np.testing.assert_allclose(same, [0.3, 0.7])                  # next site B: stays on E0
+
+    def test_edge_runs_join_sites_of_one_server(self):
+        runs = hmm.edge_runs([(0, 0.0), (1, 5.0), (2, 12.0), (2, 20.0), (3, 30.0)], self.SITE_EDGE)
+        self.assertEqual(runs, [(0, 0.0), (1, 12.0), (2, 30.0)])
+
+    def test_edge_runs_skip_bounces_on_the_route(self):
+        seq = [(0, 0.0), (2, 20.0), (3, 26.0), (2, 30.0), (3, 60.0), (0, 90.0)]   # E0, E1, E2 for 4 s, E1, E2, E0
+        self.assertEqual(hmm.edge_runs(seq, self.SITE_EDGE, min_s=10), [(0, 0.0), (1, 20.0), (2, 60.0), (0, 90.0)])
+        self.assertEqual(len(hmm.edge_runs(seq, self.SITE_EDGE)), 6)          # off: every area kept
+
+    def test_stay_forecast(self):
+        runs = [(0, 0.0), (1, 12.0), (2, 30.0)]
+        self.assertEqual(hmm.stay_forecast(runs, 0, 1, end_t=80.0), (12.0, 18.0, 2, False))
+        t, stay, after, open_ = hmm.stay_forecast(runs, 0, 2, end_t=80.0)   # the last area: the route ends there
+        self.assertEqual((t, stay, after, open_), (30.0, 50.0, -1, True))
+        t, stay, after, open_ = hmm.stay_forecast(runs, 0, 5, end_t=80.0)   # not on the route
+        self.assertTrue(np.isnan(t) and np.isnan(stay) and after == -1 and not open_)
+
+    def test_stay_forecast_skips_the_current_server(self):
+        self.assertTrue(np.isnan(hmm.stay_forecast([(0, 0.0), (1, 9.0)], 0, 0, end_t=20.0)[0]))
+
+    def test_filter_can_keep_the_belief(self):
+        A = hmm.transitions(moves(("A", "B"), ("A", "C")), SITES, alpha=0.1)
+        best, prob, b = hmm.filter_trip(np.array([0, 0, 1]), np.zeros((3, 3)), np.array([-1, 2, -1]), A,
+                                        hmm.Params(beta=0.0, road_ratio=3.0), keep_belief=True)
+        np.testing.assert_allclose(b.sum(axis=1), 1.0)
+        np.testing.assert_allclose(b.max(axis=1), prob)
+        self.assertEqual(b[0, 0], 0.0)                                # never the current site
+
+
 class Config(unittest.TestCase):
     def test_project_config_loads(self):
         cfg = hmm.load_config()

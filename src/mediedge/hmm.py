@@ -57,7 +57,8 @@ def load_config(path: Path | str = CONFIG_FILE) -> dict:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     cfg = {k: v for k, v in raw.items() if not k.startswith("_")}
     need = {"beta", "road_ratio", "eps", "alpha", "horizon_s", "lookahead_s", "trend_window_s", "signal_floor_db",
-            "prepare_p", "standby_p", "wrong_road_share", "wrong_road_seed", "top_sites"}
+            "prepare_p", "standby_p", "wrong_road_share", "wrong_road_seed", "top_sites",
+            "stay_lookahead_s", "route_min_stay_s"}
     missing = need - set(cfg)
     if missing:
         raise ValueError(f"{path}: missing {sorted(missing)}")
@@ -146,12 +147,14 @@ def trend_time(sinr: np.ndarray, serving: np.ndarray, cell_site: np.ndarray, n_s
 
 
 def filter_trip(cur: np.ndarray, signal: np.ndarray, road_next: np.ndarray, A: np.ndarray,
-                p: Params) -> tuple[np.ndarray, np.ndarray]:
+                p: Params, keep_belief: bool = False):
     """Forward filter of one trip. cur: current site per second (index); signal: seconds x sites (site_signal);
-    road_next: the road graph's next site per second (index, -1 = none). Returns (best site, its probability)."""
+    road_next: the road graph's next site per second (index, -1 = none). Returns (best site, its probability), and
+    with keep_belief also the whole belief (seconds x sites, each row sums to 1)."""
     n_t, n = signal.shape
     best = np.full(n_t, -1)
     prob = np.zeros(n_t)
+    beliefs = np.zeros((n_t, n)) if keep_belief else None
     b = None
     for t in range(n_t):
         c = cur[t]
@@ -175,7 +178,9 @@ def filter_trip(cur: np.ndarray, signal: np.ndarray, road_next: np.ndarray, A: n
         b = b / s if s > 0 else prior.copy()
         k = int(b.argmax())
         best[t], prob[t] = k, b[k]
-    return best, prob
+        if keep_belief:
+            beliefs[t] = b
+    return (best, prob, beliefs) if keep_belief else (best, prob)
 
 
 def predict_time(best: np.ndarray, road_times: list[dict], trend: np.ndarray) -> np.ndarray:
@@ -192,6 +197,66 @@ def predict_time(best: np.ndarray, road_times: list[dict], trend: np.ndarray) ->
 def tier(prob: np.ndarray, prepare_p: float, standby_p: float) -> np.ndarray:
     """PREPARE / STANDBY / monitor, the fallback plan (v3)."""
     return np.where(prob >= prepare_p, "PREPARE", np.where(prob >= standby_p, "STANDBY", "monitor"))
+
+
+# --- for Phase 4: the next edge server and the stay there (#77, #88) -------------------------------------------
+def edge_forecast(belief: np.ndarray, cur_site: np.ndarray, site_edge: np.ndarray,
+                  n_edges: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """From the site belief (seconds x sites) to the next edge server: the site probabilities summed per edge
+    server (decision 0019, #88). The share on the current server means the next site move stays on it. Returns
+    (most likely other server, its probability = pred_edge_prob, probability of staying on the current server)."""
+    onehot = np.zeros((len(site_edge), n_edges))
+    onehot[np.arange(len(site_edge)), site_edge] = 1.0
+    ep = belief @ onehot
+    rows = np.arange(len(ep))
+    ce = site_edge[cur_site]
+    same = ep[rows, ce].copy()
+    ep[rows, ce] = -1.0
+    nxt = ep.argmax(axis=1)
+    return nxt, ep[rows, nxt], same
+
+
+def edge_runs(ahead: list[tuple[int, float]], site_edge: np.ndarray, min_s: float = 0.0) -> list[tuple[int, float]]:
+    """Sites on the route ahead [(site, seconds until there)] -> edge server areas in order [(edge, entry s)].
+    min_s > 0: an area passed in less than min_s seconds (not the first or the last) is a bounce, as in the answer
+    key (visits under 10 s): it is dropped and its time counts in the area before it."""
+    runs = []
+    for s, t in ahead:
+        e = int(site_edge[s])
+        if not runs or runs[-1][0] != e:
+            runs.append((e, t))
+    if min_s <= 0 or len(runs) < 3:
+        return runs
+    n = len(runs)
+    long = [k for k in range(n) if k in (0, n - 1) or runs[k + 1][1] - runs[k][1] >= min_s]
+    merged = []                                              # [edge, first run index, last run index]
+    for k in long:
+        if merged and merged[-1][0] == runs[k][0]:
+            merged[-1][2] = k
+        else:
+            merged.append([runs[k][0], k, k])
+    out = [(merged[0][0], runs[0][1])]
+    for a, b in zip(merged, merged[1:]):                     # entry: the first time on b after the last long stay at a
+        j = next(j for j in range(a[2] + 1, b[1] + 1) if runs[j][0] == b[0])
+        out.append((b[0], runs[j][1]))
+    return out
+
+
+def stay_forecast(runs: list[tuple[int, float]], cur_edge: int, target: int,
+                  end_t: float) -> tuple[float, float, int, bool]:
+    """For the edge server `target` on the route ahead (runs of edge_runs; end_t = seconds until the last road the
+    route shows): (seconds until it starts, expected stay there, the server after it or -1, open). open = the stay
+    goes on past what the route shows (the route ends there, the hospital, or the look-ahead ends): then the stay is
+    at least the value given. Not on the route (or the current server): (NaN, NaN, -1, False)."""
+    left = False
+    for k, (e, t) in enumerate(runs):
+        if e != cur_edge:
+            left = True
+        if left and e == target and e != cur_edge:
+            if k + 1 < len(runs):
+                return t, runs[k + 1][1] - t, runs[k + 1][0], False
+            return t, max(end_t - t, 0.0), -1, True
+    return np.nan, np.nan, -1, False
 
 
 # --- checks: what the HMM adds beyond the road graph -----------------------------------------------------------
