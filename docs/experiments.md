@@ -20,6 +20,7 @@ Starts being used from the phases that produce results.
 | [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
 | [EXP-006](#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) | A3 handovers vs Simu5G's, for several A3 values | 2 | 2026-12-26 | Provisional. A3 ≥ 2 dB: no ping-pong (402 → 178–186 site changes), same ~1 real move per trip, about 2 s later per dB; peak ≈ off-peak |
 | [EXP-008](#exp-008--800-m-layout-one-trip-test) | 800 m layout: one-trip test | 1 | 2026-12-28 | Signal, loss and delay as at 1732 m; 8 site changes and 3 migrations instead of 1 site change; no ping-pong with A3 (one route only) |
+| [EXP-009](#exp-009--simple-baselines-b0b4-on-the-a3-labels) | Simple baselines B0–B4 on the A3 labels | 2, 3 | 2026-12-28 | Provisional. Road graph (B4) is the one to beat: no migration missed, close to perfect on interruption, but 36 % of its preparations wasted, mostly by predictions of 5 s or less |
 
 ---
 
@@ -499,6 +500,72 @@ These short runs also checked the new run folders and `export_traces.py --isd 80
 3. **No ping-pong with A3** from 2 dB, also with a time-to-trigger of 0 s.
 4. **Limits:** one route, and the three seeds give nearly the same moves, so this is not three independent tests. The
    trip is also long (545 s; the average trip is 204 s). Check ping-pong and migrations again on the first 180 trips.
+
+---
+
+## EXP-009 — Simple baselines B0–B4 on the A3 labels
+
+| | |
+|---|---|
+| **Date** | 2026-12-28 |
+| **Who** | samadhiniperera (code and analysis by Claude Code on request) |
+| **Phase** | 2 (task 5, #67) and 3 (task 5a, #78) |
+| **Git commit** | branch `feat/67-simple-baselines` on `b8db801` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0017 |
+
+**Provisional:** 1732 m traces, 7 sites, one edge server per site. Rerun on the 800 m traces (#80).
+
+### Question
+How well do the simple methods of [decision 0017](decisions.md#0017--metrics-and-baselines-for-the-decision-layer)
+prepare the next edge server? This is what the HMM and the agents must beat.
+
+### Setup
+- 180 trips, answer key `site_labels_a3.csv` (A3 3 dB / 0 s): 178 migrations; every method uses A3's serving site.
+- Metrics and preparation rule of 0017. Preparation times 5–30 s are test values; switch time 0 (not measured, 0007).
+- B1 and B2 cannot say *when*, so they always expect a change now. B3 fits the signal trend and predicts the tower that
+  passes the A3 margin first; its window (60, 60 and 90 s for held-out seeds 1, 2, 3) is tuned on the other seeds. B4
+  learns its road → site map on the other seeds.
+- "Perfect" knows the labels: the best possible score, not a baseline.
+- Commands: [data.md §11](data.md#11-next-site-predictions-and-scores). Output: `results/scores/baselines_a3.csv`
+  (not in git).
+
+### Results
+Interruption = seconds per trip, for four preparation times:
+
+| Method | Preparations | Wasted | Accuracy | Missed | Lead (median) | 5 s | 10 s | 20 s | 30 s |
+|---|---|---|---|---|---|---|---|---|---|
+| B0 A3 only | 0 | – | 0 % | 100 % | 0 s | 4.94 | 9.89 | 19.78 | 29.67 |
+| B1 nearest tower | 780 | 77.2 % | 100 % | 0 % | 61 s | 0.00 | 0.02 | 0.94 | 3.17 |
+| B2 strongest signal | 691 | 74.2 % | 100 % | 0 % | 34.5 s | 0.00 | 0.02 | 0.78 | 2.54 |
+| B3 A3 trend | 246 | 31.7 % | 94.4 % | 5.6 % | 31 s | 0.28 | 0.70 | 2.76 | 6.65 |
+| **B4 road graph** | 278 | 36.0 % | 100 % | 0 % | 53 s | 0.00 | 0.02 | 0.30 | 1.70 |
+| Perfect | 178 | 0 % | 100 % | 0 % | 60 s | 0.00 | 0.02 | 0.30 | 1.54 |
+
+Scoring tool (task 2), next site; the next edge server is the same here:
+
+| Method | Seen | Right site | Time error (median) | False alarms | Missed | Warned ≥ 15 s ahead |
+|---|---|---|---|---|---|---|
+| B0 A3 only | 0 % | – | – | 0 % | 100 % | 0 % |
+| B1 nearest tower | 100 % | 78.6 % | – | 100 % | 3.4 % | 85.4 % |
+| B2 strongest signal | 99.6 % | 76.3 % | – | 99.5 % | 0 % | 92.1 % |
+| B3 A3 trend | 57.4 % | 95.8 % | 6.5 s | 4.1 % | 5.6 % | 80.3 % |
+| **B4 road graph** | 95.6 % | 98.3 % | 3.2 s | 3.2 % | 0 % | 97.2 % |
+
+Off-peak and peak differ by at most 2.2 points in wasted preparations and 0.44 s per trip in interruption.
+
+**B4's waste:** 76 of its 100 wasted preparations come from predictions that last 5 s or less; 60 of the 100 are for M01.
+
+**B3's window:** a short window reacts to noise. A fixed 20 s misses nothing but wastes 52 % (371 preparations).
+
+### Conclusion
+1. **B4 is the one to beat**, as 0017 expected. Its interruption is almost that of perfect prediction, so at 1732 m a
+   better method can only win on **wasted preparations**.
+2. **B1 and B2 reach low interruption by preparing almost everything:** three of four preparations are wasted. This is
+   why 0017 reports both numbers together.
+3. **B3 wastes slightly less than B4 but warns later** and misses 5.6 %. It needs no route, so signal and route may
+   complement each other in the HMM.
+4. **Idea for the HMM or the trigger:** ignore predictions that last only a few seconds. Not applied to B4 here.
+5. Accuracy is easy with 7 sites; the real test is 800 m (38 sites, 11 edge servers).
 
 ---
 

@@ -74,6 +74,12 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-28 — Task 5: simple baselines scored (`samadhiniperera`, #67)
+- B0–B4 of [0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer) on all 180 trips with the A3 answer
+  key and the 0017 metrics: [EXP-009](../experiments.md#exp-009--simple-baselines-b0b4-on-the-a3-labels) (provisional).
+- The road graph (B4) is the one to beat: 0 of 178 migrations missed, 36 % of its preparations wasted.
+- The metrics are in `src/mediedge/preparations.py`, any predictor can use them. Cells and sites come from the files.
+
 ### 2026-12-28 — Task 4: A3 answer key made (`Dilumi26`, #66)
 - `make_a3_handovers.py` with the values of [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)
   (3 dB / 0 s), then `make_site_labels.py --source a3`: 178 real moves (0.99 per trip), 0 ping-pong, 35 trips without
