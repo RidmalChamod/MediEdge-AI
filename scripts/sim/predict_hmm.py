@@ -1,0 +1,226 @@
+"""HMM next-site predictions, holding out whole seeds (Phase 3 task 3, #76).
+
+For each seed: learn the road -> site map and the transitions between sites from the other seeds, pick beta and
+road_ratio (configs/hmm.json candidates) by the f1 of used preparations and prepared migrations on the other seeds
+(as B3 in predict_baselines.py), then predict every second of the held-out trips (src/mediedge/hmm.py). The current
+site comes from the same handover source as the labels (A3, data.md §11).
+
+The HMM predicts sites only. The scoring tool looks up the edge server of the predicted site in the fixed map, as for
+the baselines (choosing the edge server is LinUCB's job, Phase 4).
+
+Also writes the checks of what the HMM adds beyond the road graph (EXP-007):
+  1. hmm_no_road:          the HMM without the road graph (beta tuned alone, time from the signal trend only);
+                           compare with B1-B3.
+  2. hmm_wrong_road and    the road graph given a wrong next site on purpose on a share of the stays in a site
+     road_next_wrong_road: (configs/hmm.json wrong_road_share); the HMM keeps the values tuned on correct roads.
+                           road_next = the road graph's next site from the same route features (B4 rebuilt here),
+                           so the two compare like for like.
+  3. calibration:          per probability bin, how often the predicted site is right (printed, and saved).
+
+Output (git-ignored), in the scoring tool's format: results/predictions/<name><tag>_a3.csv
+    trip_id, t_trip_s, pred_site, pred_in_s [, prob, tier, test_seed, beta, road_ratio]
+and results/hmm<tag>_calibration.csv.
+
+Usage:
+  python scripts/sim/predict_hmm.py                                    # 1732 m
+  python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 \
+      --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv \
+      --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+then
+  python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv \
+      --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/hmm_isd800_a3.csv ...
+"""
+import argparse
+import sys
+from itertools import product
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts" / "sim"))
+import make_road_speeds  # noqa: E402
+from make_road_cells import fit  # noqa: E402
+from mediedge import a3, hmm  # noqa: E402
+from mediedge.preparations import f1, preparations  # noqa: E402
+from mediedge.road_graph import RoadGraph  # noqa: E402
+from mediedge.scoring import load_edge_map, load_labels, prepare, seed_folds, truth_table  # noqa: E402
+from predict_road_graph import A3_DIR, use_a3  # noqa: E402
+
+OUT_DIR = ROOT / "results" / "predictions"
+NO_ROAD = "no road"
+
+
+def road_features(g: RoadGraph, df: pd.DataFrame, site_idx: dict, lookahead: float):
+    """Per row: first time each site appears on the route ahead, and the next site that differs from the current one
+    (-1 = none within the look-ahead)."""
+    times, nxt = [], []
+    for e, pos, cs in zip(df.edge, df.pos_m, df.cur_site):
+        st = {}
+        ns = -1
+        for road, t in g.ahead(e, pos, lookahead):
+            s = site_idx.get(g.cell_of(road)["site_id"])
+            if s is None:
+                continue
+            st.setdefault(s, t)
+            if ns < 0 and s != cs:
+                ns = s
+        times.append(st), nxt.append(ns)
+    return times, np.array(nxt)
+
+
+def run_hmm(trips: dict, ids, A: np.ndarray, p: hmm.Params, road: dict) -> dict:
+    """Filter the given trips; road: trip -> (road_next, road_times) or NO_ROAD. Returns {trip: (best, prob, in_s)}."""
+    out = {}
+    for tid in ids:
+        tr = trips[tid]
+        if road is NO_ROAD:
+            nxt, times = np.full(len(tr["t"]), -1), [{}] * len(tr["t"])
+        else:
+            nxt, times = road[tid]
+        best, prob = hmm.filter_trip(tr["cur"], tr["sig"], nxt, A, p)
+        out[tid] = (best, prob, hmm.predict_time(best, times, tr["trend"]))
+    return out
+
+
+def hmm_frame(trips: dict, res: dict, sites: list, cfg: dict) -> pd.DataFrame:
+    names = np.array(sites, dtype=object)
+    parts = []
+    for tid, (best, prob, in_s) in res.items():
+        parts.append(pd.DataFrame({"trip_id": tid, "t_trip_s": trips[tid]["t"],
+                                   "pred_site": np.where(best >= 0, names[np.maximum(best, 0)], None),
+                                   "pred_in_s": in_s, "prob": prob,
+                                   "tier": hmm.tier(prob, cfg["prepare_p"], cfg["standby_p"])}))
+    return pd.concat(parts, ignore_index=True)
+
+
+def road_frame(trips: dict, road: dict, ids, sites: list) -> pd.DataFrame:
+    """The road graph alone: its next site and the time to it (B4 from the same route features)."""
+    names = np.array(sites, dtype=object)
+    parts = []
+    for tid in ids:
+        nxt, times = road[tid]
+        parts.append(pd.DataFrame({"trip_id": tid, "t_trip_s": trips[tid]["t"],
+                                   "pred_site": np.where(nxt >= 0, names[np.maximum(nxt, 0)], None),
+                                   "pred_in_s": [tm.get(k, np.nan) if k >= 0 else np.nan for k, tm in zip(nxt, times)]}))
+    return pd.concat(parts, ignore_index=True)
+
+
+def tune(trips, ids, A, grid, cfg, road, truth, edge_map, sites):
+    """The (beta, road_ratio) with the best f1 of 0017 preparations on the given (training) trips."""
+    score = {}
+    for beta, ratio in grid:
+        prm = hmm.Params(beta=beta, road_ratio=ratio, eps=cfg["eps"], alpha=cfg["alpha"])
+        pr = hmm_frame(trips, run_hmm(trips, ids, A, prm, road), sites, cfg)
+        score[beta, ratio] = f1(*preparations(prepare(pr, truth, edge_map)))
+    best = max(grid, key=lambda k: (round(score[k], 6), -k[0], k[1]))
+    return best, score
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--traces", type=Path, default=a3.TRACES_DIR, help="folder of trace_*.csv")
+    p.add_argument("--a3", type=Path, default=A3_DIR, help="folder with a3_serving.csv")
+    p.add_argument("--towers", type=Path, default=a3.CELLS_FILE, help="tower file: cell_id, site_id")
+    p.add_argument("--labels", type=Path, default=ROOT / "data" / "processed" / "site_labels_a3.csv")
+    p.add_argument("--edge-map", type=Path, help="CSV site_id,edge_id, for scoring the tuning (default: one per site)")
+    p.add_argument("--config", type=Path, default=hmm.CONFIG_FILE)
+    p.add_argument("--a3-config", type=Path, default=a3.CONFIG_FILE)
+    p.add_argument("--tag", default="", help="layout suffix of the output files, e.g. _isd800")
+    a = p.parse_args()
+
+    files = sorted(a.traces.glob("trace_*.csv"))
+    if not files or not a.labels.is_file():
+        sys.exit(f"[stop] need trace_*.csv in {a.traces} and {a.labels}")
+    cfg, a3_cfg = hmm.load_config(a.config), a3.load_config(a.a3_config)
+
+    # traces with road position (make_road_speeds.load reads the same files in the same order) and A3's serving cell
+    g0 = RoadGraph(cells_file=None)
+    pos = make_road_speeds.load(g0, a.traces)[["edge", "pos_m"]]
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True).join(pos)
+    df = use_a3(df, a.a3).copy()                          # one block: many cell columns
+    cells = a3.load_cells(a.towers)
+    cols = a3.cell_columns(df, cells)
+    cell_names = [c[len(a3.SINR_PREFIX):] for c in cols]
+
+    edge_map = load_edge_map(a.edge_map)
+    sites = sorted(set(cells.values()))
+    site_idx = {s: i for i, s in enumerate(sites)}
+    cell_site = np.array([site_idx[cells[c]] for c in cell_names])
+    cur_site = df.serving_site.map(site_idx)
+    if cur_site.isna().any():
+        sys.exit(f"[stop] serving sites not in {a.towers.name}: {sorted(set(df.serving_site[cur_site.isna()]))[:5]}")
+    df = df.assign(cur_site=cur_site.astype(int))
+    cell_col = {c: i for i, c in enumerate(cell_names)}
+
+    # per trip, independent of the fold: signals and trend times
+    trips = {}
+    df = df.sort_values(["trip_id", "t_trip_s"]).reset_index(drop=True)
+    for tid, tr in df.groupby("trip_id", sort=False):
+        sinr = tr[cols].to_numpy(dtype=float)
+        serving = tr.serving_cell.map(cell_col).to_numpy(dtype=int)
+        trips[tid] = {"rows": tr.index.to_numpy(), "t": tr.t_trip_s.round().astype(int).to_numpy(),
+                      "cur": tr.cur_site.to_numpy(),
+                      "sig": hmm.site_signal(sinr, serving, cell_site, len(sites), cfg["signal_floor_db"],
+                                             cfg["top_sites"]),
+                      "trend": hmm.trend_time(sinr, serving, cell_site, len(sites), a3_cfg.margin_db, a3_cfg.ttt_s,
+                                              cfg["trend_window_s"], cfg["lookahead_s"])}
+
+    labels, trip_tab = load_labels(a.labels)
+    truth = truth_table(labels, trip_tab, edge_map=edge_map)
+    grid = list(product(cfg["beta"], cfg["road_ratio"]))
+    grid_no_road = [(b, 1.0) for b in cfg["beta"]]
+    rng = np.random.default_rng(cfg["wrong_road_seed"])
+    out = {k: [] for k in ("hmm", "hmm_no_road", "hmm_wrong_road", "road_next", "road_next_wrong_road")}
+    for seed, train, test in seed_folds(trip_tab):
+        gfold = RoadGraph(cells_file=None, cells=fit(g0, df[df.trip_id.isin(train)]))
+        times, nxt = road_features(gfold, df, site_idx, cfg["lookahead_s"])
+        road = {tid: (nxt[tr["rows"]], [times[i] for i in tr["rows"]]) for tid, tr in trips.items()}
+        A = hmm.transitions(hmm.real_moves(labels, train), sites, cfg["alpha"])
+        train_ids = [t for t in train if t in trips]
+        test_ids = sorted(t for t in test if t in trips)
+        wrong = {tid: hmm.wrong_road(trips[tid]["cur"], *road[tid], A, cfg["wrong_road_share"], rng)
+                 for tid in test_ids}
+
+        best, score = tune(trips, train_ids, A, grid, cfg, road, truth, edge_map, sites)
+        best_nr, score_nr = tune(trips, train_ids, A, grid_no_road, cfg, NO_ROAD, truth, edge_map, sites)
+        print(f"  seed {seed} held out: beta {best[0]}, road ratio {best[1]} (f1 {score[best]:.3f}); "
+              f"no road: beta {best_nr[0]} (f1 {score_nr[best_nr]:.3f})")
+        prm = hmm.Params(beta=best[0], road_ratio=best[1], eps=cfg["eps"], alpha=cfg["alpha"])
+        prm_nr = hmm.Params(beta=best_nr[0], road_ratio=1.0, eps=cfg["eps"], alpha=cfg["alpha"])
+        tag = {"test_seed": seed}
+        out["hmm"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, road), sites, cfg)
+                          .assign(**tag, beta=best[0], road_ratio=best[1]))
+        out["hmm_no_road"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm_nr, NO_ROAD), sites, cfg)
+                                  .assign(**tag, beta=best_nr[0], road_ratio=1.0))
+        out["hmm_wrong_road"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, wrong), sites, cfg)
+                                     .assign(**tag, beta=best[0], road_ratio=best[1]))
+        out["road_next"].append(road_frame(trips, road, test_ids, sites).assign(**tag))
+        out["road_next_wrong_road"].append(road_frame(trips, wrong, test_ids, sites).assign(**tag))
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    calib = []
+    for name, parts in out.items():
+        res = pd.concat(parts, ignore_index=True)
+        f = OUT_DIR / f"{name}{a.tag}_a3.csv"
+        res.to_csv(f, index=False)
+        extra = ""
+        if "prob" in res.columns:
+            extra = (f"; PREPARE in {(res.tier == 'PREPARE').mean():.1%} of seconds, "
+                     f"STANDBY {(res.tier == 'STANDBY').mean():.1%}")
+            calib.append(hmm.calibration(prepare(res, truth, edge_map)).assign(method=name))
+        print(f"[ok] {f.relative_to(ROOT)}: {res.trip_id.nunique()} trips, {len(res)} rows{extra}")
+
+    c = pd.concat(calib, ignore_index=True)
+    cf = ROOT / "results" / f"hmm{a.tag}_calibration.csv"
+    c.to_csv(cf, index=False)
+    print(f"\nCheck 3, calibration (seconds with a real next site; right = predicted site is that site) -> "
+          f"{cf.relative_to(ROOT)}")
+    print(c.pivot_table(index="bin", columns="method", values=["mean_prob", "right"], observed=False)
+          .round(2).to_string())
+
+
+if __name__ == "__main__":
+    main()
