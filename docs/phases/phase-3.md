@@ -108,6 +108,12 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-29 — Task 6, first part: baselines at 800 m (`RidmalChamod`, #80)
+- [EXP-011](../experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces): road graph (B4) right next edge server
+  97.5 %, 1.1 % missed, 32.9 % wasted. 91 % of that waste is the edge server the ambulance has just left.
+- For #74: decide if "B4 + no quick return" becomes a baseline; the HMM should beat that, not only plain B4.
+- Still to do in #80: the HMM (#76) and the dwell times (#77) at 800 m.
+
 ### 2026-12-29 — 800 m traces and labels ready (`RidmalChamod`, for #80)
 - `traces_isd800/`, `a3_isd800/` and `site_labels_isd800_a3.csv`: 180 trips, 441 migrations; A3 values and layout
   confirmed ([EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check)). New work can use them now.

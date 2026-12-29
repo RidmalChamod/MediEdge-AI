@@ -13,13 +13,14 @@ The current site and the road -> site map use the same handover source as the la
 a Simu5G-based prediction on the A3 labels misses almost every move: Simu5G switches about 5 s earlier, so the
 prediction disappears just before the A3 change.
 
-Road speeds come from data/processed/road_speeds.csv, learned on all trips (as in EXP-005); only the road -> site map
-is held out.
+Road speeds: by default data/processed/road_speeds.csv, learned on all trips (as in EXP-005), so only the road -> site
+map is held out. --holdout-speeds learns the speeds on the training seeds too: use it for new layouts.
 
 Usage:
   python scripts/sim/predict_road_graph.py                       # -> results/predictions/road_graph.csv
   python scripts/sim/predict_road_graph.py --source a3        # -> results/predictions/road_graph_a3.csv
-  python scripts/sim/predict_road_graph.py --traces data/processed/traces_isd800 --out results/predictions/road_graph_isd800.csv
+  python scripts/sim/predict_road_graph.py --source a3 --traces data/processed/traces_isd800 \
+      --a3 data/processed/a3_isd800 --holdout-speeds --out results/predictions/road_graph_isd800_a3.csv
 then
   python scripts/sim/score_predictions.py --pred results/predictions/road_graph.csv --moves all   # EXP-005 check
   python scripts/sim/score_predictions.py --pred results/predictions/road_graph_a3.csv --labels data/processed/site_labels_a3.csv
@@ -36,7 +37,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "sim"))
 import make_road_speeds  # noqa: E402
 from make_road_cells import fit  # noqa: E402
-from mediedge.road_graph import RoadGraph  # noqa: E402
+from mediedge.road_graph import SPEEDS_FILE, RoadGraph  # noqa: E402
 from mediedge.scoring import seed_folds  # noqa: E402
 
 HORIZON_S = 120.0      # look this far ahead along the route (EXP-005: 2 x 60 s)
@@ -63,6 +64,8 @@ def main():
     p.add_argument("--source", choices=["simu5g", "a3"], default="simu5g",
                    help="handover source of the current site and the road -> site map; must match the labels")
     p.add_argument("--a3", type=Path, default=A3_DIR, help="folder with a3_serving.csv (--source a3)")
+    p.add_argument("--speeds", type=Path, default=SPEEDS_FILE, help="road speeds file (not with --holdout-speeds)")
+    p.add_argument("--holdout-speeds", action="store_true", help="learn the road speeds on the training seeds only")
     p.add_argument("--out", type=Path, help="default: results/predictions/road_graph[_a3].csv")
     p.add_argument("--horizon", type=float, default=HORIZON_S, help="seconds ahead (default: %(default)s)")
     a = p.parse_args()
@@ -70,9 +73,10 @@ def main():
     files = sorted(a.traces.glob("trace_*.csv"))
     if not files:
         sys.exit(f"[stop] no trace_*.csv in {a.traces}")
-    make_road_speeds.TRACES = a.traces                    # load() reads this folder
+    if not a.holdout_speeds and not a.speeds.is_file():
+        sys.exit(f"[stop] {a.speeds} not found: run make_road_speeds.py first")
     g0 = RoadGraph(cells_file=None)
-    df = make_road_speeds.load(g0)                        # edge and position along it, per trace row
+    df = make_road_speeds.load(g0, a.traces)                        # edge and position along it, per trace row
     df = df.join(pd.concat([pd.read_csv(f, usecols=["t_trip_s", "serving_cell", "serving_site"]) for f in files],
                            ignore_index=True))
     if a.source == "a3":
@@ -82,7 +86,13 @@ def main():
     out = []
     trips = df.drop_duplicates("trip_id")[["trip_id", "seed"]]
     for seed, train, test in seed_folds(trips):
-        g = RoadGraph(cells_file=None, cells=fit(g0, df[df.trip_id.isin(train)]))
+        d = df[df.trip_id.isin(train)]
+        speeds = None
+        if a.holdout_speeds:
+            sp = make_road_speeds.fit(g0, d)
+            speeds = dict(zip(sp.road_id, sp.speed_mps))
+        g = RoadGraph(speeds_file=None if a.holdout_speeds else a.speeds, speeds=speeds, cells_file=None,
+                      cells=fit(g0, d))
         t = df[df.trip_id.isin(test)]
         pred = [g.next_site_change(e, pos, s, horizon_s=a.horizon) for e, pos, s in zip(t.edge, t.pos_m, t.serving_site)]
         out.append(pd.DataFrame({"trip_id": t.trip_id.to_numpy(), "t_trip_s": t.t_trip_s.round().astype(int),

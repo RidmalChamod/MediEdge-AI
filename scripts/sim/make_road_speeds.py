@@ -14,7 +14,9 @@ measured on the data the speeds came from. Compared with speed limits only.
 
 Usage:
   python scripts/sim/make_road_speeds.py            # writes data/processed/road_speeds.csv and prints the check
+  python scripts/sim/make_road_speeds.py --traces data/processed/traces_isd800 --out data/processed/road_speeds_isd800.csv
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -30,9 +32,9 @@ MIN_PASSES = 3         # trips that drove a road fully, needed to trust its meas
 MIN_SPEED = 0.5        # m/s floor, so a road where ambulances mostly waited does not give an endless ETA
 
 
-def load(g: RoadGraph) -> pd.DataFrame:
+def load(g: RoadGraph, traces: Path = TRACES) -> pd.DataFrame:
     df = pd.concat([pd.read_csv(p, usecols=["trip_id", "traffic", "seed", "time_s", "utm_x", "utm_y", "road_id",
-                                           "speed_mps"]) for p in sorted(TRACES.glob("trace_*.csv"))],
+                                           "speed_mps"]) for p in sorted(traces.glob("trace_*.csv"))],
                    ignore_index=True)
     # junction -> the road it leads into, at position 0; normal roads: position from the UTM position
     edge, pos = [], []
@@ -105,8 +107,15 @@ def summary(e: pd.DataFrame, label: str) -> None:
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--traces", type=Path, default=TRACES, help="folder of trace_*.csv (one layout)")
+    ap.add_argument("--out", type=Path, default=SPEEDS_FILE)
+    args = ap.parse_args()
+    if not list(args.traces.glob("trace_*.csv")):
+        sys.exit(f"[stop] no trace_*.csv in {args.traces}")
+
     g = RoadGraph(speeds_file=None)          # speed limits only
-    df = load(g)
+    df = load(g, args.traces)
     print(f"{len(df)} rows, {df.trip_id.nunique()} trips, {df.edge.nunique()} roads driven")
     route_check(g, df)
 
@@ -125,9 +134,9 @@ def main():
         summary(fitted[fitted.traffic == lvl], f"trace speeds, {lvl}")
 
     t = fit(g, df)
-    t.to_csv(SPEEDS_FILE, index=False)
+    t.to_csv(args.out, index=False)
     used = t[t.passes > 0]
-    print(f"[ok] {len(t)} roads -> {SPEEDS_FILE.relative_to(ROOT)}: {int((t.source == 'trace').sum())} measured "
+    print(f"[ok] {len(t)} roads -> {args.out}: {int((t.source == 'trace').sum())} measured "
           f"(of {len(used)} driven), fallback {t.source[t.source != 'trace'].iloc[0]}; "
           f"median measured speed {t.speed_mps[t.source == 'trace'].median():.1f} m/s")
 
