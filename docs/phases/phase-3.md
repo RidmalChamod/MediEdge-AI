@@ -112,7 +112,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 - HMM next-site predictor ([data.md §11](../data.md#hmm-next-site-predictor)): predicts the next site only; the edge
   server comes from the fixed map (LinUCB, Phase 4). Values in `configs/hmm.json`, tuned on the training seeds.
 - 800 m, held-out seeds: HMM 4.4 % wasted, 97.5 % accuracy, 2.66 s interruption (20 s); road graph (B4) 33.0 %,
-  98.6 %, 2.23 s. Less waste, a little more interruption.
+  98.6 %, 2.23 s. Less waste, a little more interruption. About equal to B4b (B4 + no quick return, tuned on the
+  training seeds: 5.0 %, 2.89 s); the HMM's clear gains are a wrong route and the probability.
 - Checks: without the road graph it is late like B1–B3 (the early warning comes from the road graph); with the road
   graph wrong on 30 % of the stays it beats the road graph alone on every metric; probabilities roughly trustworthy.
   Signals of the 5 strongest sites (#74) tested: worse with the road graph, so all sites are kept.

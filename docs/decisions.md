@@ -1161,9 +1161,14 @@ does most of the work.
 | 800 m | Preparations | Wasted | Accuracy | Lead (median) | Interruption (20 s) |
 |---|---|---|---|---|---|
 | B4 road graph | 649 | 33.0 % | 98.6 % | 50 s | 2.23 |
-| B4 + no quick return (EXP-011, tuned on the test trips) | 458 | 4.8 % | 98.9 % | – | 2.95 |
+| B4b: B4 + no quick return, window tuned on the training seeds (RidmalChamod, PR #90: 10 s on five folds, 7 s on one) | – | 5.0 % | 98.9 % | – | 2.89 |
 | **HMM** | 450 | **4.4 %** | 97.5 % | 51 s | 2.66 |
 | Perfect | 441 | 0 % | 100 % | 58 s | 1.26 |
+
+**HMM and B4b are about equal on normal trips.** HMM minus B4b: −0.23 s interruption per trip (95 % interval −0.63
+to +0.17 s) and −0.02 wasted preparations per trip (−0.06 to +0.02), bootstrap over trips (RidmalChamod, PR #90). Both
+intervals include 0, so neither is clearly better. Almost all of the HMM's waste reduction over B4 is the same effect
+as B4b's rule: not predicting the edge server just left.
 
 At 1732 m: HMM 13.8 % wasted and 0.93 s, B4 36.0 % and 0.30 s.
 
@@ -1193,9 +1198,11 @@ weak sites removes noise. Kept: all sites; `top_sites` stays in the config for t
 Proposed: choices 1–9 as in the table, the values in `configs/hmm.json`.
 
 ### Consequences
-- **The HMM is kept** as the Network Agent's tool, for three reasons: about 85 % less waste than the road graph at a
-  small cost in interruption (+0.4 s per trip at 20 s), better results when the route is wrong, and a probability the
-  agents and the PREPARE / STANDBY tiers can use.
+- **The HMM is kept** as the Network Agent's tool. On normal trips it is about equal to B4b (the road graph with the
+  "no quick return" rule): both cut B4's waste from 33 % to about 5 % for a little more interruption. Its clear
+  advantages are two: **better results when the route is wrong** (check 2: 20.9 % against 48.3 % wasted for the road
+  graph alone), and **a probability** the agents and the PREPARE / STANDBY tiers can use; B4b gives none. B4b has not
+  been tested with a wrong route yet: to add in EXP-007 (#79).
 - **Its gain is small on our data, and the data is the main reason:** every simulated ambulance drives the shortest
   route the road graph assumes, so the road graph is nearly always right. Planned for the new simulations: some trips
   that do not follow that route (detours, another destination), the real test of check 2.
@@ -1203,6 +1210,11 @@ Proposed: choices 1–9 as in the table, the values in `configs/hmm.json`.
   data (180 trips, many site pairs seen once or twice). Possible later: a calibration step learned on the training
   seeds.
 - B4b is added to the baselines; EXP-007 (#79) compares the HMM with B0–B4b, per layout and traffic level.
+- **For Phase 5 (#89):** in about 6 % of the PREPARE seconds the HMM gives no time (1,886 of 30,071 at 800 m: the
+  site is not on the route ahead and the signals do not close in). The scoring ignores them; the agents and the
+  fallback plan must decide what PREPARE without a time means.
+- **Road speeds are not held out yet:** `predict_hmm.py` uses `road_speeds.csv` (1732 m, all trips). With speeds learned
+  on the 800 m training seeds: 2.61 s instead of 2.66 s, the same 4.4 % wasted (RidmalChamod, PR #90). To fix in #79.
 - Limits: synthetic layout and routes, preparation times are test values (0007), the wrong-road share is a test value.
 
 ---
