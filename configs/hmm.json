@@ -1,5 +1,5 @@
 {
-  "_note": "Values of the HMM next-site predictor (src/mediedge/hmm.py, Phase 3 task 3, #76). Proposed in decision 0018. The HMM predicts sites only; the edge server is looked up from the fixed map (LinUCB chooses it in Phase 4). The A3 margin and time-to-trigger come from configs/a3.json. Keys starting with '_' are ignored.",
+  "_note": "Values of the HMM next-site predictor (src/mediedge/hmm.py, Phase 3 task 3, #76). Chosen in decision 0018 (accepted). The HMM predicts sites only; the edge server is looked up from the fixed map (LinUCB chooses it in Phase 4). The A3 margin and time-to-trigger come from configs/a3.json. Keys starting with '_' are ignored.",
   "_beta": "Signal weight, 1/dB: candidates; scripts/sim/predict_hmm.py picks one per held-out seed, on the training seeds only (0 = ignore the signal).",
   "beta": [0.0, 0.01, 0.02, 0.05, 0.1],
   "_road_ratio": "How many times more likely the road graph's next site is than any other site: candidates, tuned like beta (1 = ignore the road; the same meaning for any number of sites).",

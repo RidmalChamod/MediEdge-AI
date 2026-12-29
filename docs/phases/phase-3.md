@@ -112,6 +112,15 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-29 — Task 4: coverage analyser (`Dilumi26`, #77)
+- Entry, exit and dwell per site and per edge server for every trip, both layouts
+  ([data.md §13](../data.md#13-coverage-stays-per-site-and-edge-server)); matches the answer key move for move.
+- 800 m: edge stays between two moves last 57 s (median); 3.1 % are under 15 s (v3 minimum while the preparation time
+  is not measured), but 36.6 % would be too short for a 30 s preparation. So the Docker timing (0007) decides how
+  often skipping or staying on the old server matters (Phase 4, #88).
+- Still to do in #77: the predicted `stay_s` and `after_edge` for each prediction row (Phase 4 input); the real stays
+  above are for checking and scoring only.
+
 ### 2026-12-29 — Task 3: HMM built and tested; HMM choices proposed (`Dilumi26`, #76, for #74)
 - HMM next-site predictor ([data.md §11](../data.md#hmm-next-site-predictor)): predicts the next site only; the edge
   server comes from the fixed map (LinUCB, Phase 4). Values in `configs/hmm.json`, tuned on the training seeds.
@@ -123,8 +132,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
   Signals of the 5 strongest sites (#74) tested: worse with the road graph, so all sites are kept.
 - The gain is small on our data, mainly because every trip follows the shortest route the road graph assumes.
   Suggested for the new simulations: some trips off that route.
-- Design choices and results: [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor) (Proposed),
-  to be accepted in the PR review (closes #74). Next: EXP-007 (#79) with B4b.
+- Design choices and results: [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor), accepted by
+  the team in the review of PR #90 (closes #74). Next: EXP-007 (#79) with B4b.
 
 ### 2026-12-29 — Task 6, first part: baselines at 800 m (`RidmalChamod`, #80)
 - [EXP-011](../experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces): road graph (B4) right next edge server

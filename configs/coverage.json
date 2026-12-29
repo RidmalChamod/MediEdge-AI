@@ -1,0 +1,11 @@
+{
+  "_note": "Values of the coverage analyser (src/mediedge/coverage.py, Phase 3 task 4, #77). Rule from v3 and decision 0018 choice 7: a stay shorter than max(prep_time_s + margin_s + 5, floor_s) seconds is not worth preparing. Keys starting with '_' are ignored.",
+  "_min_visit_s": "A site visit shorter than this is a bounce, not a stay. Must equal MIN_VISIT_S of scripts/sim/make_site_labels.py, so the stays match the answer key (the script checks it).",
+  "min_visit_s": 10,
+  "_prep_time_s": "Preparation time of the AI on an edge server: null until measured with Docker (decision 0007); then only floor_s is used. The test values 5, 10, 20 and 30 s of 0017 are reported separately.",
+  "prep_time_s": null,
+  "_margin_s": "Safety margin of the v3 rule (v3: 5 s).",
+  "margin_s": 5,
+  "_floor_s": "Shortest stay worth preparing whatever the preparation time (v3: 15 s).",
+  "floor_s": 15
+}
