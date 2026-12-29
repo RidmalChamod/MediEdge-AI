@@ -753,6 +753,22 @@ python -m unittest discover tests
 ```
 Output: `results/scores/<predictions name>.csv`, one row per level and group (`--by`, default `traffic`).
 
+### Baselines B0–B4 and the metrics of decision 0017
+Tasks #67 and #78. Code: `src/mediedge/baselines.py` (B0–B3), `src/mediedge/preparations.py` (interruption time,
+wasted preparations, accuracy, missed, lead). Results: [EXP-009](experiments.md#exp-009--simple-baselines-b0b4-on-the-a3-labels).
+```
+python scripts/sim/predict_baselines.py                  # B0-B3 on the A3 labels
+python scripts/sim/predict_road_graph.py --source a3     # B4
+python scripts/sim/score_baselines.py                    # one table -> results/scores/baselines_a3.csv, ..._tool.csv
+```
+- Another predictor in the same table (e.g. the HMM): `score_baselines.py --pred <file>`; it needs all trips.
+- Another layout: `--tag`, `--labels`, `--edge-map` (both scripts), and `--traces`, `--a3`, `--towers` for the predictions;
+  B4 must be written to `results/predictions/road_graph<tag>_a3.csv` (`--out`).
+- B1 and B2 give no time: `pred_in_s` = 0, so their time error has no meaning.
+- B3 uses the signal **trend** (`configs/baselines.json`). At a single second, the tower closest to the A3 margin is always
+  the strongest other tower, i.e. B2.
+- A preparation ends 60 s after the last second it was predicted; a later prediction of the same edge server is a new one.
+
 ### Check: road graph (EXP-005)
 Scored with `--moves all` on the Simu5G labels, the road graph gives exactly EXP-005's numbers: 94.3 % seen, 95.9 %
 right site, time error median 2.1 s (90 % within 8.9 s), 0.3 % false alarms. On the real moves (default): 97.7 % seen,
