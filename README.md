@@ -99,8 +99,8 @@ flowchart LR
 | 0 | Foundation: install tools and collect data | 🟢 Done |
 | 1 | Road graph & simulator | 🟡 In progress (tasks 1–5 done; decision 0013 waiting for the supervisor) |
 | 2 | Handover model (A3) | 🟡 In progress (started 2026-12-22, in parallel; results provisional until 0013) |
-| 3 | HMM build + validate | 🟡 In progress (started 2026-12-28; HMM design open, #74) |
-| 4 | LinUCB edge scorer | ⚪ Not started |
+| 3 | HMM build + validate | 🟡 In progress (HMM done, 0018; stay times and full comparison left) |
+| 4 | LinUCB edge scorer | 🟡 In progress (started 2026-12-29; plan agreed, supervisor to confirm 0019) |
 | 5 | L4 decision engine | ⚪ Not started |
 | 6 | LLM agents (LoRA) | ⚪ Not started |
 | 7 | Full evaluation | ⚪ Not started |

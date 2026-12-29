@@ -27,6 +27,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 | [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
+| [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Proposed (team agreed; supervisor pending) | 2026-12-29 |
 
 ---
 
@@ -1035,7 +1036,7 @@ fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m.
 
 ## 0017 — Metrics and baselines for the decision layer
 
-- **Status:** Accepted
+- **Status:** Accepted; scoring of the server choice updated by [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) (Proposed)
 - **Date:** 2026-12-28
 - **Decided by:** team, Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): RidmalChamod,
   Dilumi26, samadhiniperera; proposals by Claude Code on request
@@ -1216,6 +1217,96 @@ Choices 1–9 as in the table (column "Proposed"), the values in `configs/hmm.js
 - **Road speeds are not held out yet:** `predict_hmm.py` uses `road_speeds.csv` (1732 m, all trips). With speeds learned
   on the 800 m training seeds: 2.61 s instead of 2.66 s, the same 4.4 % wasted (RidmalChamod, PR #90). To fix in #79.
 - Limits: synthetic layout and routes, preparation times are test values (0007), the wrong-road share is a test value.
+
+---
+
+## 0019 — Staying on the current edge server: scoring and test values for Phase 4
+
+- **Status:** Proposed (agreed by the team; the supervisor still has to confirm "stay" and the main case)
+- **Date:** 2026-12-29
+- **Decided by:** RidmalChamod (Phase 4 owner), with changes by Dilumi26 and agreed by samadhiniperera, in
+  [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88); proposals by Claude Code on request. Updates
+  [0017](#0017--metrics-and-baselines-for-the-decision-layer).
+
+### Context
+Until now the AI always moves when the ambulance enters another edge server's area. That is not always good: the next
+server can be nearly full, the visit can be very short, or the ambulance can come straight back. In the 180 trips at
+800 m the ambulance left a server area and returned to it within 90 s 54 times, in 45 trips. The ambulance can still
+reach the old server over the network, with some extra delay.
+
+0017 counts every change of server area as a migration that needs a preparation, so a method that rightly stays would be
+scored as wrong. Phase 4 also needs values for server load and delay, which we have not measured.
+
+### Options considered
+| # | Question | Options | Chosen |
+|---|---|---|---|
+| 1 | What can LinUCB choose? | stay or next server / + a free neighbour / any of the 11 servers | **+ a free neighbour:** covers a full next server with only 3 choices to learn. Tested without it too |
+| 2 | New server not ready in time | the AI stops / it keeps running on the old server / test both | **Both.** Main case: it keeps running (make before break, like a handover). Second case: it stops, as in 0017 |
+| 3 | Average load of the servers | the same for all / own random average per server / city centre busier | **Own average per server.** We have no Colombo data for the third |
+| 4 | Server memory | load only / memory tied to load / separate memory | **Load only** until the Docker test (0007) |
+| 5 | Weights of LinUCB's reward | tuned on the training seeds / fixed before the results | **Fixed:** easier to defend |
+| 6 | LinUCB on the test seeds | frozen / still learning | **Frozen** (main); still learning as an extra result |
+| 7 | Server failures | none / servers already down / sudden failures | **Already down:** cannot be chosen. Sudden failures belong to Phase 5 |
+
+### Decision: choices
+- **Stay** on the current server, **move to the next server**, or **move to the best free neighbour**: the server with
+  the lowest load among the neighbours of the next area.
+- A server that is down or full cannot be chosen. The AI does not move early to the hospital's server; possible later.
+- **Neighbours:** two servers are neighbours if any of their sites are next to each other on the 800 m grid.
+
+| Server | Neighbours |
+|---|---|
+| E-01 | E-02, E-04 |
+| E-02 | E-01, E-03, E-04, E-05, E-06, E-H |
+| E-03 | E-02, E-05 |
+| E-04 | E-01, E-02, E-07, E-08, E-H |
+| E-05 | E-02, E-03, E-06, E-09 |
+| E-06 | E-02, E-05, E-08, E-09, E-10, E-H |
+| E-07 | E-04, E-08 |
+| E-08 | E-04, E-06, E-07, E-10, E-H |
+| E-09 | E-05, E-06, E-10 |
+| E-10 | E-06, E-08, E-09 |
+| E-H | E-02, E-04, E-06, E-08 |
+
+### Decision: test values
+| Value | Choice | Source |
+|---|---|---|
+| Average load | per server, drawn at random from 10, 50, 80 and 95 %; 5 repeats per trip, each with its own seed | Test cases. On a public edge platform in China 74 % of the VMs used under 10 % CPU on average, with uneven load between sites ([Xu et al. 2021](https://arxiv.org/pdf/2109.03395)); 95 % is an extreme case |
+| Load over time | every second a random step that pulls back to the average: standard deviation 10 points, memory 60 s, kept between 0 and 99 %; full at 99 %. Extra check with 5 points | Own choice |
+| Extra delay | 5, 10 and 20 ms round trip per server area between the AI and the ambulance (shortest path in the neighbour table) | Same paper: per site, on average 1 / 3 / 11 other sites within 5 / 10 / 20 ms. "Per server area" is our own way to use it |
+| AI response time on a free server | 8, 30 and 50 ms; the Docker value when measured | 8 ms: v3. 30 and 50 ms: own test values |
+| Response time on a busy server | free-server time ÷ (1 − load), plus the extra delay. The radio delay (median 6.3 ms, EXP-010) is not included | Queueing model checked on edge GPUs ([Liang et al.](https://www.arxiv.org/pdf/2201.07312)) |
+| Limit | 100 ms, on the average response time | v3; 3GPP TS 22.261 table 7.5.2-1, medical monitoring < 100 ms |
+| Preparation time | 5, 10, 20 and 30 s, as 0017 | Test values until the Docker test |
+
+### Decision: scoring (updates 0017)
+In this order, always reported separately:
+
+| # | Measure | Meaning | Weight in LinUCB's reward |
+|---|---|---|---|
+| 1 | Interruption | seconds the AI is not running | 10 per second |
+| 2 | Time over the limit | seconds the AI runs with a response time over 100 ms | 3 per second |
+| 3 | Wasted preparations | prepared, but the AI did not move there; the 60 s rule of 0017 stays | 1 each |
+| 4 | Moves | how often the AI changes server | 0.5 each |
+
+- **Staying is not a missed move.** From Phase 4 on, a move is a change of the AI's server, not of the ambulance's area.
+- The weights are our own choice, in the order above, fixed before any result. Extra check of the final comparison with
+  100 / 10 / 1 / 0.5.
+- **Extra result:** the 95th percentile response time. In the queueing model above with random (exponential) answer
+  times it is about 3 times the average, before the extra delay.
+- The Phase 3 scores (0017, EXP-011, EXP-007) keep their meaning: they measure the prediction, not the choice.
+- **Compared with:** always move, never move, skip short stays (v3's rule: stay shorter than
+  max(preparation time + margin + 5, 15) s), B5 and B6 of 0017.
+- Every test value is reported, also those where "never move" or a simple rule is as good.
+
+### Consequences
+- The AI's server and the ambulance's server area can be different; the shared data format has both
+  ([phase-4.md](phases/phase-4.md#shared-data-format)).
+- If the AI keeps running on the old server, interruption almost disappears and time over 100 ms becomes the main result.
+- If the supervisor does not accept "stay", that choice is switched off and the main case is discussed again.
+- Limits for the thesis: load, delay and response times are simulated, not measured in Colombo; the load source is about
+  CPUs in China, not GPUs; memory is not modelled; the area is small, so the AI is never far from its server.
+- Answers 0013's open question 3 (moving because of edge load) for the team; the supervisor confirms.
 
 ---
 

@@ -9,7 +9,7 @@ Phase numbers follow the order of the work plan. Phase status is shown in the ro
 | 1 | Road graph & simulator | 0–2 | [phase-1.md](phase-1.md) |
 | 2 | Handover model (A3) | 1–3 | [phase-2.md](phase-2.md) |
 | 3 | HMM build + validate | 2–5 | [phase-3.md](phase-3.md) |
-| 4 | LinUCB edge scorer | 4–7 | |
+| 4 | LinUCB edge scorer | 4–7 | [phase-4.md](phase-4.md) |
 | 5 | L4 decision engine | 5–9 | |
 | 6 | LLM agents (LoRA) | 7–11 | |
 | 7 | Full evaluation | 10–13 | |

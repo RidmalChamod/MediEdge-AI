@@ -1,0 +1,130 @@
+# Phase 4 — LinUCB edge scorer (Choose step)
+
+> **Started** 2026-12-29, in parallel with Phase 3. Plan, values and owners agreed by the team
+> ([#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88)); the design is
+> [0019](../decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4).
+>
+> **Waiting for the supervisor:** may the AI stay on its current server, and which case is the main one when the new
+> server is not ready. Tasks 2 and 3 do not depend on the answers and start now; tasks 4–7 and 9 start after the meeting.
+
+| | |
+|---|---|
+| **Planned weeks** | 4–7 in the work plan |
+| **Start date** | 2026-12-29 |
+| **Architecture version at start** | v3.2 proposed + decisions 0001, 0003–0019 (0016 and 0019 Proposed) |
+
+Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
+
+---
+
+## Plan
+
+### Goal
+An **L4 tool that chooses the edge server**: when the ambulance is about to enter another server's area, should the AI
+stay, move to the next server, or move to a free neighbour? It is compared fairly with simple rules, on trips it did
+not learn from, and gives its choice in a format Phase 5 and the agents can use.
+
+### Architecture review
+- v3 ([v3.md](../architecture/v3.md), L4 item 4): a contextual bandit (LinUCB) with 6 arms, one per edge server, and a
+  reward graded by the Medical Agent. In v3.2 ([0006](../decisions.md#0006--agents-decide-the-proactive-preparation-on-every-trip))
+  it is a tool for the agents.
+- **Changed for this phase (0019):** 3 choices (stay, next server, free neighbour) instead of one arm per server,
+  because 11 arms are too many for 441 migrations; and a reward from measured results with fixed weights, because the
+  agents do not exist yet.
+- **First check** (180 trips at 800 m, fixed loads, posted in [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88)):
+  neither "always move" nor "never move" is best every time. With an 8 ms AI, the choice matters for the 100 ms limit
+  only when a server is nearly full; with 30 or 50 ms it matters much more often.
+
+### Tasks
+| # | Task | Priority | Owner | Done when (verification) | Start | Issue |
+|---|---|---|---|---|---|---|
+| 1 | **Phase 4 meeting:** agree the plan, values and scoring | P1 | Team | This plan and decision 0019 merged; supervisor's answers added | Now | [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88) |
+| 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | |
+| 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | |
+| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | After the meeting; needs the output of 3 | |
+| 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | After the meeting; needs 3 and `stay_s` from Phase 3 (#77) | |
+| 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | After the meeting; needs 3 and 4 | |
+| 7 | **Use the HMM** instead of the road graph | P1 | `RidmalChamod`, help from `Dilumi26` | Same runs with the HMM's `pred_edge_prob`; both reported | Needs 6 | |
+| 8 | **Docker test:** real preparation time and AI response time ([0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)) | P1 | `samadhiniperera` | Each step measured about 20 times on a GPU computer; mean and spread recorded | When a GPU computer is available | |
+| 9 | **Final comparison:** all methods, all test values, both cases | P1 | `RidmalChamod`, checked by `Dilumi26` | Experiment entry in [experiments.md](../experiments.md), including the values where a simple rule is as good | Needs 5, 6, 7 | |
+
+Until Phase 5 has its own timing, task 3 starts a preparation as soon as a move is chosen.
+
+### Shared data format
+One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
+
+| Table | From → to | Columns |
+|---|---|---|
+| Prediction | Phase 3 → 4, 5 | as [data.md §11](../data.md#11-next-site-predictions-and-scores), plus `pred_edge_prob` (HMM site probabilities summed per edge server; `prob` stays for the site), `stay_s` (expected stay in the next area), `after_edge` (the area after that) |
+| Server state | Phase 4 → 4, 5 | `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
+| Server delay (one fixed table) | Phase 4 → 4, 5 | `from_edge`, `to_edge`, `rtt_ms` |
+| Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` |
+| Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback` |
+
+- `cur_edge` (the ambulance's server area) and `ai_edge` (where the AI runs) can be different.
+- Phases 4 and 5 run together, second by second: the choice depends on where the AI is now. The files are the record.
+
+### Open values (to decide in this phase, before any result of tasks 5–7)
+- When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
+- LinUCB's exploration value.
+- Which AI speed and delay are shown first; all are reported.
+- The four commands: `samadhiniperera` confirms them for Phase 5 (#89).
+
+### Depends on
+- Phase 2: traces, labels and edge groups at 800 m ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).
+- Phase 3: road graph and HMM predictions (done, [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor));
+  `stay_s`, `after_edge` (#77) and `pred_edge_prob`.
+- Supervisor: "stay" and the main case; a GPU computer for task 8.
+
+### Risks
+| Risk | What we do if it happens |
+|---|---|
+| "Never move" is as good as LinUCB in a 4 × 4 km area | Report it, and show from which load, delay and AI speed moving helps |
+| A simple rule is as good as LinUCB | Still a result: report it |
+| The supervisor does not accept "stay" | Remove that choice (a setting); LinUCB chooses between the next server and a free neighbour; tasks 2 and 3 stay useful |
+| Too few examples to learn from (441 migrations) | 3 choices only; 5 load repeats per trip; more trips later (0016, batch 2) |
+| Load, delay and AI speed are not measured | Test a range and report all of it; add the Docker values (task 8) |
+| Someone says we picked values that favour LinUCB | Values and weights are fixed in 0019 before the results |
+
+---
+
+## Log
+
+Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-29 — Plan agreed (`RidmalChamod`, #88)
+- Values, choices and scoring in 0019; Dilumi26's seven changes included (fixed weights, repeatable load rule, fixed
+  neighbour table, 95th percentile, frozen LinUCB, a record that updates 0017, report all values).
+- One owner per phase from now on: `Dilumi26` Phase 3, `RidmalChamod` Phase 4, `samadhiniperera` Phase 5.
+
+---
+
+## Review
+
+_Fill in at the end-of-phase meeting._
+
+| | |
+|---|---|
+| **End date** | |
+| **Architecture version at end** | vX.Y |
+
+### Done
+| Task | Result / evidence (link) |
+|---|---|
+| | |
+
+### Not done
+| Task | Why | Moved to |
+|---|---|---|
+| | | |
+
+### What we learned
+- 
+
+### Architecture changes from this phase
+| Change | Decision record | New version |
+|---|---|---|
+| None / ... | | |
+
+### Input for the thesis
+Results, figures or problems from this phase worth writing about.
