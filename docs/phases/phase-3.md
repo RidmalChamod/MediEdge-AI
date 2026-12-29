@@ -118,6 +118,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 - 800 m: edge stays between two moves last 57 s (median); 3.1 % are under 15 s (v3 minimum while the preparation time
   is not measured), but 36.6 % would be too short for a 30 s preparation. So the Docker timing (0007) decides how
   often skipping or staying on the old server matters (Phase 4, #88).
+- Still to do in #77: the predicted `stay_s` and `after_edge` for each prediction row (Phase 4 input); the real stays
+  above are for checking and scoring only.
 
 ### 2026-12-29 — Task 3: HMM built and tested; HMM choices proposed (`Dilumi26`, #76, for #74)
 - HMM next-site predictor ([data.md §11](../data.md#hmm-next-site-predictor)): predicts the next site only; the edge

@@ -865,8 +865,13 @@ python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 dat
 
 ## 13. Coverage: stays per site and edge server
 
-**Used by:** EXP-007 (#79), and Phase 4 (how long the AI would run on the next edge server). Phase 3 task 4, #77. Code:
-`src/mediedge/coverage.py`, `scripts/sim/make_coverage.py`; values in `configs/coverage.json`.
+**Used by:** EXP-007 (#79) and the scoring of Phases 4 and 5 (how long the ambulance really stayed on each edge
+server). Phase 3 task 4, #77. Code: `src/mediedge/coverage.py`, `scripts/sim/make_coverage.py`; values in
+`configs/coverage.json`.
+
+**These are the real stays, known only after the trip. Use them for checking and scoring, never as an input to the HMM
+or LinUCB.** The predicted stay on the next edge server (`stay_s`) and the server after it (`after_edge`), for each
+prediction row, come in a second part of #77 (needed by Phase 4, #88).
 
 ### Source
 - The per-second serving site of the traces (§7), with the same handover source as the labels (A3 by default, §10).
