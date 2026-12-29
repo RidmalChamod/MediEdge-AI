@@ -26,6 +26,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Accepted (values provisional) | 2026-12-28 |
 | [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
+| [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Proposed | 2026-12-29 |
 
 ---
 
@@ -1115,6 +1116,94 @@ edge server; values are tuned on the training seeds only.
 - The scoring tool (#75) scores predictions per second (seen, right, time error, false alarms) and lead per change. It
   still needs metrics 1 and 2 and accuracy per migration.
 - Architecture open question 4 is answered. Video-call continuity (question 8) stays open.
+
+---
+
+## 0018 — HMM design choices for the next-site predictor
+
+- **Status:** Proposed
+- **Date:** 2026-12-29
+- **Decided by:** team, Phase 3 task 1 ([#74](https://github.com/RidmalChamod/MediEdge-AI/issues/74)): RidmalChamod,
+  Dilumi26, samadhiniperera, in the review of the HMM PR (#76); proposals by Claude Code on request
+
+### Context
+Phase 3 task 3 builds the HMM, the Network Agent's tool for "which tower comes next, and when" (architecture v3.2,
+[0006](#0006--agents-decide-the-proactive-preparation-on-every-trip)). The Phase 3 plan left six choices open: states,
+observations, road graph weight, tier thresholds, prediction horizon and the minimum dwell time. EXP-011 (PR #87) added
+one: should "B4 + no quick return" become a baseline? The HMM was built and tested first, so the choices below come
+with numbers.
+
+All numbers: 180 trips at 800 m (EXP-010, 441 migrations) and 180 trips at 1732 m (178 migrations); whole seeds held
+out (6 and 3 folds); the metrics and preparation rule of [0017](#0017--metrics-and-baselines-for-the-decision-layer);
+interruption in seconds per trip for a preparation time of 20 s (a test value, 0007). Code:
+`src/mediedge/hmm.py`, `scripts/sim/predict_hmm.py`, values in `configs/hmm.json`.
+
+### Options considered
+| # | Question | Options | Proposed |
+|---|---|---|---|
+| 1 | What the HMM predicts | next cell / next site / next edge server | **Next site.** The edge server only changes with the site (28 of the 30 ping-pong handovers at 800 m stay on one site, EXP-010). Choosing the edge server is LinUCB's job (Phase 4); for scoring and the fallback plan it is looked up from the fixed map (0016), as for the baselines. A first version that also filtered edge servers directly was dropped for this reason. |
+| 2 | Observations | SINR of all cells / the 5 strongest sites (RidmalChamod, #74: at 800 m the next site is among them in 99.6 % of cases) / difference to the serving cell | **Difference, for all sites:** per site, its strongest cell minus the serving cell (dB), never-heard cells at −30 dB (`top_sites: 0`). Weight beta tuned on the training seeds (candidates 0–0.1). The 5 strongest sites were tested (table below): worse with the road graph, a little better without it. |
+| 3 | Road graph weight | fixed weight / a ratio | **A ratio:** the road graph's next site is road_ratio times more likely than any other site. The same meaning for 7 or 38 sites (a fixed weight did not). Tuned on the training seeds (candidates 1.1–10). |
+| 4 | Tuning goal | f1 of preparations (waste and missed together) / lowest interruption | **f1**, the rule B3 already uses (0017: waste and interruption always together). Tuning for interruption alone favours large ratios, which bring most of the waste back (ratio 10 in a first version: 27 % wasted). |
+| 5 | Tier thresholds (fallback plan) | v3: PREPARE ≥ 0.60, STANDBY 0.20–0.60 | **Keep 0.60 / 0.20**; 0.60 is also the preparation rule of 0017. |
+| 6 | Prediction horizon | 60 s (EXP-005) | **60 s**; the road graph looks 120 s ahead along the route. |
+| 7 | Minimum dwell time (coverage analyser, task 4) | v3: max(prep time + margin + 5, 15) s | **v3 rule**, with 15 s until the preparation time is measured (0007). |
+| 8 | "B4 + no quick return" as a baseline (EXP-011) | yes / no | **Yes, as B4b**, with its window tuned on the training seeds only. EXP-011 chose 10 s on the test trips, so its numbers are not yet a baseline. |
+| 9 | Number of seeds and trips | fixed / any | **Any:** the code reads what exists (more trips are planned for Phase 5). |
+
+Fixed values (not tuned): eps 0.05 (the next site may change, memory about 20 s), alpha 0.1 (unseen moves keep a small
+chance), signal trend window 30 s (as B3 at 800 m).
+
+### First results
+Tuning picked beta 0–0.02 and road ratio 1.25–1.5 at 800 m (1.1–1.25 at 1732 m): signals add little; the road graph
+does most of the work.
+
+| 800 m | Preparations | Wasted | Accuracy | Lead (median) | Interruption (20 s) |
+|---|---|---|---|---|---|
+| B4 road graph | 649 | 33.0 % | 98.6 % | 50 s | 2.23 |
+| B4 + no quick return (EXP-011, tuned on the test trips) | 458 | 4.8 % | 98.9 % | – | 2.95 |
+| **HMM** | 450 | **4.4 %** | 97.5 % | 51 s | 2.66 |
+| Perfect | 441 | 0 % | 100 % | 58 s | 1.26 |
+
+At 1732 m: HMM 13.8 % wasted and 0.93 s, B4 36.0 % and 0.30 s.
+
+**Signals of all sites or only the 5 strongest** (choice 2, 800 m; at 1732 m, with 7 sites, the results are the same):
+
+| Version | Wasted | Accuracy | Interruption (20 s) |
+|---|---|---|---|
+| **HMM, all sites** | 4.4 % | 97.5 % | 2.66 |
+| HMM, 5 strongest | 4.1 % | 96.1 % | 3.29 |
+| HMM without road graph, all sites | 8.0 % | 93.7 % | 18.2 |
+| HMM without road graph, 5 strongest | 5.9 % | 93.7 % | 17.5 |
+| HMM with a wrong road graph (check 2), all sites / 5 strongest | 20.9 / 21.1 % | 84.4 / 84.1 % | 9.9 / 9.8 |
+
+With the road graph, the normal case, the 5 strongest give 0.6 s more interruption per trip and 1.4 % more missed
+migrations: tuning then turned the signals off more often (beta 0 on 4 of 6 seeds). Without the road graph, cutting the
+weak sites removes noise. Kept: all sites; `top_sites` stays in the config for the case without a route.
+
+**What the HMM adds beyond the road graph** (three checks, the same trips):
+
+| Check | Result (800 m) |
+|---|---|
+| 1. No road graph: HMM on habits and signals only | 8.0 % wasted, 93.7 % accuracy, 18.2 s. Less waste than B1–B3 (30–60 %), but late like them (B3: 18.6 s): the early warning comes from the road graph. |
+| 2. Road graph wrong on 30 % of the stays in a site (a test value) | HMM 20.9 % wasted, 84.4 % accuracy, 9.9 s; road graph alone 48.3 %, 77.6 %, 12.3 s. The HMM is better on every metric when the route guess is wrong. |
+| 3. Can the probabilities be trusted? | Roughly: right in 63 % of the seconds where it says about 70 %, and in 90 % where it says about 96 %. A little too confident at the top. |
+
+### Decision
+Proposed: choices 1–9 as in the table, the values in `configs/hmm.json`.
+
+### Consequences
+- **The HMM is kept** as the Network Agent's tool, for three reasons: about 85 % less waste than the road graph at a
+  small cost in interruption (+0.4 s per trip at 20 s), better results when the route is wrong, and a probability the
+  agents and the PREPARE / STANDBY tiers can use.
+- **Its gain is small on our data, and the data is the main reason:** every simulated ambulance drives the shortest
+  route the road graph assumes, so the road graph is nearly always right. Planned for the new simulations: some trips
+  that do not follow that route (detours, another destination), the real test of check 2.
+- **Too confident at the top** (check 3): partly the model (the same road hint counts again every second), partly the
+  data (180 trips, many site pairs seen once or twice). Possible later: a calibration step learned on the training
+  seeds.
+- B4b is added to the baselines; EXP-007 (#79) compares the HMM with B0–B4b, per layout and traffic level.
+- Limits: synthetic layout and routes, preparation times are test values (0007), the wrong-road share is a test value.
 
 ---
 
