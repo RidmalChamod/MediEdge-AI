@@ -104,8 +104,9 @@ Output in `results/ambulance_test/` (git-ignored).
 
 ![Test ambulance route to Gate 1](img/ambulance-test-route.png)
 
-Not modelled yet (Phase 1): the ambulance still stops at red lights and waits in traffic like a normal car.
-Giving way to ambulances needs SUMO's "bluelight" device.
+This early test run has no right of way: the ambulance stops at red lights and waits in traffic like a normal car.
+The ambulance trips ([§6](#6-ambulance-trips-sumo)) use SUMO's "bluelight" device: other cars make way and the
+ambulance may cross red lights slowly ([0009](decisions.md#0009--ambulance-trip-values)).
 
 ---
 

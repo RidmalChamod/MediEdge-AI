@@ -1,6 +1,8 @@
 # Phase 3 — HMM build + validate (Predict step)
 
-> **Started** 2026-12-28. Plan and owners agreed by the team (PR #73). The HMM design choices are still open (task 1).
+> **Started** 2026-12-28. Plan and owners agreed by the team (PR #73). The HMM design choices are decided
+> ([0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor), PR #90). Since 2026-12-29 `Dilumi26` owns
+> all open tasks of this phase.
 >
 > **Runs in parallel with the new simulations.** The A3 values (3 dB / 0 s, [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)),
 > the metrics and the baselines ([0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer)) are
@@ -58,19 +60,21 @@ predictor can use, and compared with the road graph (EXP-005) and simple baselin
 | 1 | **Phase 3 meeting:** agree this plan, owners and the open HMM choices below | P1 | Team | Plan agreed; decision record for the HMM design choices | No | [#74](https://github.com/RidmalChamod/MediEdge-AI/issues/74) |
 | 2 | **Scoring tool for next-site predictors:** one module that scores any predictor (per second: predicted next site, probability, time) against the site-change labels (done, PR #82; follow-up: the 0017 metrics, interruption time, wasted preparations and accuracy per migration, with the preparation rule of PR #83), at two levels: the **next site** and the **next edge server** (migrations); right site / edge, how early, false alarms, missed moves; a split helper that **holds out whole seeds** (every traffic level of a seed together; any number of seeds). Needed first: tasks 3, 4 and 5 use it | P1 | `Dilumi26` | Unit tests on small made-up trips, including a site change inside one edge group (no migration); scores the road graph close to EXP-005 (94 % seen within 60 s, 96 % right site) | Results: yes | [#75](https://github.com/RidmalChamod/MediEdge-AI/issues/75) |
 | 3 | **HMM:** states = sites (or cells, task 1); transition probabilities learned from the training trips; emissions from the cell SINR; road graph as prior; forward filter every second; output for the Network Agent: next site, probability and time, plus the PREPARE / STANDBY tier for the fallback plan; same handover source as the labels (A3) | P1 | `Dilumi26` | Unit tests; runs on all trips; values from a config file, not in the code | Results: yes | [#76](https://github.com/RidmalChamod/MediEdge-AI/issues/76) |
-| 4 | **Coverage analyser:** entry, exit and dwell time per site **and per edge server** along the route; skip sites the ambulance only passes briefly (v3 rule, prep time from decision 0007 when measured) | P2 | `samadhiniperera` | Dwell table per trip, per site and per edge server; checked against the labels (real moves) | Results: yes | [#77](https://github.com/RidmalChamod/MediEdge-AI/issues/77) |
+| 4 | **Coverage analyser:** entry, exit and dwell time per site **and per edge server** along the route; skip sites the ambulance only passes briefly (v3 rule, prep time from decision 0007 when measured) | P2 | `Dilumi26` | Dwell table per trip, per site and per edge server; checked against the labels (real moves) | Results: yes | [#77](https://github.com/RidmalChamod/MediEdge-AI/issues/77) |
 | 5a | **Simple baseline predictors** ([0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer) B0–B4): A3 only, nearest tower, strongest signal, A3 trend (the neighbour closest to the A3 margin), road graph (`predict_road_graph.py`); same output format as the HMM so the scoring tool reads them. Continues Phase 2 task 5 (#67) | P1 | `samadhiniperera` | Each baseline runs on all trips and is scored with task 2 | Results: yes | [#78](https://github.com/RidmalChamod/MediEdge-AI/issues/78) |
 | 5b | **Validation, EXP-007:** hold out whole seeds (k-fold over seeds; a held-out seed is held out for every traffic level, because peak and off-peak currently share seeds and routes); HMM vs road graph vs the baselines of 5a, for the next site and the next edge server; peak and off-peak; PREPARE / STANDBY counts; the 0017 metrics, with migrations to `E-H` also reported separately | P1 | `Dilumi26` | EXP-007 in [experiments.md](../experiments.md), marked provisional | Results: yes | [#79](https://github.com/RidmalChamod/MediEdge-AI/issues/79) |
-| 6 | **Re-run on the denser layouts:** tasks 2–5 on the new traces (800 m, 38 sites / 114 cells, 11 edge groups; 1000 m if 800 m fails) when they exist | P1 | `RidmalChamod` (makes the new traces) | EXP-007 extended with one row set per layout; no code change needed | Needs new traces | [#80](https://github.com/RidmalChamod/MediEdge-AI/issues/80) |
+| 6 | **Re-run on the denser layouts:** tasks 2–5 on the new traces (800 m, 38 sites / 114 cells, 11 edge groups; 1000 m if 800 m fails) when they exist | P1 | `Dilumi26` (traces and baselines at 800 m done by `RidmalChamod`) | EXP-007 extended with one row set per layout; no code change needed | Needs new traces | [#80](https://github.com/RidmalChamod/MediEdge-AI/issues/80) |
 
 Agreed split: `Dilumi26` tasks 2, 3 and 5b · `RidmalChamod` task 6 and the 800 m simulations · `samadhiniperera`
 tasks 4 and 5a · task 1 the whole team. The swap option was used: `Dilumi26` takes the HMM (task 3) because
 `RidmalChamod` runs the new simulations.
+**Changed 2026-12-29** (one owner per phase): `Dilumi26` also takes task 4 and the rest of task 6.
 Order: task 2 first (everyone scores with it), then 3, 4 and 5a in parallel, then 5b; task 6 when the traces exist.
 
 ### Open values (to decide in this phase, with sources)
 Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (0017), layout and edge groups (0016:
-`data/processed/edge_groups_isd800.csv`, 11 edge servers, hospital alone = `E-H`).
+`data/processed/edge_groups_isd800.csv`, 11 edge servers, hospital alone = `E-H`). The list below is decided in
+[0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor); kept here as the questions we started with.
 
 - HMM states: sites or cells.
 - Observations: SINR of all cells, of the strongest few, or differences to the serving cell.
