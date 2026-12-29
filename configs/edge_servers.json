@@ -1,0 +1,23 @@
+{
+  "_note": "Values of the simulated edge servers (src/mediedge/edge_servers.py, Phase 4 task 2, #94). Test values of decision 0019, not measured. Keys starting with '_' are ignored.",
+  "_seed": "First number of every random seed. The same seed, trip, repeat and server always give the same load.",
+  "seed": 2026,
+  "_repeats": "Every trip is played this many times (repeat 1, 2, ...), each with other loads.",
+  "repeats": 5,
+  "_load_means": "Average load of a server, drawn at random for every trip, repeat and server.",
+  "load_means": [0.10, 0.50, 0.80, 0.95],
+  "_load_std": "How far the load moves around its average (0.10 = 10 points). 0.05 is the extra check of 0019.",
+  "load_std": 0.10,
+  "_load_memory_s": "How slowly the load returns to its average, in seconds.",
+  "load_memory_s": 60,
+  "_load_max": "Loads are kept between 0 and this; a server at this load is full.",
+  "load_max": 0.99,
+  "_neighbour_m": "Two edge servers are neighbours if any of their sites are closer than this (800 m grid, a little margin). Change it for another layout.",
+  "neighbour_m": 850,
+  "_rtt_per_area_ms": "Extra round trip time per server area between the AI and the ambulance: test values.",
+  "rtt_per_area_ms": [5, 10, 20],
+  "_ai_ms": "AI response time on a free server: 8 ms from v3, 30 and 50 ms own test values. Add the Docker value when measured (0007).",
+  "ai_ms": [8, 30, 50],
+  "_limit_ms": "Limit on the average response time (v3; 3GPP TS 22.261, medical monitoring).",
+  "limit_ms": 100
+}
