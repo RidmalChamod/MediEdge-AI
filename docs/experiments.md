@@ -22,6 +22,7 @@ Starts being used from the phases that produce results.
 | [EXP-008](#exp-008--800-m-layout-one-trip-test) | 800 m layout: one-trip test | 1 | 2026-12-28 | Signal, loss and delay as at 1732 m; 8 site changes and 3 migrations instead of 1 site change; no ping-pong with A3 (one route only) |
 | [EXP-009](#exp-009--simple-baselines-b0b4-on-the-a3-labels) | Simple baselines B0–B4 on the A3 labels | 2, 3 | 2026-12-28 | Provisional. Road graph (B4) is the one to beat: no migration missed, close to perfect on interruption, but 36 % of its preparations wasted, mostly by predictions of 5 s or less |
 | [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check) | 800 m traces: 180 trips and the A3 check | 1, 2 | 2026-12-29 | 180 trips complete, 99.8 % packets; A3 3 dB / 0 s: 3.6 % ping-pong (limit 5 %), 563 real moves, 441 migrations (2.5 per trip); 800 m and 3 dB / 0 s confirmed |
+| [EXP-011](#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces) | Road map and baselines B0–B4 on the 800 m traces | 2, 3 | 2026-12-29 | Road graph (B4) still the one to beat: right next edge 97.5 %, 1.1 % missed, but 32.9 % wasted; 91 % of that waste is the edge server the ambulance has just left |
 
 ---
 
@@ -631,6 +632,79 @@ site, 35 trips without). Off-peak 209, peak 232.
    (0017). Of the other 262, most go to four edge servers; six edge servers get 8 or fewer, too few to
    learn or score each on its own.
 4. **Next:** road speeds and road → cell map, baselines and HMM on these traces (#80).
+
+---
+
+## EXP-011 — Road map and baselines B0–B4 on the 800 m traces
+
+| | |
+|---|---|
+| **Date** | 2026-12-29 |
+| **Who** | RidmalChamod (code and analysis by Claude Code on request) |
+| **Phase** | 2 (task 6, #68) and 3 (task 6, #80) |
+| **Git commit** | branch `feat/80-isd800-baselines` on `9268707` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0017 |
+
+### Question
+How good are the simple methods of [EXP-009](#exp-009--simple-baselines-b0b4-on-the-a3-labels) on the working layout (38
+sites, 11 edge servers), and what is left for the HMM to improve?
+
+### Setup
+- 180 trips and answer key of [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check): 441 migrations. Metrics and
+  preparation rule of [0017](decisions.md#0017--metrics-and-baselines-for-the-decision-layer).
+- Whole seeds held out (6 seeds). B4 learns its road speeds **and** its road → site map on the other five seeds
+  (`--holdout-speeds`; at 1732 m the speeds came from all trips). B3's window: 30 s for every held-out seed.
+- Commands: [data.md §12](data.md#12-rebuild-everything-for-another-tower-layout).
+
+### Results
+**Road graph:** route right on 180/180 trips; ETA error median 5.8 s, 90 % within 17.6 s (1732 m: 5.6 / 17.0 s).
+
+**Metrics of 0017** (interruption = seconds per trip for four test preparation times):
+
+| Method | Preparations | Wasted | Missed | Lead (median) | 5 s | 10 s | 20 s | 30 s |
+|---|---|---|---|---|---|---|---|---|
+| B0 A3 only | 0 | – | 100 % | 0 s | 12.25 | 24.50 | 49.00 | 73.50 |
+| B1 nearest tower | 1,088 | 59.5 % | 0 % | 22 s | 0.07 | 2.46 | 12.29 | 24.90 |
+| B2 strongest signal | 1,107 | 60.2 % | 0 % | 19 s | 0.23 | 2.08 | 11.35 | 25.76 |
+| B3 A3 trend | 619 | 29.7 % | 1.4 % | 12 s | 0.57 | 4.35 | 18.57 | 38.86 |
+| **B4 road graph** | 650 | 32.9 % | 1.1 % | 51 s | 0.23 | 0.58 | 2.19 | 5.69 |
+| Perfect | 441 | 0 % | 0 % | 58 s | 0.03 | 0.14 | 1.26 | 3.96 |
+
+**Scoring tool, next edge server / next site:**
+
+| Method | Seen | Right | Time error (median) | False alarms |
+|---|---|---|---|---|
+| B1 nearest tower | 83.1 / 100 % | 60.0 / 54.8 % | – | 79.6 / 100 % |
+| B2 strongest signal | 84.0 / 99.5 % | 53.6 / 41.3 % | – | 79.2 / 99.9 % |
+| B3 A3 trend | 39.7 / 46.0 % | 70.2 / 64.6 % | 5.4 / 6.4 s | 1.5 / 2.0 % |
+| **B4 road graph** | 90.7 / 97.3 % | 97.5 / 90.2 % | 3.2 / 3.4 s | 5.8 / 6.1 % |
+
+- **Hospital (`E-H`):** all 179 migrations are prepared by B1–B4, none wasted. So all of B4's waste is on the other edge
+  servers: 214 of 471 preparations (45 %).
+- **Off-peak / peak (B4):** wasted 33.9 / 32.0 %, missed 0 / 2.2 % (5 migrations).
+- **Speeds:** with speeds learned on all trips instead, B4's 0017 metrics are the same.
+
+**Where B4's waste comes from.** In 194 of the 214 wasted preparations (91 %) B4 predicts the edge server the ambulance
+**left at most 5 s before**. Likely reason: the map has one site per road, but A3 can switch in the middle of one, so
+just after a switch the current road still belongs to the old site. Half of these predictions last 2 s or less.
+
+Two simple filters on B4, to see how much this matters (**values chosen on the same trips, so not a baseline**):
+
+| B4 with | Preparations | Wasted | Missed | 5 s | 10 s | 20 s | 30 s |
+|---|---|---|---|---|---|---|---|
+| nothing (as above) | 650 | 32.9 % | 1.1 % | 0.23 | 0.58 | 2.19 | 5.69 |
+| no return to an edge server left ≤ 10 s ago | 458 | 4.8 % | 1.1 % | 0.32 | 0.91 | 2.95 | 7.11 |
+| prediction held for 3 s in a row | 527 | 17.8 % | 1.8 % | 0.28 | 0.70 | 2.72 | 6.67 |
+
+### Conclusion
+1. **800 m is a harder test than 1732 m:** next site right 90.2 % instead of 98.3 %, and signal-only methods (B1–B3)
+   warn too late for preparation times of 20 s and more.
+2. **B4 is still the one to beat,** close to perfect on interruption.
+3. **B4's waste is mostly an artefact, not a prediction problem.** One rule takes it from 33 % to 5 %. An HMM that only
+   beats plain B4 on waste would prove little. **To decide in #74:** add "B4 + no quick return" as a baseline (its
+   value tuned on the training seeds).
+4. **Limits:** synthetic layout, all ambulances follow the shortest route the road graph also uses, preparation times
+   are test values (0007).
 
 ---
 

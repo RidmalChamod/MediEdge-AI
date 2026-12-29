@@ -22,6 +22,7 @@ processed/edge_groups_isd800.csv         scripts/sim/make_edge_groups.py (docs/d
 processed/traces/trace_<level>-s<seed>.csv   scripts/sim/export_traces.py (docs/data.md section 7)
 processed/traces_isd800/, a3_isd800/, site_labels_isd800_a3.csv, site_labels_trips_isd800_a3.csv
                                          the same scripts for the 800 m layout (docs/data.md sections 7, 9, 10)
+processed/road_speeds_isd800.csv, road_cells_isd800_a3.csv   the same for the 800 m layout (docs/data.md sections 8, 12)
 processed/road_speeds.csv                scripts/sim/make_road_speeds.py (docs/data.md section 8)
 processed/road_cells.csv                 scripts/sim/make_road_cells.py (docs/data.md section 8)
 processed/site_labels.csv                scripts/sim/make_site_labels.py (docs/data.md section 9)

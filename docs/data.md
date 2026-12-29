@@ -512,6 +512,11 @@ g.next_site_change(road_id, pos, current_site)   # (seconds, road, new site) or 
 python scripts/sim/make_road_speeds.py   # road_speeds.csv + route and ETA check (16 s)
 python scripts/sim/make_road_cells.py    # road_cells.csv + next-site check (19 s)
 ```
+Another layout: `--traces`, `--out` (both) and `--source a3 --a3 --speeds` (cells), see [§12](#12-rebuild-everything-for-another-tower-layout).
+For 800 m: **`data/processed/road_speeds_isd800.csv`** (288 roads measured, the rest limit × 0.67) and
+**`road_cells_isd800_a3.csv`** (796 roads from traces, serving cell = A3's), same columns as below. Load them with
+`RoadGraph(speeds_file=..., cells_file=...)`. Both are learned on all trips: to score a method, learn on the training
+seeds only.
 
 ### Output (in git)
 **`data/processed/road_speeds.csv`**: all 3,994 roads.
@@ -778,11 +783,52 @@ On the A3 labels (the answer key, 3 dB / 0 s, decision 0015) with `--source a3`,
 warned at least 15 s ahead, 3.2 % false alarms.
 
 ### Known issues
-- The road graph predictions use road speeds learned on all trips (as in EXP-005); only the road → site map is held
-  out.
+- The road graph predictions use road speeds learned on all trips by default (as in EXP-005); only the road → site map
+  is held out. `--holdout-speeds` holds out the speeds too (used at 800 m, EXP-011).
 - The edge level without `pred_edge` columns uses the edge of the predicted next *site*: a predictor that expects a
   move inside the current edge group gives no migration warning, even if a migration comes after it.
 - `missed` = lead 0, so a right prediction that is silent only in the last second before the change counts as missed.
   Decision 0017 (#81) defines missed as "no preparation made at the new edge" and adds interruption time, wasted
   preparations and accuracy per migration: follow-up PR.
-- Provisional: 1732 m traces and Simu5G labels until the A3 values (0015) and the 800 m traces exist; re-run then.
+- The scores above are on the 1732 m traces; the working layout (800 m) is in [EXP-011](experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces).
+
+---
+
+## 12. Rebuild everything for another tower layout
+
+**Used by:** anyone who changes the tower layout. One list, in order; shown for 800 m
+([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)). For another layout change the
+spacing, the tag `_isd800` and the folder names. Task 6, #68 and #80.
+
+```powershell
+# 1. Towers, edge servers, Simu5G cells (section 5)
+python scripts/sim/tower_layout.py --bbox 6.9364 6.9002 79.8891 79.8529 --macro-isd 800 --macro-height 30 --macro-power 43 --tag _isd800 --anchor 6.918915 79.867364 --margin 400 --macro-only
+python scripts/sim/make_edge_groups.py --tag _isd800 --edges 11
+python scripts/sim/make_simu5g_cells.py --layout uniform --tag _isd800 --macro-isd 800 --radius 10000 --bg-ues 3
+
+# 2. Run folders (trips: section 6), then the Simu5G runs in WSL (section 7), then the traces
+python scripts/sim/make_trace_runs.py --isd 800 --levels offpeak --seeds 1 2 3
+python scripts/sim/make_trace_runs.py --isd 800 --levels peak --seeds 4 5 6
+python scripts/sim/export_traces.py --isd 800
+
+# 3. A3 handovers and the answer key (sections 9, 10)
+python scripts/sim/make_a3_handovers.py --cells data/processed/towers_uniform_isd800.csv --traces data/processed/traces_isd800 --out data/processed/a3_isd800
+python scripts/sim/make_site_labels.py --source a3 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+
+# 4. Road speeds and road -> cell map (section 8)
+python scripts/sim/make_road_speeds.py --traces data/processed/traces_isd800 --out data/processed/road_speeds_isd800.csv
+python scripts/sim/make_road_cells.py --traces data/processed/traces_isd800 --source a3 --a3 data/processed/a3_isd800 --speeds data/processed/road_speeds_isd800.csv --out data/processed/road_cells_isd800_a3.csv
+
+# 5. Baselines and scores (section 11)
+python scripts/sim/predict_baselines.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+python scripts/sim/predict_road_graph.py --source a3 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --holdout-speeds --out results/predictions/road_graph_isd800_a3.csv
+python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv
+```
+
+- **Before step 2:** a new layout also needs its own config in `sim/omnetpp/colombo/omnetpp.ini` (like `Isd800`), named
+  `Isd<spacing>`; `--isd` finds it by that name. Steps 3–5 need no code change.
+- **After step 3:** check ping-pong (5 % rule, [0015](decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)).
+- **Run time:** the Simu5G runs of step 2 decide it, 180 trips with six runs in parallel: 6 h 52 min at 800 m (114 cells),
+  ~2 h at 1732 m (21 cells). Everything else takes a few minutes in total. More cells take longer.
+- **No tower names in the code:** sites, cells and edge servers are read from the files of step 1 (checked 2026-12-29).
+

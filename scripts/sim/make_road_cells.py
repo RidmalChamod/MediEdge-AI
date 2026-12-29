@@ -12,7 +12,11 @@ the real next site change in the trace: is it seen within 60 s, is the predicted
 
 Usage:
   python scripts/sim/make_road_cells.py            # writes data/processed/road_cells.csv and prints the check
+  python scripts/sim/make_road_cells.py --traces data/processed/traces_isd800 --source a3 --a3 data/processed/a3_isd800 \
+      --speeds data/processed/road_speeds_isd800.csv --out data/processed/road_cells_isd800_a3.csv    # another layout
+--source must match the labels the map is used with (data.md §11): Simu5G's serving cell, or A3's.
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -22,8 +26,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "sim"))
-from make_road_speeds import load  # noqa: E402  (traces with edge, pos_m; junctions mapped)
-from mediedge.road_graph import CELLS_FILE, RoadGraph  # noqa: E402
+from make_road_speeds import TRACES, load  # noqa: E402  (traces with edge, pos_m; junctions mapped)
+from mediedge.road_graph import CELLS_FILE, SPEEDS_FILE, RoadGraph  # noqa: E402
 
 HORIZON_S = 60.0       # look-ahead used in the check
 
@@ -77,17 +81,35 @@ def check(g: RoadGraph, test: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--traces", type=Path, default=TRACES, help="folder of trace_*.csv (one layout)")
+    ap.add_argument("--source", choices=["simu5g", "a3"], default="simu5g", help="handover source of the map")
+    ap.add_argument("--a3", type=Path, default=ROOT / "data" / "processed" / "a3",
+                    help="folder with a3_serving.csv (--source a3)")
+    ap.add_argument("--speeds", type=Path, default=SPEEDS_FILE, help="road speeds, for the check only")
+    ap.add_argument("--out", type=Path, default=CELLS_FILE)
+    args = ap.parse_args()
+    files = sorted(args.traces.glob("trace_*.csv"))
+    if not files:
+        sys.exit(f"[stop] no trace_*.csv in {args.traces}")
+    if not args.speeds.is_file():
+        sys.exit(f"[stop] {args.speeds} not found: run make_road_speeds.py first")
+
     g0 = RoadGraph(cells_file=None)
-    df = load(g0)
+    df = load(g0, args.traces)
     df = df.join(pd.concat([pd.read_csv(p, usecols=["serving_cell", "serving_site", "site_change"])
-                            for p in sorted((ROOT / "data" / "processed" / "traces").glob("trace_*.csv"))],
-                           ignore_index=True))
+                            for p in files], ignore_index=True))
+    if args.source == "a3":
+        from predict_road_graph import use_a3  # here: that script imports fit() from this one
+        df = use_a3(df, args.a3)
+        before = df.groupby("trip_id").serving_site.shift()
+        df["site_change"] = (before.notna() & (before != df.serving_site)).astype(int)
     df = real_next_change(df)
 
     res = []
     for seed in sorted(df.seed.unique()):
         t = fit(g0, df[df.seed != seed])
-        res.append(check(RoadGraph(cells_file=None, cells=t), df[df.seed == seed]))
+        res.append(check(RoadGraph(speeds_file=args.speeds, cells_file=None, cells=t), df[df.seed == seed]))
     r = pd.concat(res)
     soon = r[r.real_dt <= HORIZON_S]                       # a real site change comes within 60 s
     seen = soon[soon.pred_dt <= HORIZON_S]
@@ -102,9 +124,9 @@ def main():
           f"{(quiet.pred_dt <= HORIZON_S).mean():.1%}")
 
     t = fit(g0, df)
-    t.to_csv(CELLS_FILE, index=False)
+    t.to_csv(args.out, index=False)
     tr = t[t.source == "trace"]
-    print(f"[ok] {len(t)} roads -> {CELLS_FILE.relative_to(ROOT)}: {len(tr)} from traces "
+    print(f"[ok] {len(t)} roads -> {args.out}: {len(tr)} from traces "
           f"(site share median {tr.site_share.median():.2f}, under 0.8 on {(tr.site_share < 0.8).sum()} roads), "
           f"{len(t) - len(tr)} from the nearest driven road")
 

@@ -74,6 +74,11 @@ will be scored on from Phase 3 onwards.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-29 — Task 6 done: one rebuild list and baselines at 800 m (`RidmalChamod`, #68)
+- [data.md §12](../data.md#12-rebuild-everything-for-another-tower-layout): every command from towers to scores.
+  `make_road_speeds.py` and `make_road_cells.py` now take another layout; the 1732 m files stay the same.
+- Baselines on the 800 m traces: [EXP-011](../experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces).
+
 ### 2026-12-29 — Task 6: 180 trips at 800 m simulated and checked (`RidmalChamod`, #68)
 - Six Simu5G runs without errors (6 h 52 min): [EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check).
 - A3 3 dB / 0 s: 3.6 % ping-pong, under the 5 % limit: values and layout confirmed (0015, 0016). 441 migrations
