@@ -26,7 +26,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Accepted (values provisional) | 2026-12-28 |
 | [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
-| [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Proposed | 2026-12-29 |
+| [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
 
 ---
 
@@ -1121,7 +1121,7 @@ edge server; values are tuned on the training seeds only.
 
 ## 0018 — HMM design choices for the next-site predictor
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Decided by:** team, Phase 3 task 1 ([#74](https://github.com/RidmalChamod/MediEdge-AI/issues/74)): RidmalChamod,
   Dilumi26, samadhiniperera, in the review of the HMM PR (#76); proposals by Claude Code on request
@@ -1195,7 +1195,7 @@ weak sites removes noise. Kept: all sites; `top_sites` stays in the config for t
 | 3. Can the probabilities be trusted? | Roughly: right in 63 % of the seconds where it says about 70 %, and in 90 % where it says about 96 %. A little too confident at the top. |
 
 ### Decision
-Proposed: choices 1–9 as in the table, the values in `configs/hmm.json`.
+Choices 1–9 as in the table (column "Proposed"), the values in `configs/hmm.json`. Agreed by all three (PR #90).
 
 ### Consequences
 - **The HMM is kept** as the Network Agent's tool. On normal trips it is about equal to B4b (the road graph with the
