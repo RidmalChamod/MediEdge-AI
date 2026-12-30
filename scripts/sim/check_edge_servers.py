@@ -34,7 +34,7 @@ def main():
 
     cfg = es.load_config(a.config)
     near = es.neighbours(pd.read_csv(a.towers), load_edge_map(a.edge_map), cfg["neighbour_m"])
-    trips = pd.read_csv(a.trips).set_index("trip_id").duration_s.astype(int) + 1
+    trips = pd.read_csv(a.trips).set_index("trip_id").duration_s.astype(int)
     edges = list(near)
 
     if a.trip:
