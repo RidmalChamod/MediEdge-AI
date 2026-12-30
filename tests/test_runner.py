@@ -28,7 +28,7 @@ def trip(*parts, nxt=None):
     d["next_edge"] = d.next_edge.astype(object)
     for t, e in (nxt or {}).items():
         d.at[t, "next_edge"], d.at[t, "next_in_s"] = e, np.inf if e is None else 10.0
-    return d.assign(trip_id="x", cur_edge=cur, prob=1.0, stay_s=np.nan, after_edge=None)
+    return d.assign(trip_id="x", cur_edge=cur, prob=1.0, stay_s=np.nan, stay_open=False, after_edge=None)
 
 
 def servers(seconds, full=(), down=()):
@@ -109,7 +109,7 @@ class Cancel(unittest.TestCase):
         # C is predicted all the time, but the ambulance enters B
         log = play(trip(("A", 30), ("B", 40), nxt={t: "C" for t in range(30)}), always_move, Rules(10))
         self.assertEqual((at(log, "cancel"), at(log, "start"), at(log, "switch")), ([30], [0, 31], [41]))
-        self.assertEqual(log.reason[30], "choice_changed")
+        self.assertEqual(log.reason[30], "already_elsewhere")
 
     def test_no_prediction_keeps_the_preparation(self):
         # the prediction is gone for the last 8 s before the ambulance arrives
@@ -120,6 +120,11 @@ class Cancel(unittest.TestCase):
         log = play(trip(("A", 100), nxt={0: "B"}), always_move, Rules(20))
         self.assertEqual(at(log, "cancel"), [61])
         self.assertEqual(log.reason[61], "not_predicted")
+
+    def test_naming_its_own_server_is_a_decision_to_stay(self):
+        t = trip(("A", 40), ("B", 20), nxt={t: None for t in range(10, 40)})         # no prediction from second 10
+        self.assertEqual(at(play(t, lambda s: "B" if s.t < 10 else "A", Rules(20)), "cancel"), [14])
+        self.assertEqual(at(play(t, lambda s: "B" if s.t < 10 else None, Rules(20)), "cancel"), [])
 
     def test_a_decision_to_stay_cancels(self):
         choose = lambda s: "B" if s.t < 10 else None                  # noqa: E731  B is still predicted: it is a decision
@@ -160,7 +165,7 @@ class Servers(unittest.TestCase):
         seen = []
         play(self.T, lambda s: seen.append(s), Rules(20), servers(60))
         self.assertEqual(seen[0]._fields, ("t", "cur_edge", "ai_edge", "prep_edge", "next_edge", "next_in_s", "prob",
-                                           "stay_s", "after_edge", "load", "free"))
+                                           "stay_s", "stay_open", "after_edge", "load", "free", "signal"))
 
 
 class Input(unittest.TestCase):

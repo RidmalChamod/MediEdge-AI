@@ -1,7 +1,8 @@
 """Test runner: plays a trip second by second and records where the AI runs (Phase 4 task 3, #95).
 
 Every second:
-1. the chooser sees what is known at that second (Seen) and names the server the AI should run on, or None = stay;
+1. the chooser sees what is known at that second (Seen) and names the server the AI should run on. The AI's own
+   server = a decision to stay; None = no choice (the AI stays);
 2. the runner starts, continues or cancels one preparation, or switches the AI (one command per second, 0020);
 3. it records where the AI runs and whether it runs.
 
@@ -14,6 +15,8 @@ Rules:
 - It is cancelled at once when the choice is another server and the ambulance is already in that server's area.
 - The AI switches when the chosen server is ready and the ambulance has left the area it was in when the preparation
   started (early_switch: as soon as it is ready). It never switches to a server that is not the choice of that second.
+- Late move: when the chooser says that its choice is for a move that has already happened (its attribute `late`), the AI
+  switches as soon as the server is ready, also to a free neighbour.
 - A move costs switch_s seconds in which the AI does not run.
 - New server not ready in time: "runs" = the AI keeps running on the old server (main case of 0019); "stops" = the AI
   does not run until the new server is ready (as 0017).
@@ -21,7 +24,7 @@ Rules:
 - Not in here: failures of the server the AI runs on, and waiting before a preparation starts (both Phase 5).
 
 needed_in_s (for the timing trigger, 0020): the predicted time to the next server, also when a free neighbour is chosen;
-0 when the ambulance is already in the area of the chosen server; empty without a predicted time.
+0 when the ambulance is already in the area of the chosen server, and for a late move; empty without a predicted time.
 
 Limit: the ambulance's server area is that of the answer key, where site visits under 10 s are ignored (data.md section
 9). A live system cannot know yet that a visit will be short, so the results are slightly optimistic.
@@ -83,9 +86,11 @@ class Seen(NamedTuple):
     next_in_s: float                    # predicted seconds until there
     prob: float                         # its probability (1 if the predictor gives none)
     stay_s: float                       # expected stay there (NaN if the predictor gives none)
+    stay_open: bool                     # the stay goes on past what the route shows: stay_s is a minimum
     after_edge: str | None              # the server after it
     load: dict                          # server -> load now
     free: dict                          # server -> up and not full
+    signal: dict                        # server -> SINR of its strongest tower now, dB (empty if not given)
 
 
 Chooser = Callable[[Seen], "str | None"]
@@ -107,12 +112,13 @@ def always_move(s: Seen) -> str | None:
 # --- input -----------------------------------------------------------------------------------------------------
 def trip_rows(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict) -> pd.DataFrame:
     """Per trip and second: trip_id, traffic, seed, t_trip_s, cur_edge and the prediction (next_edge, next_in_s, prob,
-    stay_s, after_edge). Uses pred_next_edge and pred_edge_prob if the file has them (data.md section 11), otherwise
+    stay_s, stay_open, after_edge). Uses pred_next_edge and pred_edge_prob if the file has them (data.md section 11), otherwise
     the edge server of pred_site."""
     df = prepare(pred, truth, edge_map)
     out = df[["trip_id", "traffic", "seed", "t_trip_s", "cur_edge"]].copy()
     if "pred_next_edge" in pred.columns:
-        cols = [c for c in ("pred_next_edge", "pred_next_edge_in_s", "pred_edge_prob", "stay_s", "after_edge")
+        cols = [c for c in ("pred_next_edge", "pred_next_edge_in_s", "pred_edge_prob", "stay_s", "stay_open",
+                          "after_edge")
                 if c in pred.columns]
         p = pred[["trip_id", "t_trip_s", *cols]].copy()
         p["t_trip_s"] = p.t_trip_s.round().astype(int)
@@ -125,6 +131,7 @@ def trip_rows(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict) -> pd.Dat
     out["prob"] = out.prob.fillna(0.0) if "prob" in out.columns else 1.0
     if "stay_s" not in out.columns:
         out["stay_s"] = np.nan
+    out["stay_open"] = out.stay_open.eq(True) if "stay_open" in out.columns else False
     if "after_edge" not in out.columns:
         out["after_edge"] = None
     for c in ("next_edge", "after_edge"):
@@ -135,9 +142,9 @@ def trip_rows(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict) -> pd.Dat
 
 # --- one trip --------------------------------------------------------------------------------------------------
 def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame | None = None,
-         load_max: float = 0.99) -> pd.DataFrame:
+         load_max: float = 0.99, signal: pd.DataFrame | None = None) -> pd.DataFrame:
     """Play one trip (rows of trip_rows). state: edge_servers.server_state of the trip, or None = every server is free
-    (load 0). Returns one row per second: the choice and the action of the shared data format, plus cur_edge, running
+    (load 0). signal: seconds x servers, SINR of the strongest tower (choosers.server_signals). Returns one row per second: the choice and the action of the shared data format, plus cur_edge, running
     and load (of the server the AI runs on)."""
     if state is not None:
         load_t = state.pivot(index="t_trip_s", columns="edge_id", values="load")
@@ -146,27 +153,32 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
         loads = dict(zip(load_t.index, load_t.to_numpy()))
         frees = dict(zip(load_t.index, (up_t & (load_t < load_max)).to_numpy()))
         ups = dict(zip(up_t.index, up_t.to_numpy()))
+    if signal is not None:
+        heard = {t: {e: x for e, x in zip(signal.columns, v) if x == x} for t, v in zip(signal.index, signal.to_numpy())}
     ai = trip.cur_edge.iat[0]                             # the AI starts where the ambulance starts
     prep = home = None                                    # server being prepared; ambulance area at its start
     ready_at = 0
     other = silent = full = 0                             # seconds in a row: another choice / no prediction / full
     switching = 0                                         # seconds left in which a switch keeps the AI off
     log = []
-    cols = ("t_trip_s", "cur_edge", "next_edge", "next_in_s", "prob", "stay_s", "after_edge")
-    for t, cur, nxt, nxt_in, prob, stay, after in zip(*(trip[c].to_numpy() for c in cols)):
+    cols = ("t_trip_s", "cur_edge", "next_edge", "next_in_s", "prob", "stay_s", "stay_open", "after_edge")
+    for t, cur, nxt, nxt_in, prob, stay, is_open, after in zip(*(trip[c].to_numpy() for c in cols)):
         t = int(t)
         if state is None:
             load = free = up = {}
         else:
             load, free, up = (dict(zip(names, x[t])) for x in (loads, frees, ups))
-        seen = Seen(t, cur, ai, prep, nxt, float(nxt_in), float(prob), float(stay), after, load, free)
+        seen = Seen(t, cur, ai, prep, nxt, float(nxt_in), float(prob), float(stay), bool(is_open), after, load, free,
+                    heard.get(t, {}) if signal is not None else {})
         choice = choose(seen)
+        decided = choice is not None                      # also a decision to stay
+        late = getattr(choose, "late", False)             # the choice is for a move that has already happened
         if choice == ai:
             choice = None
         command, reason, target = "wait", "", choice
 
         if prep is not None:
-            no_view = choice is None and not predicted(seen)
+            no_view = not decided and not predicted(seen)
             other = other + 1 if choice != prep and not no_view else 0
             silent = silent + 1 if no_view else 0
             full = full + 1 if up.get(prep, True) and not free.get(prep, True) else 0
@@ -174,12 +186,14 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
                 command, reason = "cancel", "target_down"
             elif full >= rules.full_after_s:
                 command, reason = "cancel", "target_full"
-            elif other >= rules.cancel_after_s or (choice == cur and choice != prep):
+            elif choice == cur and choice != prep:
+                command, reason = "cancel", "already_elsewhere"
+            elif other >= rules.cancel_after_s:
                 command, reason = "cancel", "choice_changed"
             elif silent > HORIZON_S:
                 command, reason = "cancel", "not_predicted"
             elif (choice == prep and t >= ready_at and free.get(prep, True) and not switching
-                  and (rules.early_switch or cur != home or prep == cur)):
+                  and (rules.early_switch or late or cur != home or prep == cur)):
                 command = "switch"
         elif choice is not None:
             if free.get(choice, True):
@@ -200,11 +214,11 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
         if switching:
             switching -= 1
         if rules.case == "stops" and target is not None and target != ai:
-            if target == cur or (prep == target and cur != home):
+            if target == cur or late or (prep == target and cur != home):
                 running = False                           # the ambulance has moved on, the new server is not ready
         needed = np.nan
         if target is not None:
-            needed = 0.0 if target == cur else nxt_in if np.isfinite(nxt_in) else np.nan
+            needed = 0.0 if target == cur or late else nxt_in if np.isfinite(nxt_in) else np.nan
         prep_state = "none" if shown is None else "ready" if t >= ready_at else "preparing"
         log.append((t, cur, "stay" if target is None else "move", target, needed, command, reason, shown,
                     prep_state, ai, running, load.get(ai, 0.0)))
