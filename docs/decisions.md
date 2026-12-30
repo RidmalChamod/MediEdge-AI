@@ -1292,6 +1292,20 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
   every choice, since the ambulance uses the same tower, so it may help little. Results are reported with and without it.
 - Only what is known at that second is used. The exact form of each input is fixed before any result (phase-4.md, open values).
 
+### Decision: how the methods decide
+Chosen by RidmalChamod on 2026-12-30 (#106), before any scores.
+- **LinUCB and B6 decide once per predicted move,** and again only if the prediction names another area or the chosen server
+  gets full or down before its preparation starts. Deciding every second would follow every change of the load. A
+  move that was not predicted is decided when the ambulance enters the area.
+- **Skip short stays:** the margin is 10 s, as in [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation)
+  (v3: 5 s). A stay is too short under 20 / 25 / 35 / 45 s for a preparation of 5 / 10 / 20 / 30 s.
+- **B5 (signal + load)** does not know the route. It may choose any server with a tower of at least −6 dB SINR (the level
+  at which a phone must be able to detect a cell in 3GPP TS 38.133) and decides every second. Cost = dB below the strongest server +
+  weight × load.
+- **B6 (fixed mix)** has the same three choices as LinUCB. Cost = load + a cost for moving + weight × server areas away
+  from the ambulance's next area + weight × dB below the strongest server.
+- The weights of B5 and B6 are tuned on the training seeds only (0017); the candidates are in `configs/choosers.json`.
+
 ### Decision: test values
 | Value | Choice | Source |
 |---|---|---|
