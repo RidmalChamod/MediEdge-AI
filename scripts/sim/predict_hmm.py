@@ -1,6 +1,7 @@
 """HMM next-site predictions, holding out whole seeds (Phase 3 task 3, #76).
 
-For each seed: learn the road -> site map and the transitions between sites from the other seeds, pick beta and
+For each seed: learn the road -> site map and the transitions between sites from the other seeds (and with
+--holdout-speeds the road speeds too, as predict_road_graph.py; without it data/processed/road_speeds.csv), pick beta and
 road_ratio (configs/hmm.json candidates) by the f1 of used preparations and prepared migrations on the other seeds
 (as B3 in predict_baselines.py), then predict every second of the held-out trips (src/mediedge/hmm.py). The current
 site comes from the same handover source as the labels (A3, data.md §11).
@@ -28,7 +29,7 @@ Usage:
   python scripts/sim/predict_hmm.py                                    # 1732 m
   python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 \
       --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv \
-      --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
+      --edge-map data/processed/edge_groups_isd800.csv --tag _isd800 --holdout-speeds
 then
   python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv \
       --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/hmm_isd800_a3.csv ...
@@ -177,6 +178,7 @@ def main():
     p.add_argument("--config", type=Path, default=hmm.CONFIG_FILE)
     p.add_argument("--a3-config", type=Path, default=a3.CONFIG_FILE)
     p.add_argument("--tag", default="", help="layout suffix of the output files, e.g. _isd800")
+    p.add_argument("--holdout-speeds", action="store_true", help="learn the road speeds on the training seeds only")
     a = p.parse_args()
 
     files = sorted(a.traces.glob("trace_*.csv"))
@@ -225,7 +227,13 @@ def main():
     rng = np.random.default_rng(cfg["wrong_road_seed"])
     out = {k: [] for k in ("hmm", "hmm_no_road", "hmm_wrong_road", "road_next", "road_next_wrong_road")}
     for seed, train, test in seed_folds(trip_tab):
-        gfold = RoadGraph(cells_file=None, cells=fit(g0, df[df.trip_id.isin(train)]))
+        dtrain = df[df.trip_id.isin(train)]
+        if a.holdout_speeds:
+            sp = make_road_speeds.fit(g0, dtrain)
+            gfold = RoadGraph(speeds_file=None, speeds=dict(zip(sp.road_id, sp.speed_mps)), cells_file=None,
+                              cells=fit(g0, dtrain))
+        else:
+            gfold = RoadGraph(cells_file=None, cells=fit(g0, dtrain))
         times, nxt, runs, end = road_features(gfold, df, site_idx, site_edge, cfg["lookahead_s"],
                                               cfg["stay_lookahead_s"], cfg["route_min_stay_s"])
         road = {tid: (nxt[tr["rows"]], [times[i] for i in tr["rows"]]) for tid, tr in trips.items()}
