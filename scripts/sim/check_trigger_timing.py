@@ -1,9 +1,10 @@
 """When should a preparation start? Check for the Phase 5 timing trigger (#89, decision 0020).
 
 Compares, on the held-out HMM predictions, "start at once" (as soon as the next edge server is predicted within 60 s)
-with "wait": start when the predicted time to the next server is no more than preparation time + margin. Metrics and
-preparation rule of decision 0017 (the case "the AI stops when the new server is not ready"). Also prints how much
-earlier than predicted the ambulance arrives, which is what the margin has to cover.
+with "wait": start when the predicted time to the next server is no more than preparation time + margin (the trigger in
+src/mediedge/trigger.py, other values from configs/trigger.json). Metrics and preparation
+rule of decision 0017 (the case "the AI stops when the new server is not ready"). Also prints how much earlier than
+predicted the ambulance arrives, which is what the margin has to cover.
 
 Needs results/predictions/hmm<tag>_a3.csv (scripts/sim/predict_hmm.py, docs/data.md §12).
 
@@ -19,6 +20,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from mediedge import trigger  # noqa: E402
 from mediedge.preparations import HORIZON_S, MIN_PROB, PREP_TIMES_S, preparations  # noqa: E402
 from mediedge.scoring import load_edge_map, load_labels, prepare, truth_table  # noqa: E402
 
@@ -30,10 +32,10 @@ def early_arrival(df: pd.DataFrame) -> pd.Series:
     return pd.Series((d.pred_edge_in_s - d.next_edge_in_s).to_numpy(), index=d.seed)
 
 
-def result(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict, limit_s: float, prep_s: float) -> dict:
-    """Scores when a preparation starts at a predicted time of limit_s or less."""
+def result(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict, cfg: dict, prep_s: float) -> dict:
+    """Scores when the trigger with the values cfg decides when a preparation starts."""
     p = pred.copy()
-    p.loc[~(p.pred_in_s <= limit_s), "pred_in_s"] = np.nan
+    p.loc[~trigger.start_now(p.pred_in_s, prep_s, cfg, p.prob), "pred_in_s"] = np.nan
     preps, migs = preparations(prepare(p, truth, edge_map))
     n = truth.trip_id.nunique()
     return {"prep_s": prep_s, "preparations": len(preps), "wasted": 1 - preps.used.mean(),
@@ -61,11 +63,13 @@ def main():
     print(f"Earlier than predicted in {a.sure:.0%} of the seconds, by at most (learned without each seed): "
           + ", ".join(f"seed {s} {err[err.index != s].quantile(a.sure):.1f} s" for s in sorted(err.index.unique())))
 
+    cfg = trigger.load_config()
+    at_once = cfg | {"margin_s": cfg["horizon_s"]}
     rows = []
     for T in PREP_TIMES_S:
-        rows.append({"rule": "start at once", **result(pred, truth, edge_map, HORIZON_S, T)})
+        rows.append({"rule": "start at once", **result(pred, truth, edge_map, at_once, T)})
         for m in a.margins:
-            rows.append({"rule": f"margin {m:g} s", **result(pred, truth, edge_map, min(HORIZON_S, T + m), T)})
+            rows.append({"rule": f"margin {m:g} s", **result(pred, truth, edge_map, cfg | {"margin_s": m}, T)})
     out = pd.DataFrame(rows)
     f = ROOT / "results" / "scores" / f"trigger_timing{a.tag}.csv"
     f.parent.mkdir(parents=True, exist_ok=True)
