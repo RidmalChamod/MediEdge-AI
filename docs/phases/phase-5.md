@@ -78,10 +78,13 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
   numbers as in 0020 on the 180 trips.
 - Spread of the preparation time: read as a standard deviation of 20 % (normal distribution), so a 10 s preparation is
   planned as 13.3 s.
+- After the review of #101: starts at once when the ambulance is already in the chosen server's area. In 0020: what
+  `needed_in_s` means for a free neighbour, "no prediction" is not a changed choice, and cancelling at once is an extra
+  check.
 
 ### 2026-12-30 — Plan agreed (`samadhiniperera`, #89)
 - 0020 accepted with the changes from the review of #98: a full target is cancelled after 5 s instead of at once, the
-  100 ms rule is a setting and rejected plans are counted, PREPARE without a time waits, the 5 s cancel time is fixed,
+  100 ms rule is a setting and rejected plans are counted, PREPARE without a time waits, 5 s is the main cancel time,
   `reason` added to the Action table.
 
 ### 2026-12-30 — Plan proposed (`samadhiniperera`, #89)

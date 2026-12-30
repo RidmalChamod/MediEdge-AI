@@ -1368,10 +1368,16 @@ Late = prepared, but not ready in time. Interruption and idle time (new server r
 ### Decision
 **Timing.** Start when the predicted time to the move ≤ preparation time + 10 s; at once if less time is left. If the
 preparation time varies, use the time it stays under in 95 % of cases. The prediction needs a probability of 0.60 or more
-(0017). The time is the time to the chosen server (`needed_in_s` of Phase 4), not to the next tower site.
+(0017). The time is `needed_in_s` of Phase 4, not the time to the next tower site:
 
-PREPARE without a predicted time: **wait**. In the HMM predictions at 800 m a move follows within 60 s in only 8.9 % of
-those seconds, against 82.8 % when there is a time (Dilumi26, review of #98).
+| Chosen server | `needed_in_s` |
+|---|---|
+| The next server | predicted time until the ambulance enters its area |
+| A free neighbour (0019), which the ambulance may never enter | predicted time until the ambulance leaves its current area, i.e. the time to the next server |
+| The server of the area the ambulance is already in (a missed move) | 0: start at once, without checking the probability |
+
+PREPARE without a predicted time: **wait**. A move follows within 60 s in only 11.3 % of those seconds at 800 m and
+1.2 % at 1732 m ([EXP-007](experiments.md)).
 
 **Steps.** Pull → load → start the GPU → warm up → copy the patient history → ready (v3 and 0007). A failed preparation is
 started again once if there is still time, else the backup plan is used.
@@ -1397,10 +1403,15 @@ rejected plans are counted. Phase 4 is reported with and without it.
 - At once when the target goes down.
 - After 5 s in a row in which the target is full. About half of the full moments in the simulated loads last only 1–3 s
   (RidmalChamod, review of #98).
-- After 5 s in a row in which the choice is "stay" or another server.
-- 60 s after the last second it was predicted (0017).
+- After 5 s in a row in which the choice is "stay" or another server. **No prediction is not a changed choice:** the
+  road graph often stops predicting a few seconds before the ambulance arrives, and counting that threw away ready
+  preparations (3.54 instead of 2.94 s interruption per trip, B4, 20 s preparation,
+  [#102](https://github.com/RidmalChamod/MediEdge-AI/pull/102)).
+- 60 s after the last second it was predicted (0017). Without a prediction only this rule applies.
 
-A cancelled preparation counts as wasted. The 5 s are fixed before any result; 3 and 10 s are extra checks.
+A cancelled preparation counts as wasted. The 5 s are the main value; at once (1 s), 3 and 10 s are extra
+checks, all reported. The best value depends on the predictor (Dilumi26, review of #102; interruption per trip, 20 s
+preparation): for B4 at once is better (2.43 against 2.94 s), for the HMM 5 s is better (2.94 against 3.47 s).
 
 **Backup plan,** the first that is possible:
 1. The L4 plan, when the agents' plan is rejected or too late.

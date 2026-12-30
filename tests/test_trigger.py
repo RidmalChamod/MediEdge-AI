@@ -22,8 +22,13 @@ class Timing(unittest.TestCase):
         self.assertEqual(trigger.decide(20.0, 10, CFG), (True, "in_time_window"))
 
     def test_starts_at_once_when_less_time_is_left(self):
-        for left in (3.0, 0.0):
-            self.assertTrue(trigger.decide(left, 30, CFG)[0])
+        self.assertEqual(trigger.decide(3.0, 30, CFG), (True, "in_time_window"))
+
+    def test_already_in_the_area_starts_whatever_the_probability(self):
+        for p in (None, 0.0, 0.3, 0.9, float("nan")):
+            self.assertEqual(trigger.decide(0, 30, CFG, prob=p), (True, "already_there"))
+        self.assertTrue(trigger.start_now([0.0], 30, CFG, [0.0])[0])
+        self.assertEqual(trigger.decide(0.1, 30, CFG, prob=0.3), (False, "low_prob"))      # not there yet
 
     def test_never_earlier_than_the_horizon(self):
         self.assertEqual(trigger.start_limit_s(55, CFG), 60)

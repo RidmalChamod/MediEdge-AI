@@ -1,10 +1,14 @@
 """Timing trigger: when should the preparation of the chosen edge server start? (Phase 5 task 2, decision 0020)
 
 Start when the predicted time to the move <= preparation time + margin; at once if less time is left. Wait when the
-prediction is not sure enough or has no time (a PREPARE without a time is rarely followed by a move, review of #98).
+prediction is not sure enough or has no time (a PREPARE without a time is rarely followed by a move, EXP-007).
 Values: configs/trigger.json.
 
-The time is the time to the chosen server (`needed_in_s` of the Choice table, phase-4.md), not to the next tower site.
+The time is `needed_in_s` of the Choice table (phase-4.md), not the time to the next tower site:
+- the next server: predicted seconds until the ambulance enters its area;
+- a free neighbour, which the ambulance may never enter: predicted seconds until it leaves its current area;
+- the ambulance is already in the area of the chosen server (a missed move): 0. Start at once, whatever the probability.
+
 The trigger only looks at one second. It does not know which server was chosen or what is already being prepared: the
 preparation steps and the safety check (tasks 3 and 5) do that.
 
@@ -52,18 +56,22 @@ def start_limit_s(prep_s: float, cfg: dict) -> float:
 
 def start_now(needed_in_s, prep_s: float, cfg: dict, prob=None) -> np.ndarray:
     """True where a preparation should start, for many seconds together. NaN = no predicted time = wait.
-    prob=None: the method gives no probability, so it is not checked; a NaN probability means wait."""
-    ok = np.asarray(needed_in_s, dtype=float) <= start_limit_s(prep_s, cfg)          # False for NaN
+    prob=None: the method gives no probability, so it is not checked; a NaN probability means wait. At 0 s the
+    ambulance is already there, so the probability is not checked."""
+    t = np.asarray(needed_in_s, dtype=float)
+    ok = t <= start_limit_s(prep_s, cfg)                                             # False for NaN
     if prob is not None:
-        ok = ok & (np.asarray(prob, dtype=float) >= cfg["min_prob"])
+        ok = ok & ((np.asarray(prob, dtype=float) >= cfg["min_prob"]) | (t <= 0))
     return ok
 
 
 def decide(needed_in_s: float | None, prep_s: float, cfg: dict, prob: float | None = None) -> tuple[bool, str]:
     """(start?, reason) for one second. The reason is for the `reason` column of the Action table:
-    no_time, low_prob, too_early or in_time_window."""
+    no_time, already_there, low_prob, too_early or in_time_window."""
     if needed_in_s is None or np.isnan(needed_in_s):
         return False, "no_time"
+    if needed_in_s <= 0:
+        return True, "already_there"
     if prob is not None and not prob >= cfg["min_prob"]:
         return False, "low_prob"
     if not start_now(needed_in_s, prep_s, cfg):
