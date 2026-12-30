@@ -41,12 +41,13 @@ not learn from, and gives its choice in a format Phase 5 and the agents can use.
 | 1 | **Phase 4 meeting:** agree the plan, values and scoring | P1 | Team | This plan and decision 0019 merged; supervisor's answers added | Now | [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88) |
 | 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | [#94](https://github.com/RidmalChamod/MediEdge-AI/issues/94) |
 | 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | [#95](https://github.com/RidmalChamod/MediEdge-AI/issues/95) |
-| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | Now | |
-| 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | Now | |
-| 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | Needs 4 | |
-| 7 | **Use the HMM** instead of the road graph | P1 | `RidmalChamod`, help from `Dilumi26` | Same runs with the HMM's `pred_edge_prob`; both reported | Needs 6 | |
-| 8 | **Docker test:** real preparation time and AI response time ([0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)) | P1 | `samadhiniperera` | Each step measured about 20 times on a GPU computer; mean and spread recorded | When a GPU computer is available | |
-| 9 | **Final comparison:** all methods, all test values, both cases | P1 | `RidmalChamod`, checked by `Dilumi26` | Experiment entry in [experiments.md](../experiments.md), including the values where a simple rule is as good | Needs 5, 6, 7 | |
+| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `Dilumi26` | Unit tests on small made-up trips, including staying and a quick return | Now | [#105](https://github.com/RidmalChamod/MediEdge-AI/issues/105) |
+| 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | Now | [#106](https://github.com/RidmalChamod/MediEdge-AI/issues/106) |
+| 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | Needs 4 | [#107](https://github.com/RidmalChamod/MediEdge-AI/issues/107) |
+| 7 | **Use the HMM** instead of the road graph | P1 | `RidmalChamod`, help from `Dilumi26` | Same runs with the HMM's `pred_edge_prob`; both reported | Needs 6 | [#108](https://github.com/RidmalChamod/MediEdge-AI/issues/108) |
+| 8 | **Docker test:** real preparation time and AI response time ([0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)) | P1 | `samadhiniperera` | Each step measured about 20 times on a GPU computer; mean and spread recorded | When a GPU computer is available | [#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109) |
+| 9 | **Final comparison:** all methods, all test values, both cases | P1 | `RidmalChamod`, checked by `Dilumi26` | Experiment entry in [experiments.md](../experiments.md), including the values where a simple rule is as good | Needs 5, 6, 7 | [#110](https://github.com/RidmalChamod/MediEdge-AI/issues/110) |
+| 10 | **New trips:** detours, and a hospital change during the trip (20–30 trips) | P2 | `Dilumi26`; Simu5G runs `RidmalChamod` | All ambulances arrive; traces and labels exported; reported separately from the 180 trips | After 4 | [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111) |
 
 Until Phase 5 has its own timing, task 3 starts a preparation as soon as a move is chosen.
 
@@ -65,7 +66,6 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 - Phases 4 and 5 run together, second by second: the choice depends on where the AI is now. The files are the record.
 
 ### Open values (to decide in this phase, before any result of tasks 5–7)
-- When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
 - LinUCB's exploration value.
 - The exact form of LinUCB's inputs (0019), e.g. the signal of this second or an average of the last seconds.
 - Which AI speed and delay are shown first; all are reported.
@@ -90,6 +90,23 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Task 5: simple methods built, not scored yet (`RidmalChamod`, #106)
+- `src/mediedge/choosers.py`, values in `configs/choosers.json`: never move, skip short stays, B5 and B6. How they decide
+  is in 0019. `options` (the three choices) and `DecideOnce` are also for LinUCB.
+- `run_trips.py --method always | never | skip | b5 | b6` plays all 180 trips x 5 repeats; every method gets the same
+  predictions (`road_next`, the road graph with the stay in the next area).
+- Runner: a chooser now also sees the signal per server and whether a stay is open-ended, and can decide to stay by naming
+  the AI's own server. The cancel at once has its own reason, `already_elsewhere` (review of #103).
+- After Dilumi26's review of #118: a neighbour chosen for a missed move is used as soon as it is ready (before, the AI waited
+  until the ambulance left the area); "stay" on a full server is decided once, not every second; the weights of B5 and
+  B6 are in the file names.
+- Left: tune the weights of B5 and B6 on the training seeds and score everything, after #105.
+
+### 2026-12-30 — Issues for all open tasks (`RidmalChamod`)
+- #105–#111 for Phase 4, #112–#116 for Phase 5, #117 for the end reviews of Phases 1–3.
+- Agreed by all three: `Dilumi26` takes task 4 from `samadhiniperera`, and the new task 10 (trips with detours and
+  hospital changes).
 
 ### 2026-12-30 — Supervisor's answers (`RidmalChamod`, #88)
 - Agreed: "stay", the main case (the AI keeps running on the old server), and the 800 m layout with its values. 0016, 0019

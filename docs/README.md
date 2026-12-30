@@ -44,7 +44,7 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
-| Phase 4 task 4: scoring with "stay" | `samadhiniperera` | LinUCB needs it |
+| Phase 4 task 4: scoring with "stay" | `Dilumi26` | LinUCB needs it |
 | Phase 4 tasks 5, 6: simple methods, LinUCB | `RidmalChamod` | [phase-4.md](phases/phase-4.md#tasks) |
 | Phase 5 tasks 3–5: preparation steps, patient history, safety check | `samadhiniperera` | [phase-5.md](phases/phase-5.md#tasks) |
 | End reviews of Phases 1–3 | Team | Fill in the Review of each phase file |
