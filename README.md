@@ -6,7 +6,7 @@
 
 <!-- Final Year Project · Group 14 · Faculty of Engineering, University of Peradeniya -->
 
-**Current phase:** Phase 1 — Road graph & simulator (tasks 1–5 done, network waiting for the supervisor) · Phase 2 — Handover model (A3) (started in parallel) &nbsp;·&nbsp; **Architecture:** v3.2 (proposed, working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
+**Current phase:** Phase 4 — LinUCB edge scorer · Phase 5 — L4 decision engine (in parallel) &nbsp;·&nbsp; **Architecture:** v3.2 (proposed, working draft) &nbsp;·&nbsp; [📊 Project status](docs/README.md)
 
 </div>
 
@@ -97,11 +97,11 @@ flowchart LR
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundation: install tools and collect data | 🟢 Done |
-| 1 | Road graph & simulator | 🟡 In progress (tasks 1–5 done; decision 0013 waiting for the supervisor) |
-| 2 | Handover model (A3) | 🟡 In progress (started 2026-12-22, in parallel; results provisional until 0013) |
-| 3 | HMM build + validate | 🟡 In progress (HMM done, 0018; stay times and full comparison left) |
-| 4 | LinUCB edge scorer | 🟡 In progress (started 2026-12-29; plan agreed, supervisor to confirm 0019) |
-| 5 | L4 decision engine | 🟡 In progress (plan agreed 2026-12-30, #89) |
+| 1 | Road graph & simulator | 🟡 Work done; end review left |
+| 2 | Handover model (A3) | 🟡 Work done; end review left |
+| 3 | HMM build + validate | 🟡 Work done (EXP-007); end review left |
+| 4 | LinUCB edge scorer | 🟡 In progress (servers and test runner done; 0019 agreed by the supervisor) |
+| 5 | L4 decision engine | 🟡 In progress (plan agreed, timing trigger done) |
 | 6 | LLM agents (LoRA) | ⚪ Not started |
 | 7 | Full evaluation | ⚪ Not started |
 | 8 | Conference paper draft | ⚪ Not started |

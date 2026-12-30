@@ -24,11 +24,11 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) | Working network: macro only, 1732 m grid (5G-LENA urban set) | Layout replaced by 0016; radio values stay | 2026-12-19 |
 | [0014](#0014--road-graph-for-the-decision-engine-sumos-network-via-sumolib) | Road graph for the decision engine: SUMO's network via sumolib | Accepted | 2026-12-20 |
 | [0015](#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | A3 handover values and the handover "truth" for Phase 2 | Accepted (values provisional) | 2026-12-28 |
-| [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Proposed | 2026-12-28 |
+| [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | Working layout: 800 m grid, 11 edge servers, more distinct trips | Accepted | 2026-12-28 |
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 | [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
-| [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Proposed (team agreed; supervisor pending) | 2026-12-29 |
-| [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Accepted (choice 4: supervisor pending) | 2026-12-30 |
+| [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Accepted | 2026-12-29 |
+| [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Accepted | 2026-12-30 |
 
 ---
 
@@ -450,7 +450,7 @@ changing the method.
 
 ## 0009 — Ambulance trip values
 
-- **Status:** Accepted; seeds extended by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed)
+- **Status:** Accepted; seeds extended by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)
 - **Date:** 2026-12-09 (proposed); accepted 2026-12-10
 - **Decided by:** team (proposed by Dilumi26)
 
@@ -724,7 +724,7 @@ SINR** and look up one error rate (link-to-system mapping).
 
 ## 0013 — Working network: macro only, 1732 m grid (5G-LENA urban set)
 
-- **Status:** Layout replaced by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) (Proposed); the radio values stay
+- **Status:** Layout replaced by [0016](#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips); the radio values stay (supervisor agreed 2026-12-30)
 - **Date:** 2026-12-19
 - **Decided by:** RidmalChamod, on the supervisor's suggestion (parameter set); values and test by Claude Code on request
 
@@ -799,6 +799,8 @@ load, not only at tower changes. This creates decisions on trips without a tower
 (keep the agent at the edge without interruption).
 
 ### Open, for the supervisor
+**Answered:** 1 and 2 by 0016, 3 by 0019 (yes). The 500 m final check is not done: 800 m is dense enough (2026-12-30).
+
 1. Is ~0–2 tower changes per trip enough, with 180 trips, if the method is validated on 500 m at the end?
 2. Does one edge server serve one site (3 sectors) or a group of sites? This sets the number of agent migrations.
 3. Should the agent also move because of edge-server load, not only at tower changes?
@@ -966,7 +968,8 @@ change which site changes are migrations, not the handovers decided here.
 
 ## 0016 — Working layout: 800 m grid, 11 edge servers, more distinct trips
 
-- **Status:** Proposed (chosen by RidmalChamod 2026-12-28 on the supervisor's guidance; for team review)
+- **Status:** Accepted (chosen by RidmalChamod 2026-12-28 on the supervisor's guidance; agreed by the team, and by the
+  supervisor on 2026-12-30, recorded by RidmalChamod)
 - **Date:** 2026-12-28
 - **Decided by:** RidmalChamod; comparison and tests by Claude Code on request. Replaces the layout of
   [0013](#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set) (its radio values stay) and extends the
@@ -1029,15 +1032,15 @@ fewer, so 800 m is plausible for one operator, and closer to a city than 1732 m.
 - Traces go to `data/processed/traces_isd800/`; the 1732 m traces stay for development and comparison.
 - Phase 2 is run again on the new traces: road → cell map, A3 replay, labels with `--edge-map
   data/processed/edge_groups_isd800.csv`, EXP-006 (#68).
-- 0013's open questions 1 and 2 are answered. Question 3 (moving the agent because of edge load) stays open, and so
-  does its 500 m final check.
+- 0013's open questions 1 and 2 are answered here, question 3 (moving the agent because of edge load) in
+  [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4). Its 500 m final check is dropped.
 - Thesis: the layout is chosen for testing, with the reasons above; it is not a copy of a real network.
 
 ---
 
 ## 0017 — Metrics and baselines for the decision layer
 
-- **Status:** Accepted; scoring of the server choice updated by [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) (Proposed)
+- **Status:** Accepted; scoring of the server choice updated by [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4)
 - **Date:** 2026-12-28
 - **Decided by:** team, Phase 2 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): RidmalChamod,
   Dilumi26, samadhiniperera; proposals by Claude Code on request
@@ -1223,7 +1226,7 @@ Choices 1–9 as in the table (column "Proposed"), the values in `configs/hmm.js
 
 ## 0019 — Staying on the current edge server: scoring and test values for Phase 4
 
-- **Status:** Proposed (agreed by the team; the supervisor still has to confirm "stay" and the main case)
+- **Status:** Accepted (by the team; by the supervisor on 2026-12-30, recorded by RidmalChamod)
 - **Date:** 2026-12-29
 - **Decided by:** RidmalChamod (Phase 4 owner), with changes by Dilumi26 and agreed by samadhiniperera, in
   [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88); proposals by Claude Code on request. Updates
@@ -1273,6 +1276,22 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 | E-10 | E-06, E-08, E-09 |
 | E-H | E-02, E-04, E-06, E-08 |
 
+- **Supervisor (2026-12-30):** there is no fixed rule where the AI models run. The same server or different servers are both
+  fine; it depends on the situation, such as the network condition and the server load. What matters most is the speed
+  and not interrupting the medical agent.
+
+### Decision: what LinUCB looks at
+| Input | Source |
+|---|---|
+| Load now of the current server, the next server and the best free neighbour | simulated servers (below) |
+| Extra delay from each of these servers | delay table (below) |
+| Predicted time to the next area, and expected stay there | Phase 3 (`needed_in_s`, `stay_s`) |
+| **Signal quality** of the ambulance's tower now (SINR) | traces, `serving_sinr_db` |
+
+- Signal quality is included (RidmalChamod, 2026-12-30) because the network condition should count. It is about the same for
+  every choice, since the ambulance uses the same tower, so it may help little. Results are reported with and without it.
+- Only what is known at that second is used. The exact form of each input is fixed before any result (phase-4.md, open values).
+
 ### Decision: test values
 | Value | Choice | Source |
 |---|---|---|
@@ -1310,18 +1329,18 @@ In this order, always reported separately:
 - The AI's server and the ambulance's server area can be different; the shared data format has both
   ([phase-4.md](phases/phase-4.md#shared-data-format)).
 - If the AI keeps running on the old server, interruption almost disappears and time over 100 ms becomes the main result.
-- If the supervisor does not accept "stay", that choice is switched off and the main case is discussed again.
 - Limits for the thesis: load, delay and response times are simulated, not measured in Colombo; the load source is about
   CPUs in China, not GPUs; memory is not modelled; the AI adds no load to the
   server it moves to; the area is small, so the AI is never far from its server; the test runner ignores site visits
   under 10 s, which a live system cannot know in advance, so the results are slightly optimistic.
-- Answers 0013's open question 3 (moving because of edge load) for the team; the supervisor confirms.
+- Answers 0013's open question 3 (moving because of edge load): yes.
 
 ---
 
 ## 0020 — Phase 5: timing, safety check and backup plan for a preparation
 
-- **Status:** Accepted by the team; choice 4 (late plans) still waits for the supervisor, with 0019
+- **Status:** Accepted (by the team; choice 4, late plans, follows from the main case of 0019, agreed by the supervisor on
+  2026-12-30)
 - **Date:** 2026-12-30
 - **Decided by:** proposed by samadhiniperera (Phase 5 owner) in
   [#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89); agreed by RidmalChamod and Dilumi26 with changes in
@@ -1437,7 +1456,7 @@ table has an extra `reason` column.
 
 ### Consequences
 - The engine is scored with the four measures of 0019; the idle time is an extra result.
-- If the supervisor prefers the case "the AI stops", choice 4 is discussed again; the timing check already uses that case.
+- The timing check uses the case "the AI stops", the second case of 0019.
 - The medical AI must be able to save and load its patient history. This is an assumption about the third party.
 - Without a small model in the ambulance, a sudden failure of the current server always causes an interruption.
 - `architecture.md`: open question 7 is answered.
