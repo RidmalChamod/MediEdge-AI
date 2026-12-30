@@ -98,6 +98,9 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
   predictions (`road_next`, the road graph with the stay in the next area).
 - Runner: a chooser now also sees the signal per server and whether a stay is open-ended, and can decide to stay by naming
   the AI's own server. The cancel at once has its own reason, `already_elsewhere` (review of #103).
+- After Dilumi26's review of #118: a neighbour chosen for a missed move is used as soon as it is ready (before, the AI waited
+  until the ambulance left the area); "stay" on a full server is decided once, not every second; the weights of B5 and
+  B6 are in the file names.
 - Left: tune the weights of B5 and B6 on the training seeds and score everything, after #105.
 
 ### 2026-12-30 — Issues for all open tasks (`RidmalChamod`)

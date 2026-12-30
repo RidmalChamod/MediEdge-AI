@@ -6,7 +6,8 @@ every server free. The two count differently: 0017 lets several preparations run
 one before 60 s; the runner has one preparation and one command per second.
 
 Without --check: plays one method with the simulated loads (decision 0019), all repeats, and saves one row per second.
-b5 and b6 need weights. The defaults are NOT tuned: they only show that the methods run (configs/choosers.json).
+b5 and b6 need weights, which are also in the file name (b6-0.1-0.1-0.01_runs_p20_s1.csv). The defaults are NOT
+tuned: they only show that the methods run (configs/choosers.json).
 
 Usage (800 m; the prediction files come from predict_road_graph.py for --check, and from predict_hmm.py for the
 methods: road_next = the road graph with the stay in the next area. data.md section 12):
@@ -115,7 +116,9 @@ def main():
             log.insert(1, "repeat", r)
             logs.append(log)
     log = pd.concat(logs, ignore_index=True)
-    out = ROOT / "results" / "runs" / f"{a.method}_{a.case}_p{a.prep}_s{a.switch}.csv"
+    weights = {"b5": [a.b5], "b6": a.b6}.get(a.method, [])                # in the name: tuning runs stay separate
+    name = "-".join([a.method, *(f"{w:g}" for w in weights)])
+    out = ROOT / "results" / "runs" / f"{name}_{a.case}_p{a.prep}_s{a.switch}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     log.to_csv(out, index=False, float_format="%.4f")
 

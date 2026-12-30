@@ -107,6 +107,27 @@ class Once(unittest.TestCase):
         asked, log = self.count(trip(("A", 30), ("B", 30), nxt={t: None for t in range(30)}), lambda s, m: m)
         self.assertEqual((asked, at(log, "switch")), ([(30, "B")], [40]))
 
+    def test_a_neighbour_for_a_missed_move_is_used_as_soon_as_it_is_ready(self):
+        t = trip(("A", 30), ("B", 60), ("C", 30), nxt={t: None for t in range(30)})
+        asked, log = self.count(t, lambda s, m: "D" if m == "B" else m)
+        self.assertEqual((asked, at(log, "start"), at(log, "switch")), ([(30, "B"), (41, "C")], [30, 41], [40, 90]))
+        self.assertEqual(set(log.needed_in_s[30:41]), {0})                # late: the Phase 5 trigger must not wait
+        self.assertEqual(at(log, "cancel"), [])
+
+    def test_a_missed_move_with_a_neighbour_counts_when_the_ai_stops(self):
+        t = trip(("A", 30), ("B", 60), nxt={t: None for t in range(30)})
+        log = play(t, ch.DecideOnce(lambda s, m: "D"), Rules(10, case="stops"))
+        self.assertEqual(list(log.t_trip_s[~log.running]), list(range(30, 40)))
+
+    def test_a_neighbour_for_a_predicted_move_still_waits(self):
+        asked, log = self.count(trip(("A", 30), ("B", 30)), lambda s, m: "C")
+        self.assertEqual((at(log, "start"), at(log, "switch")), ([0], [30]))
+
+    def test_a_stay_on_a_full_server_is_asked_once(self):
+        full = {("A", t) for t in range(5, 60)}
+        asked, log = self.count(trip(("A", 40), ("B", 20)), lambda s, m: s.ai_edge, servers(60, full=full))
+        self.assertEqual((asked, totals(log)["preparations"]), ([(0, "B")], 0))
+
     def test_stay_is_kept_and_the_next_move_is_asked(self):
         asked, log = self.count(trip(("A", 30), ("B", 30), ("C", 30)), lambda s, m: s.ai_edge if m == "B" else m)
         self.assertEqual((asked, list(log.ai_edge.unique())), ([(0, "B"), (30, "C")], ["A", "C"]))
@@ -124,7 +145,7 @@ class Once(unittest.TestCase):
     def test_full_before_the_start_asks_again(self):
         full = {("B", t) for t in range(3)}
         asked, log = self.count(trip(("A", 40), ("B", 20)), lambda s, m: "B" if s.t < 2 else "C", servers(60, full=full))
-        self.assertEqual((asked, at(log, "start")), ([(0, "B"), (1, "B"), (2, "B")][:2] + [(2, "B")], [2]))
+        self.assertEqual((asked, at(log, "start")), ([(0, "B"), (1, "B"), (2, "B")], [2]))
         full = {("B", t) for t in range(5, 8)}                            # after the start: the runner's rule
         asked, log = self.count(trip(("A", 40), ("B", 20)), lambda s, m: m, servers(60, full=full))
         self.assertEqual((asked, at(log, "cancel")), ([(0, "B")], []))

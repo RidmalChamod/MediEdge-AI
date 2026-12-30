@@ -107,13 +107,18 @@ class DecideOnce:
 
     A move is the next area that is predicted, or the area the ambulance has entered without a decision (a missed
     move). It is decided again when the prediction names another area not decided yet, or when the chosen server is down
-    or full and its preparation has not started (after the start, the runner cancels by its own rules)."""
+    or full and its preparation has not started (after the start, the runner cancels by its own rules). A decision to stay
+    is kept until the next move, also when the AI's own server gets full: staying has no preparation.
+
+    late: the answer of this second is for the area the ambulance is already in, so the runner switches as soon as the
+    chosen server is ready."""
 
     def __init__(self, decide):
         self.decide = decide
         self.done: dict[str, str] = {}                        # area -> the server chosen for it
         self.cur = self.ai = None
         self.handled = True                                   # the current area has had its decision
+        self.late = False
 
     def __call__(self, s: Seen) -> str | None:
         if s.ai_edge != self.ai:                              # the AI has moved: old decisions no longer count
@@ -122,14 +127,15 @@ class DecideOnce:
             self.done = {k: v for k, v in self.done.items() if k == s.cur_edge}
             self.handled = s.cur_edge in self.done or s.ai_edge == s.cur_edge
             self.cur = s.cur_edge
-        if not self.handled or self.done.get(s.cur_edge, s.ai_edge) != s.ai_edge:
+        self.late = not self.handled or self.done.get(s.cur_edge, s.ai_edge) != s.ai_edge
+        if self.late:
             self.handled = True
             return self._keep(s, s.cur_edge)                  # finish this move before the next one
         return self._keep(s, s.next_edge) if predicted(s) else None
 
     def _keep(self, s: Seen, move: str) -> str:
         chosen = self.done.get(move)
-        if chosen is None or (chosen != s.prep_edge and not s.free.get(chosen, True)):
+        if chosen is None or (chosen not in (s.ai_edge, s.prep_edge) and not s.free.get(chosen, True)):
             chosen = self.done[move] = self.decide(s, move)
         return chosen
 

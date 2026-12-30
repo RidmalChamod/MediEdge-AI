@@ -15,6 +15,8 @@ Rules:
 - It is cancelled at once when the choice is another server and the ambulance is already in that server's area.
 - The AI switches when the chosen server is ready and the ambulance has left the area it was in when the preparation
   started (early_switch: as soon as it is ready). It never switches to a server that is not the choice of that second.
+- Late move: when the chooser says that its choice is for a move that has already happened (its attribute `late`), the AI
+  switches as soon as the server is ready, also to a free neighbour.
 - A move costs switch_s seconds in which the AI does not run.
 - New server not ready in time: "runs" = the AI keeps running on the old server (main case of 0019); "stops" = the AI
   does not run until the new server is ready (as 0017).
@@ -22,7 +24,7 @@ Rules:
 - Not in here: failures of the server the AI runs on, and waiting before a preparation starts (both Phase 5).
 
 needed_in_s (for the timing trigger, 0020): the predicted time to the next server, also when a free neighbour is chosen;
-0 when the ambulance is already in the area of the chosen server; empty without a predicted time.
+0 when the ambulance is already in the area of the chosen server, and for a late move; empty without a predicted time.
 
 Limit: the ambulance's server area is that of the answer key, where site visits under 10 s are ignored (data.md section
 9). A live system cannot know yet that a visit will be short, so the results are slightly optimistic.
@@ -170,6 +172,7 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
                     heard.get(t, {}) if signal is not None else {})
         choice = choose(seen)
         decided = choice is not None                      # also a decision to stay
+        late = getattr(choose, "late", False)             # the choice is for a move that has already happened
         if choice == ai:
             choice = None
         command, reason, target = "wait", "", choice
@@ -190,7 +193,7 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
             elif silent > HORIZON_S:
                 command, reason = "cancel", "not_predicted"
             elif (choice == prep and t >= ready_at and free.get(prep, True) and not switching
-                  and (rules.early_switch or cur != home or prep == cur)):
+                  and (rules.early_switch or late or cur != home or prep == cur)):
                 command = "switch"
         elif choice is not None:
             if free.get(choice, True):
@@ -211,11 +214,11 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
         if switching:
             switching -= 1
         if rules.case == "stops" and target is not None and target != ai:
-            if target == cur or (prep == target and cur != home):
+            if target == cur or late or (prep == target and cur != home):
                 running = False                           # the ambulance has moved on, the new server is not ready
         needed = np.nan
         if target is not None:
-            needed = 0.0 if target == cur else nxt_in if np.isfinite(nxt_in) else np.nan
+            needed = 0.0 if target == cur or late else nxt_in if np.isfinite(nxt_in) else np.nan
         prep_state = "none" if shown is None else "ready" if t >= ready_at else "preparing"
         log.append((t, cur, "stay" if target is None else "move", target, needed, command, reason, shown,
                     prep_state, ai, running, load.get(ai, 0.0)))
