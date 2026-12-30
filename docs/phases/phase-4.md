@@ -39,8 +39,8 @@ not learn from, and gives its choice in a format Phase 5 and the agents can use.
 | # | Task | Priority | Owner | Done when (verification) | Start | Issue |
 |---|---|---|---|---|---|---|
 | 1 | **Phase 4 meeting:** agree the plan, values and scoring | P1 | Team | This plan and decision 0019 merged; supervisor's answers added | Now | [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88) |
-| 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | |
-| 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | |
+| 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | [#94](https://github.com/RidmalChamod/MediEdge-AI/issues/94) |
+| 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | [#95](https://github.com/RidmalChamod/MediEdge-AI/issues/95) |
 | 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | After the meeting; needs the output of 3 | |
 | 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | After the meeting; needs 3 and `stay_s` from Phase 3 (#77) | |
 | 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | After the meeting; needs 3 and 4 | |
@@ -55,8 +55,8 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 
 | Table | From → to | Columns |
 |---|---|---|
-| Prediction | Phase 3 → 4, 5 | as [data.md §11](../data.md#11-next-site-predictions-and-scores), plus `pred_edge_prob` (HMM site probabilities summed per edge server; `prob` stays for the site), `stay_s` (expected stay in the next area), `after_edge` (the area after that) |
-| Server state | Phase 4 → 4, 5 | `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
+| Prediction | Phase 3 → 4, 5 | as [data.md §11](../data.md#11-next-site-predictions-and-scores), plus `pred_edge_prob` (HMM site probabilities summed for the most likely **other** server; the share on the current server is `pred_same_edge_prob`; `prob` stays for the site; [data.md §11](../data.md#phase-4-columns-next-edge-server-and-the-stay-there-77-88)), `stay_s` (expected stay in the next area), `after_edge` (the area after that) |
+| Server state | Phase 4 → 4, 5 | `repeat`, `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
 | Server delay (one fixed table) | Phase 4 → 4, 5 | `from_edge`, `to_edge`, `rtt_ms` |
 | Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` |
 | Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback` |
@@ -67,6 +67,8 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ### Open values (to decide in this phase, before any result of tasks 5–7)
 - When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
 - LinUCB's exploration value.
+- Switch time: 0, 1 and 2 s proposed ([0019](../decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4));
+  Dilumi26 and samadhiniperera to agree.
 - Which AI speed and delay are shown first; all are reported.
 - The four commands: `samadhiniperera` confirms them for Phase 5 (#89).
 
@@ -91,6 +93,17 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-29 — Task 2: simulated edge servers (`RidmalChamod`, #94)
+- `src/mediedge/edge_servers.py`, values in `configs/edge_servers.json`. The loads are not stored: they are made again
+  from the seed (same seed, trip, repeat and server = same loads). `scripts/sim/check_edge_servers.py` checks them and
+  can save one trip to look at.
+- Checked on 180 trips x 5 repeats x 11 servers: neighbour table as in 0019. Loads (5-95 % of the time) for averages of
+  10 / 50 / 80 / 95 %: 0-26, 34-66, 64-97, 79-99 %. Keeping loads under 99 % lowers the 95 % average to 93 %; such a
+  server is full 35 % of the time.
+- Time over 100 ms on one server, before any extra delay: with an 8 ms AI 0 / 0 / 12 / 62 % for the four averages; with
+  50 ms already 49 % at a 50 % average.
+- 0019: three clarifications by Dilumi26 (review of #93) added, and the switch time as a proposal.
 
 ### 2026-12-29 — Plan agreed (`RidmalChamod`, #88)
 - Values, choices and scoring in 0019; Dilumi26's seven changes included (fixed weights, repeatable load rule, fixed

@@ -1250,7 +1250,8 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 
 ### Decision: choices
 - **Stay** on the current server, **move to the next server**, or **move to the best free neighbour**: the server with
-  the lowest load among the neighbours of the next area.
+  the lowest load among the neighbours of the next area, without the current and the next server themselves (otherwise
+  it could repeat "stay" or "move").
 - A server that is down or full cannot be chosen. The AI does not move early to the hospital's server; possible later.
 - **Neighbours:** two servers are neighbours if any of their sites are next to each other on the 800 m grid.
 
@@ -1278,6 +1279,7 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 | Response time on a busy server | free-server time ÷ (1 − load), plus the extra delay. The radio delay (median 6.3 ms, EXP-010) is not included | Queueing model checked on edge GPUs ([Liang et al.](https://www.arxiv.org/pdf/2201.07312)) |
 | Limit | 100 ms, on the average response time | v3; 3GPP TS 22.261 table 7.5.2-1, medical monitoring < 100 ms |
 | Preparation time | 5, 10, 20 and 30 s, as 0017 | Test values until the Docker test |
+| Switch time per move (**proposed**, not agreed yet) | 0, 1 and 2 s in which the AI does not run, also when it was ready in time | Idea of Dilumi26 (review of [#93](https://github.com/RidmalChamod/MediEdge-AI/pull/93)): without it a move is almost free in the main case. Test values until the Docker test |
 
 ### Decision: scoring (updates 0017)
 In this order, always reported separately:
@@ -1290,7 +1292,8 @@ In this order, always reported separately:
 | 4 | Moves | how often the AI changes server | 0.5 each |
 
 - **Staying is not a missed move.** From Phase 4 on, a move is a change of the AI's server, not of the ambulance's area.
-- The weights are our own choice, in the order above, fixed before any result. Extra check of the final comparison with
+- The weights are exchange rates, not a strict order: 10 wasted preparations count as much as 1 s of interruption.
+- The weights are our own choice, fixed before any result. Extra check of the final comparison with
   100 / 10 / 1 / 0.5.
 - **Extra result:** the 95th percentile response time. In the queueing model above with random (exponential) answer
   times it is about 3 times the average, before the extra delay.
