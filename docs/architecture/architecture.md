@@ -83,7 +83,7 @@ the Triage Agent grades the decisions (bandit reward). Every decision is logged.
 |---|---|---|---|
 | 1. Predict | Which tower comes next? | Network Agent | HMM probability model (tiered PREPARE / STANDBY) + road graph / ETA |
 | 2. Choose | Which edge server? | Coordinator, with the Resource Agent's load and GPU check | LinUCB contextual bandit |
-| 3. Time & size | When to start, which model size? | Coordinator | Risk-aware readiness trigger (95% confidence) + model variant selector (may not apply, see open question 7) |
+| 3. Time & size | When to start, which model size? | Coordinator | Risk-aware readiness trigger (95% confidence); no smaller AI model ([0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation)) |
 | 4. Prepare | Get the AI ready | Executed by L3 / L2 after the safety check | Container lifecycle (download, load, GPU init, warm up → READY) |
 
 | Agent | Role |
@@ -111,8 +111,8 @@ These are **not decided**. They are discussed in phase meetings, and each answer
 5. Numeric parameters (towers, radius, edge servers, …): v3 values stay as reference until changed.
 6. Is decision 0006 a **minor** change (v3.2: L4's role changes) or a **major** one (v4: "the core idea of L4/L5
    changes", see [Version numbers](#version-numbers))? Team decides; this page says v3.2 until then.
-7. The Medical AI service is a third-party black box with state (patient context): does v3's model variant selector
-   still apply? (from 0006)
+7. ~~The Medical AI service is a third-party black box with state (patient context): does v3's model variant selector
+   still apply? (from 0006)~~ Decided: no, we cannot change a third-party AI → [decision 0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation).
 8. Video-call continuity is not yet a metric. (from 0006)
 
 ---

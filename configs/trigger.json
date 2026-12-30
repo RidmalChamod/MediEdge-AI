@@ -1,0 +1,13 @@
+{
+  "_note": "Values of the Phase 5 timing trigger (src/mediedge/trigger.py, decision 0020). Keys starting with '_' are ignored.",
+  "_margin_s": "Start this many seconds earlier than the preparation needs: covers an ambulance that arrives earlier than predicted (at most 8 s in 95 % of the seconds at 800 m).",
+  "margin_s": 10,
+  "_sure": "How sure we want to be that the preparation takes no longer than planned (v3: 0.95). Only matters when prep_spread is above 0.",
+  "sure": 0.95,
+  "_prep_spread": "Spread (standard deviation) of the preparation time as a share of its average. Test values of 0020: 0 (always the same) and 0.20.",
+  "prep_spread": 0.0,
+  "_horizon_s": "Never start earlier than this before the move (0017).",
+  "horizon_s": 60,
+  "_min_prob": "Lowest probability of the prediction (0017). A method without a probability is not checked.",
+  "min_prob": 0.60
+}

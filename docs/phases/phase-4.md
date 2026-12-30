@@ -59,7 +59,7 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 | Server state | Phase 4 → 4, 5 | `repeat`, `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
 | Server delay (one fixed table) | Phase 4 → 4, 5 | `from_edge`, `to_edge`, `rtt_ms` |
 | Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` |
-| Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback` |
+| Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback`, `reason` (short text, e.g. `target_down`) |
 
 - `cur_edge` (the ambulance's server area) and `ai_edge` (where the AI runs) can be different.
 - Phases 4 and 5 run together, second by second: the choice depends on where the AI is now. The files are the record.
@@ -68,7 +68,6 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 - When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
 - LinUCB's exploration value.
 - Which AI speed and delay are shown first; all are reported.
-- The four commands: `samadhiniperera` confirms them for Phase 5 (#89).
 
 ### Depends on
 - Phase 2: traces, labels and edge groups at 800 m ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).
