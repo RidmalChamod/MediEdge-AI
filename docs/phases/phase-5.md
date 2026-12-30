@@ -1,14 +1,16 @@
 # Phase 5 — L4 decision engine (Time and Prepare steps)
 
-> **Proposal** by `samadhiniperera`, 2026-12-30, for the team to agree in
-> [#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89). The choices are in
-> [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) (Proposed).
+> **Agreed** by the team on 2026-12-30 ([#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89),
+> [#98](https://github.com/RidmalChamod/MediEdge-AI/pull/98)). The choices are in
+> [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation).
+>
+> **Waiting for the supervisor:** accept a late plan (choice 4), together with the main case of 0019.
 
 | | |
 |---|---|
 | **Planned weeks** | 5–9 in the work plan |
 | **Start date** | 2026-12-30 (plan), in parallel with Phases 3 and 4 |
-| **Architecture version at start** | v3.2 proposed + decisions 0001, 0003–0020 (0016, 0019 and 0020 Proposed) |
+| **Architecture version at start** | v3.2 proposed + decisions 0001, 0003–0020 (0016 and 0019 Proposed) |
 
 Sections: [Plan](#plan) · [Log](#log) · [Review](#review)
 
@@ -43,13 +45,11 @@ also gives the agents (Phase 6) a safety check and a fallback plan.
 | 7 | **Comparison:** start at once or wait, with and without failures, all test values | P1 | `samadhiniperera`, checked by a teammate | Experiment entry in [experiments.md](../experiments.md), with the 0019 scores | Needs 6 and Phase 4 task 4 | |
 
 ### Shared data format
-As agreed in [phase-4.md](phase-4.md#shared-data-format). The four commands (wait, start, cancel, switch) are enough. Proposed
-addition to the Action table: `reason`, a short text such as `target_down`, for the decision log and the agents.
+As agreed in [phase-4.md](phase-4.md#shared-data-format). The four commands (wait, start, cancel, switch) are enough. The Action
+table also has `reason`, a short text such as `target_down`, for the decision log and the agents.
 One command per second: to change the target, cancel in one second and start in the next.
 
 ### Open values (to decide before the results of task 7)
-- Cancel after 3, 5 or 10 s of a changed choice (5 s proposed; tuned on the training seeds).
-- PREPARE without a predicted time (about 6 % of the PREPARE seconds, 0018): wait, or start at once. Both are tested.
 - Size of the patient history: nothing measured yet.
 
 ### Depends on
@@ -72,6 +72,17 @@ One command per second: to change the target, cancel in one second and start in 
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Task 2: timing trigger (`samadhiniperera`)
+- `src/mediedge/trigger.py`, values in `configs/trigger.json`. `check_trigger_timing.py` now uses it and gives the same
+  numbers as in 0020 on the 180 trips.
+- Spread of the preparation time: read as a standard deviation of 20 % (normal distribution), so a 10 s preparation is
+  planned as 13.3 s.
+
+### 2026-12-30 — Plan agreed (`samadhiniperera`, #89)
+- 0020 accepted with the changes from the review of #98: a full target is cancelled after 5 s instead of at once, the
+  100 ms rule is a setting and rejected plans are counted, PREPARE without a time waits, the 5 s cancel time is fixed,
+  `reason` added to the Action table.
 
 ### 2026-12-30 — Plan proposed (`samadhiniperera`, #89)
 - Plan and 0020 written for the team to agree. First check of the trigger: `scripts/sim/check_trigger_timing.py`.

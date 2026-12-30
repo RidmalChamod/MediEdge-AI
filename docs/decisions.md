@@ -28,7 +28,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 | [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
 | [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Proposed (team agreed; supervisor pending) | 2026-12-29 |
-| [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Proposed | 2026-12-30 |
+| [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Accepted (choice 4: supervisor pending) | 2026-12-30 |
 
 ---
 
@@ -1316,10 +1316,11 @@ In this order, always reported separately:
 
 ## 0020 — Phase 5: timing, safety check and backup plan for a preparation
 
-- **Status:** Proposed (waiting for RidmalChamod and Dilumi26)
+- **Status:** Accepted by the team; choice 4 (late plans) still waits for the supervisor, with 0019
 - **Date:** 2026-12-30
 - **Decided by:** proposed by samadhiniperera (Phase 5 owner) in
-  [#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89); check and draft by Claude Code on request
+  [#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89); agreed by RidmalChamod and Dilumi26 with changes in
+  [#98](https://github.com/RidmalChamod/MediEdge-AI/pull/98); check and draft by Claude Code on request
 
 ### Context
 Phase 4 chooses the edge server. Phase 5 must get the AI ready there in time, move it safely, and react when something
@@ -1331,7 +1332,7 @@ v3 starts when P(ready in time) ≥ 95 %. Taken literally, that is already true 
 always start at once. We read it as: **wait, but start before the chance of being ready falls below 95 %**.
 
 ### Options considered
-| # | Question | Options | Proposed |
+| # | Question | Options | Chosen |
 |---|---|---|---|
 | 1 | When to start | at once / wait with v3's 5 s margin / wait with a measured margin | **Wait, with a 10 s margin** (check below) |
 | 2 | Preparation times | one total time / a time for each step | **Total time** of 5, 10, 20 and 30 s (0017), always the same or with a spread of 20 %. Times per step after the Docker test |
@@ -1364,10 +1365,13 @@ Late = prepared, but not ready in time. Interruption and idle time (new server r
 - Command: `python scripts/sim/check_trigger_timing.py --tag _isd800 --edge-map data/processed/edge_groups_isd800.csv`,
   after `predict_hmm.py` ([data.md §12](data.md#12-rebuild-everything-for-another-tower-layout)).
 
-### Decision (proposed)
+### Decision
 **Timing.** Start when the predicted time to the move ≤ preparation time + 10 s; at once if less time is left. If the
 preparation time varies, use the time it stays under in 95 % of cases. The prediction needs a probability of 0.60 or more
-(0017).
+(0017). The time is the time to the chosen server (`needed_in_s` of Phase 4), not to the next tower site.
+
+PREPARE without a predicted time: **wait**. In the HMM predictions at 800 m a move follows within 60 s in only 8.9 % of
+those seconds, against 82.8 % when there is a time (Dilumi26, review of #98).
 
 **Steps.** Pull → load → start the GPU → warm up → copy the patient history → ready (v3 and 0007). A failed preparation is
 started again once if there is still time, else the backup plan is used.
@@ -1386,12 +1390,17 @@ The first copy is part of the preparation time, the last check part of the switc
 - the expected response time is over 100 ms on the target but not on the current server;
 - another preparation is still running (cancel it first).
 
+The 100 ms rule can overrule the choice of Phase 4. It is therefore a setting, used the same way for every method, and
+rejected plans are counted. Phase 4 is reported with and without it.
+
 **Cancel.**
-- At once when the target goes down or becomes full.
+- At once when the target goes down.
+- After 5 s in a row in which the target is full. About half of the full moments in the simulated loads last only 1–3 s
+  (RidmalChamod, review of #98).
 - After 5 s in a row in which the choice is "stay" or another server.
 - 60 s after the last second it was predicted (0017).
 
-A cancelled preparation counts as wasted.
+A cancelled preparation counts as wasted. The 5 s are fixed before any result; 3 and 10 s are extra checks.
 
 **Backup plan,** the first that is possible:
 1. The L4 plan, when the agents' plan is rejected or too late.
@@ -1405,15 +1414,15 @@ for the target and once for the current server.
 
 **Smaller AI model.** Not used. This answers architecture open question 7.
 
-**Shared data.** The four commands of [phase-4.md](phases/phase-4.md#shared-data-format) are enough; add a `reason` column to
-the Action table.
+**Shared data.** The four commands of [phase-4.md](phases/phase-4.md#shared-data-format) are enough. The Action
+table has an extra `reason` column.
 
 ### Consequences
 - The engine is scored with the four measures of 0019; the idle time is an extra result.
 - If the supervisor prefers the case "the AI stops", choice 4 is discussed again; the timing check already uses that case.
 - The medical AI must be able to save and load its patient history. This is an assumption about the third party.
 - Without a small model in the ambulance, a sudden failure of the current server always causes an interruption.
-- When accepted, `architecture.md` is updated (open question 7).
+- `architecture.md`: open question 7 is answered.
 - Limits: the margin was compared on the same 180 trips; every simulated ambulance follows the expected route; the preparation
   times, the 20 % spread and the failures are test values.
 
