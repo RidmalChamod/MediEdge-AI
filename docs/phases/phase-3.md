@@ -112,6 +112,18 @@ Decided since the draft: A3 values 3 dB / 0 s (0015), metrics and baselines (001
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-30 — Tasks 5b and 6 done: EXP-007, HMM vs B0–B4b on both layouts (`Dilumi26`, #79, #80)
+- [EXP-007](../experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts) (provisional): whole seeds
+  held out, road speeds now held out too (`predict_hmm.py --holdout-speeds`; no change in the results).
+- New baseline **B4b** (`scripts/sim/predict_b4b.py`, 0018): B4 without the edge server left at most w s ago; w = 10 s
+  (800 m) and 7 s (1732 m), picked on the training seeds.
+- 800 m: HMM 4.4 % wasted, 2.61 s interruption (20 s); B4b 5.0 %, 2.98 s; about equal (bootstrap). 1732 m: B4b
+  slightly better (9.2 % vs 13.7 % wasted). With a wrong route the HMM wastes 21.9 % instead of 48.3 % (road graph)
+  or 36.0 % (B4b).
+- PREPARE / STANDBY counts and false alarms are in EXP-007. PREPARE seconds without a time are rarely followed by a
+  move within 60 s: input for Phase 5 (0020).
+- All Phase 3 tasks are now done; the Review below is for the end-of-phase meeting.
+
 ### 2026-12-29 — Task 4 done: forecast of the next edge server and the stay there (`Dilumi26`, #77, for #88)
 - New columns in the HMM and road graph predictions for Phase 4: next edge server, `pred_edge_prob`, `stay_s`,
   `after_edge` ([data.md §11](../data.md#phase-4-columns-next-edge-server-and-the-stay-there-77-88)); forecasts only,
