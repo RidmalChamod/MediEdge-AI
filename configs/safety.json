@@ -1,0 +1,11 @@
+{
+  "_note": "Values of the safety check (src/mediedge/safety.py, Phase 5 task 5, #114, decision 0020). The cancel times are in configs/runner.json. Keys starting with '_' are ignored.",
+  "_limit_rule": "true: reject a plan when the response time is over limit_ms (configs/edge_servers.json) on the target but not on the current server. A setting, because it can overrule the choice of Phase 4: report with and without it.",
+  "limit_rule": true,
+  "_ai_ms": "AI response time on a free server that the 100 ms rule uses. Middle one of the test values of 0019, not measured.",
+  "ai_ms": 30,
+  "_rtt_per_area_ms": "Extra delay per server area that the 100 ms rule uses. Middle one of the test values of 0019.",
+  "rtt_per_area_ms": 10,
+  "_need_gpu_gb": "GPU memory the medical AI needs. null = not measured yet (0007), so memory is not checked.",
+  "need_gpu_gb": null
+}
