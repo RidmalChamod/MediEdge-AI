@@ -67,8 +67,6 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ### Open values (to decide in this phase, before any result of tasks 5–7)
 - When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
 - LinUCB's exploration value.
-- Switch time: 0, 1 and 2 s proposed ([0019](../decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4));
-  Dilumi26 and samadhiniperera to agree.
 - Which AI speed and delay are shown first; all are reported.
 - The four commands: `samadhiniperera` confirms them for Phase 5 (#89).
 
@@ -93,6 +91,22 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Task 3: test runner (`RidmalChamod`, #95)
+- `src/mediedge/runner.py`, values in `configs/runner.json`, `scripts/sim/run_trips.py`. Plays a trip second by second with
+  any chooser; "always move" is included. Writes the Choice and Action columns, plus `reason`, `cur_edge`, `running` and
+  the `load` of the AI's server. `fallback` comes with Phase 5.
+- **Checked against EXP-011** (B4, "AI stops", every server free), interruption per trip for 5 / 10 / 20 / 30 s:
+  0017 0.23 / 0.58 / 2.19 / 5.69 s; runner 0.41 / 0.81 / 2.94 / 7.39 s. The runner is stricter: 0017 lets several preparations
+  run at once. The 0.75 s at 20 s: +0.58 after a short wrong prediction (the 5 s before it is cancelled), +0.18 because
+  the server before was not ready yet, +0.07 starting later, -0.09 because the ambulance had already left again.
+  399 of the 441 moves are exactly equal.
+- **No prediction is not another choice.** The road graph often stops predicting a few seconds before the ambulance arrives.
+  Counting that for the 5 s cancel rule threw away ready preparations (3.54 instead of 2.94 s at 20 s). So: another choice
+  cancels after 5 s, no prediction after 60 s (both rules are in 0020).
+- "Always move" with the simulated loads (AI keeps running, 20 s preparation, 1 s switch): over 100 ms in 15 / 42 / 60 % of
+  the time for an 8 / 30 / 50 ms AI. This is what LinUCB has to beat.
+- Switch time 0, 1 and 2 s agreed (#97). Fixed: `check_edge_servers.py` counted one second too many per trip.
 
 ### 2026-12-29 — Task 2: simulated edge servers (`RidmalChamod`, #94)
 - `src/mediedge/edge_servers.py`, values in `configs/edge_servers.json`. The loads are not stored: they are made again

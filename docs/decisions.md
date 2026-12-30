@@ -1253,6 +1253,9 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 - **Stay** on the current server, **move to the next server**, or **move to the best free neighbour**: the server with
   the lowest load among the neighbours of the next area, without the current and the next server themselves (otherwise
   it could repeat "stay" or "move").
+- **When the AI switches** (RidmalChamod, #95): when the ambulance leaves its area and the chosen server is ready; if it
+  is not ready yet, as soon as it is. A wrong prediction then costs only a preparation. Switching as soon as the server
+  is ready is a setting, for an extra test.
 - A server that is down or full cannot be chosen. The AI does not move early to the hospital's server; possible later.
 - **Neighbours:** two servers are neighbours if any of their sites are next to each other on the 800 m grid.
 
@@ -1280,7 +1283,7 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 | Response time on a busy server | free-server time ÷ (1 − load), plus the extra delay. The radio delay (median 6.3 ms, EXP-010) is not included | Queueing model checked on edge GPUs ([Liang et al.](https://www.arxiv.org/pdf/2201.07312)) |
 | Limit | 100 ms, on the average response time | v3; 3GPP TS 22.261 table 7.5.2-1, medical monitoring < 100 ms |
 | Preparation time | 5, 10, 20 and 30 s, as 0017 | Test values until the Docker test |
-| Switch time per move (**proposed**, not agreed yet) | 0, 1 and 2 s in which the AI does not run, also when it was ready in time | Idea of Dilumi26 (review of [#93](https://github.com/RidmalChamod/MediEdge-AI/pull/93)): without it a move is almost free in the main case. Test values until the Docker test |
+| Switch time per move | 0, 1 and 2 s in which the AI does not run, also when it was ready in time | Idea of Dilumi26, agreed by all three in [#97](https://github.com/RidmalChamod/MediEdge-AI/pull/97) (review of [#93](https://github.com/RidmalChamod/MediEdge-AI/pull/93)): without it a move is almost free in the main case. Test values until the Docker test |
 
 ### Decision: scoring (updates 0017)
 In this order, always reported separately:
@@ -1309,7 +1312,8 @@ In this order, always reported separately:
 - If the AI keeps running on the old server, interruption almost disappears and time over 100 ms becomes the main result.
 - If the supervisor does not accept "stay", that choice is switched off and the main case is discussed again.
 - Limits for the thesis: load, delay and response times are simulated, not measured in Colombo; the load source is about
-  CPUs in China, not GPUs; memory is not modelled; the area is small, so the AI is never far from its server.
+  CPUs in China, not GPUs; memory is not modelled; the AI adds no load to the
+  server it moves to; the area is small, so the AI is never far from its server.
 - Answers 0013's open question 3 (moving because of edge load) for the team; the supervisor confirms.
 
 ---

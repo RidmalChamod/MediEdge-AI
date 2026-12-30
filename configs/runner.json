@@ -1,0 +1,13 @@
+{
+  "_note": "Values of the test runner (src/mediedge/runner.py, Phase 4 task 3, #95). Test values of decisions 0017, 0019 and 0020, not measured. Keys starting with '_' are ignored.",
+  "_prep_time_s": "Seconds to get the AI ready on a new server: test values of 0017, until the Docker test (0007).",
+  "prep_time_s": [5, 10, 20, 30],
+  "_switch_s": "Seconds in which the AI does not run at every move, also when the new server was ready in time (0019).",
+  "switch_s": [0, 1, 2],
+  "_cancel_after_s": "A preparation is cancelled after this many seconds in a row in which the choice is another one (0020).",
+  "cancel_after_s": 5,
+  "_full_after_s": "A preparation is cancelled after this many seconds in a row in which its server is full (review of #98). A server that is down cancels it at once.",
+  "full_after_s": 5,
+  "_early_switch": "false: the AI switches when the ambulance leaves its area and the chosen server is ready. true: as soon as it is ready (extra test).",
+  "early_switch": false
+}
