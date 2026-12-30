@@ -21,7 +21,8 @@ Rules:
 - New server not ready in time: "runs" = the AI keeps running on the old server (main case of 0019); "stops" = the AI
   does not run until the new server is ready (as 0017).
 - A server that is down or full is not started and not switched to.
-- Not in here: failures of the server the AI runs on, and waiting before a preparation starts (both Phase 5).
+- With an engine (engine.Engine, Phase 5, #115) all of this is replaced by the rules of 0020, which add waiting before a
+  preparation starts, the safety check, the patient history and failures of the server the AI runs on.
 
 needed_in_s (for the timing trigger, 0020): the predicted time to the next server, also when a free neighbour is chosen;
 0 when the ambulance is already in the area of the chosen server, and for a late move; empty without a predicted time.
@@ -142,10 +143,11 @@ def trip_rows(pred: pd.DataFrame, truth: pd.DataFrame, edge_map: dict) -> pd.Dat
 
 # --- one trip --------------------------------------------------------------------------------------------------
 def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame | None = None,
-         load_max: float = 0.99, signal: pd.DataFrame | None = None) -> pd.DataFrame:
+         load_max: float = 0.99, signal: pd.DataFrame | None = None, engine=None) -> pd.DataFrame:
     """Play one trip (rows of trip_rows). state: edge_servers.server_state of the trip, or None = every server is free
-    (load 0). signal: seconds x servers, SINR of the strongest tower (choosers.server_signals). Returns one row per second: the choice and the action of the shared data format, plus cur_edge, running
-    and load (of the server the AI runs on)."""
+    (load 0). signal: seconds x servers, SINR of the strongest tower (choosers.server_signals). engine: engine.Engine of
+    this trip, instead of the simple preparation step. Returns one row per second: the choice and the action of the shared
+    data format, plus cur_edge, running and load (of the server the AI runs on)."""
     if state is not None:
         load_t = state.pivot(index="t_trip_s", columns="edge_id", values="load")
         up_t = state.pivot(index="t_trip_s", columns="edge_id", values="up").astype(bool)
@@ -175,10 +177,16 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
         late = getattr(choose, "late", False)             # the choice is for a move that has already happened
         if choice == ai:
             choice = None
-        command, reason, target = "wait", "", choice
+        command, reason, target, fallback = "wait", "", choice, ""
+        no_view = not decided and not predicted(seen)
+        needed = np.nan
+        if target is not None:
+            needed = 0.0 if target == cur or late else nxt_in if np.isfinite(nxt_in) else np.nan
 
-        if prep is not None:
-            no_view = not decided and not predicted(seen)
+        if engine is not None:
+            command, reason, shown, prep_state, fallback, running = engine.step(seen, choice, no_view, late, needed, up)
+            ai, prep, home = engine.ai, engine.prep_edge, engine.home
+        elif prep is not None:
             other = other + 1 if choice != prep and not no_view else 0
             silent = silent + 1 if no_view else 0
             full = full + 1 if up.get(prep, True) and not free.get(prep, True) else 0
@@ -202,28 +210,26 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
                 reason = "target_full" if up.get(choice, True) else "target_down"
                 choice = None
 
-        shown = prep                                      # what the row shows: also a preparation that ends now
-        if command == "start":
-            prep = shown = choice
-            home, ready_at, other, silent, full = cur, t + rules.prep_s, 0, 0, 0
-        elif command == "cancel":
-            prep = None
-        elif command == "switch":
-            ai, prep, switching = prep, None, rules.switch_s
-        running = switching == 0
-        if switching:
-            switching -= 1
-        if rules.case == "stops" and target is not None and target != ai:
+        if engine is None:
+            shown = prep                                  # what the row shows: also a preparation that ends now
+            if command == "start":
+                prep = shown = choice
+                home, ready_at, other, silent, full = cur, t + rules.prep_s, 0, 0, 0
+            elif command == "cancel":
+                prep = None
+            elif command == "switch":
+                ai, prep, switching = prep, None, rules.switch_s
+            running = switching == 0
+            if switching:
+                switching -= 1
+            prep_state = "none" if shown is None else "ready" if t >= ready_at else "preparing"
+        if rules.case == "stops" and target is not None and target != ai and reason != "over_limit":    # = stay
             if target == cur or late or (prep == target and cur != home):
                 running = False                           # the ambulance has moved on, the new server is not ready
-        needed = np.nan
-        if target is not None:
-            needed = 0.0 if target == cur or late else nxt_in if np.isfinite(nxt_in) else np.nan
-        prep_state = "none" if shown is None else "ready" if t >= ready_at else "preparing"
         log.append((t, cur, "stay" if target is None else "move", target, needed, command, reason, shown,
-                    prep_state, ai, running, load.get(ai, 0.0)))
+                    prep_state, ai, fallback, running, load.get(ai, 0.0)))
     out = pd.DataFrame(log, columns=["t_trip_s", "cur_edge", "action", "target_edge", "needed_in_s", "command", "reason",
-                                     "prep_edge", "prep_state", "ai_edge", "running", "load"])
+                                     "prep_edge", "prep_state", "ai_edge", "fallback", "running", "load"])
     out.insert(0, "trip_id", trip.trip_id.iat[0])
     return out
 

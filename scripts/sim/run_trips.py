@@ -9,11 +9,15 @@ Without --check: plays one method with the simulated loads (decision 0019), all 
 b5 and b6 need weights, which are also in the file name (b6-0.1-0.1-0.01_runs_p20_s1.csv). The defaults are NOT
 tuned: they only show that the methods run (configs/choosers.json).
 
+--engine: the Phase 5 engine (decision 0020, src/mediedge/engine.py) instead of the simple preparation step. It waits
+with the start (--start once: does not), checks every plan and has a backup plan. --failure: one server goes down.
+
 Usage (800 m; the prediction files come from predict_road_graph.py for --check, and from predict_hmm.py for the
 methods: road_next = the road graph with the stay in the next area. data.md section 12):
   python scripts/sim/run_trips.py --check
   python scripts/sim/run_trips.py --case runs --prep 20 --switch 1      # -> results/runs/ (not in git)
   python scripts/sim/run_trips.py --method skip --prep 20 --switch 1    # always, never, skip, b5, b6
+  python scripts/sim/run_trips.py --engine --switch 1 --failure current
 """
 import argparse
 import sys
@@ -25,7 +29,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from mediedge import a3, choosers as ch, edge_servers as es  # noqa: E402
-from mediedge import runner  # noqa: E402
+from mediedge import engine as en, preparation as pr, runner, safety, trigger  # noqa: E402
 from mediedge.preparations import preparations, summary  # noqa: E402
 from mediedge.scoring import load_edge_map, load_labels, prepare, truth_table  # noqa: E402
 
@@ -78,7 +82,14 @@ def main():
     ap.add_argument("--case", choices=runner.CASES, default="runs", help="new server not ready: the AI runs / stops")
     ap.add_argument("--prep", type=int, default=20, help="preparation time, s")
     ap.add_argument("--switch", type=int, default=0, help="switch time, s")
+    ap.add_argument("--engine", action="store_true", help="use the Phase 5 engine")
+    ap.add_argument("--start", choices=("wait", "once"), default="wait", help="engine: wait (0020) or start at once")
+    ap.add_argument("--no-limit", action="store_true", help="engine: without the 100 ms rule of the safety check")
+    ap.add_argument("--spread", type=float, help="engine: spread of the preparation time (default: configs/trigger.json)")
+    ap.add_argument("--failure", choices=safety.FAILURES, help="engine: this server goes down during every trip")
     a = ap.parse_args()
+    if not a.engine and (a.failure or a.no_limit or a.spread is not None or a.start != "wait"):
+        sys.exit("[stop] --start, --no-limit, --spread and --failure need --engine")
     if a.pred is None:
         name = "road_graph" if a.check else "road_next"             # every method: the same predictions
         a.pred = ROOT / "results" / "predictions" / f"{name}_isd800_a3.csv"
@@ -108,23 +119,38 @@ def main():
     heard = signals(a.traces, towers, edge_map) if a.method in ("b5", "b6") else {}
     if a.method == "b5":                                  # does not know the route
         trips = {k: g.assign(next_edge=None, next_in_s=np.inf, prob=0.0) for k, g in trips.items()}
+    setup = None
+    if a.engine:
+        tcfg, sfcfg, pcfg = trigger.load_config(), safety.load_config(), pr.load_config()
+        if a.spread is not None:
+            tcfg["prep_spread"] = a.spread
+        sfcfg["limit_rule"] = sfcfg["limit_rule"] and not a.no_limit
+        # b5 does not know the route, so it has no time to wait for
+        setup = en.Setup(near, areas, scfg["limit_ms"], tcfg, pcfg, sfcfg, at_once=a.start == "once" or a.method == "b5")
     logs = []
     for r in range(1, scfg["repeats"] + 1):
         for tid, g in trips.items():
             state = es.server_state(tid, r, int(g.t_trip_s.max()) + 1, list(near), scfg)
-            log = runner.play(g, make(), rules, state, scfg["load_max"], heard.get(tid))
+            engine = en.Engine(tid, r, g.cur_edge.iat[0], rules, setup) if a.engine else None
+            failure = safety.draw_failure(g, r, a.failure, scfg["seed"]) if a.failure else None
+            if failure:
+                state = safety.with_failure(state, *failure)
+            log = runner.play(g, make(), rules, state, scfg["load_max"], heard.get(tid), engine)
             log.insert(1, "repeat", r)
             logs.append(log)
     log = pd.concat(logs, ignore_index=True)
     weights = {"b5": [a.b5], "b6": a.b6}.get(a.method, [])                # in the name: tuning runs stay separate
     name = "-".join([a.method, *(f"{w:g}" for w in weights)])
+    if a.engine:
+        name += f"_engine-{'once' if setup.at_once else 'wait'}" + ("-nolimit" if not setup.safety["limit_rule"] else "")
+        name += (f"-spread{a.spread:g}" if a.spread is not None else "") + (f"-fail-{a.failure}" if a.failure else "")
     out = ROOT / "results" / "runs" / f"{name}_{a.case}_p{a.prep}_s{a.switch}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     log.to_csv(out, index=False, float_format="%.4f")
 
     n = len(trips) * scfg["repeats"]
     print(f"[ok] {out.relative_to(ROOT)}: {len(trips)} trips x {scfg['repeats']} repeats")
-    print("Per trip: " + ", ".join(f"{k} {v / n:.2f}" for k, v in runner.totals(log).items()))
+    print("Per trip: " + ", ".join(f"{k} {v / n:.2f}" for k, v in {**runner.totals(log), **(en.totals(log) if a.engine else {})}.items()))
     print("Reasons: " + str(log[log.reason != ""].groupby(["command", "reason"]).size().to_dict()))
     on = log[log.running]
     dist = np.array([areas[x] for x in zip(on.ai_edge, on.cur_edge)])

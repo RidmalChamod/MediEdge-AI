@@ -1466,6 +1466,20 @@ Until 3 or 4 is ready the AI is not running, and this counts as interruption. v3
 used (choice 6). Failures are test cases: one server fails at a random second of the trip, chosen with a fixed seed, once
 for the target and once for the current server.
 
+**Details fixed while building it** (samadhiniperera, #112–#115):
+- A rejected plan means: stay, and check again every second. In the numbers it counts once, not every second.
+- "Still time" for a second try: the predicted time to the move is at least the planned preparation time. Otherwise the AI
+  stays, and that server is not tried again before the ambulance enters another area.
+- When the current server is down and nothing is being prepared: first the server chosen by L4, if it passes the safety
+  check, started without waiting; then the free server with the lowest load among the ambulance's own area and its
+  neighbours. The preparation of a backup is only cancelled when its server goes down or is full for 5 s.
+- Failure test cases are the same for every method. "Current": the server of the ambulance's area, at a random second.
+  "Target": the server of a random real move, in the 60 s before it. The server stays down until the end of the trip.
+
+**Open, for the team: the patient history when the current server fails.** The rules above copy it from the old server at
+the end of the preparation. If the old server fails before that, there is nothing left to copy. Proposal: the ambulance
+keeps its own copy and sends it to the new server. Until this is agreed, these cases are counted (`backup_no_history`).
+
 **Smaller AI model.** Not used. This answers architecture open question 7.
 
 **Shared data.** The four commands of [phase-4.md](phases/phase-4.md#shared-data-format) are enough. The Action

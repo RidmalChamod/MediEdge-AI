@@ -60,7 +60,7 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 | Server state | Phase 4 → 4, 5 | `repeat`, `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
 | Server delay (one fixed table) | Phase 4 → 4, 5 | `from_edge`, `to_edge`, `rtt_ms` |
 | Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` (meaning: [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation)) |
-| Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback`, `reason` (short text, e.g. `target_down`) |
+| Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback` (empty / stay / prepared / plan / neighbour, `src/mediedge/engine.py`), `reason` (short text, e.g. `target_down`) |
 
 - `cur_edge` (the ambulance's server area) and `ai_edge` (where the AI runs) can be different.
 - Phases 4 and 5 run together, second by second: the choice depends on where the AI is now. The files are the record.
