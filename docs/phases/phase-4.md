@@ -41,7 +41,7 @@ not learn from, and gives its choice in a format Phase 5 and the agents can use.
 | 1 | **Phase 4 meeting:** agree the plan, values and scoring | P1 | Team | This plan and decision 0019 merged; supervisor's answers added | Now | [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88) |
 | 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | [#94](https://github.com/RidmalChamod/MediEdge-AI/issues/94) |
 | 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | [#95](https://github.com/RidmalChamod/MediEdge-AI/issues/95) |
-| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | Now | |
+| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `Dilumi26` (was `samadhiniperera`, changed 2026-12-30) | Unit tests on small made-up trips, including staying and a quick return | Now | [#105](https://github.com/RidmalChamod/MediEdge-AI/issues/105) |
 | 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | Now | |
 | 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | Needs 4 | |
 | 7 | **Use the HMM** instead of the road graph | P1 | `RidmalChamod`, help from `Dilumi26` | Same runs with the HMM's `pred_edge_prob`; both reported | Needs 6 | |
@@ -90,6 +90,19 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Task 4: scoring with "stay" (`Dilumi26`, #105)
+- `src/mediedge/stay_scoring.py`, weights in `configs/stay_scoring.json`, `scripts/sim/score_runs.py`
+  ([data.md §14](../data.md#14-runner-logs-scored-with-stay)). Reads the runner's log and gives the four measures of 0019
+  separately: interruption, time over 100 ms, wasted preparations, moves; and the 95th percentile response time, for every
+  AI speed and delay per area. `cost()` is LinUCB's reward with the weights of 0019 (10 / 3 / 1 / 0.5; check 100 / 10 / 1 / 0.5).
+- Interruption is split into switch time, server full and preparation late (review of #103).
+- Checked against the runner's own totals ("always move", road graph, 20 s preparation, 1 s switch, 5 repeats): the
+  same 2.22 s interruption, 1.14 wasted, 2.22 moves per trip, and 15 / 42 / 60 % over 100 ms for an 8 / 30 / 50 ms AI.
+- Case "AI stops": 18.2 s per trip = 2.2 switch + 7.6 server full + 8.5 preparation late. So about 40 % of it is the
+  load model, not the prediction.
+- 95th percentile response time: 430 / 1,609 / 2,682 ms for an 8 / 30 / 50 ms AI (AI keeps running). The seconds near a full
+  server (load up to 0.99) dominate it.
 
 ### 2026-12-30 — Supervisor's answers (`RidmalChamod`, #88)
 - Agreed: "stay", the main case (the AI keeps running on the old server), and the 800 m layout with its values. 0016, 0019
