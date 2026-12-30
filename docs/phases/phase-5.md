@@ -3,8 +3,7 @@
 > **Agreed** by the team on 2026-12-30 ([#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89),
 > [#98](https://github.com/RidmalChamod/MediEdge-AI/pull/98)). The choices are in
 > [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation).
->
-> **Waiting for the supervisor:** accept a late plan (choice 4), together with the main case of 0019.
+> The supervisor agreed with the main case of 0019 on 2026-12-30, so late plans are accepted (choice 4).
 
 | | |
 |---|---|
@@ -55,7 +54,6 @@ One command per second: to change the target, cancel in one second and start in 
 ### Depends on
 - Phase 3: HMM predictions ([0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor)).
 - Phase 4: server state and delay (#94), test runner (#95), the choice, and the scoring with "stay".
-- The supervisor's answer on 0019: does the AI keep running on the old server until the new one is ready?
 - Docker test (Phase 4 task 8): real preparation times.
 
 ### Risks

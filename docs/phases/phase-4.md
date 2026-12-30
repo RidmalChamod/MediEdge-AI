@@ -4,8 +4,8 @@
 > ([#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88)); the design is
 > [0019](../decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4).
 >
-> **Waiting for the supervisor:** may the AI stay on its current server, and which case is the main one when the new
-> server is not ready. Tasks 2 and 3 do not depend on the answers and start now; tasks 4–7 and 9 start after the meeting.
+> **Supervisor agreed on 2026-12-30:** the AI may stay on its current server, and it keeps running on the old server when
+> the new one is not ready (main case). Tasks 4–7 and 9 can start.
 
 | | |
 |---|---|
@@ -41,9 +41,9 @@ not learn from, and gives its choice in a format Phase 5 and the agents can use.
 | 1 | **Phase 4 meeting:** agree the plan, values and scoring | P1 | Team | This plan and decision 0019 merged; supervisor's answers added | Now | [#88](https://github.com/RidmalChamod/MediEdge-AI/issues/88) |
 | 2 | **Simulated edge servers:** load per server and second, neighbour table, delay between servers, response time (rules in 0019) | P1 | `RidmalChamod` | Unit tests; the same seed gives the same loads; averages and ranges as in 0019; values from a config file | Now | [#94](https://github.com/RidmalChamod/MediEdge-AI/issues/94) |
 | 3 | **Test runner:** plays each trip second by second with a predictor, a chooser and a simple preparation step; records where the AI runs | P1 | `RidmalChamod` | With "always move", the road graph and the case "AI stops", gives EXP-011's interruption for B4 (or the difference is explained); writes the shared data format | Now | [#95](https://github.com/RidmalChamod/MediEdge-AI/issues/95) |
-| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | After the meeting; needs the output of 3 | |
-| 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | After the meeting; needs 3 and `stay_s` from Phase 3 (#77) | |
-| 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | After the meeting; needs 3 and 4 | |
+| 4 | **Scoring with "stay":** the four measures of 0019 and the 95th percentile response time | P1 | `samadhiniperera` | Unit tests on small made-up trips, including staying and a quick return | Now | |
+| 5 | **Simple methods:** always move, never move, skip short stays, B5 (signal + load), B6 (fixed mix) | P1 | `RidmalChamod` | Each runs on all trips and is scored with task 4 | Now | |
+| 6 | **LinUCB**, first with the road graph's predictions | P1 | `RidmalChamod` | Unit tests; learns on the training seeds only; frozen on the test seeds; same seed, same result | Needs 4 | |
 | 7 | **Use the HMM** instead of the road graph | P1 | `RidmalChamod`, help from `Dilumi26` | Same runs with the HMM's `pred_edge_prob`; both reported | Needs 6 | |
 | 8 | **Docker test:** real preparation time and AI response time ([0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)) | P1 | `samadhiniperera` | Each step measured about 20 times on a GPU computer; mean and spread recorded | When a GPU computer is available | |
 | 9 | **Final comparison:** all methods, all test values, both cases | P1 | `RidmalChamod`, checked by `Dilumi26` | Experiment entry in [experiments.md](../experiments.md), including the values where a simple rule is as good | Needs 5, 6, 7 | |
@@ -67,20 +67,20 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ### Open values (to decide in this phase, before any result of tasks 5–7)
 - When LinUCB decides: once per predicted move, or again when the load or the prediction changes.
 - LinUCB's exploration value.
+- The exact form of LinUCB's inputs (0019), e.g. the signal of this second or an average of the last seconds.
 - Which AI speed and delay are shown first; all are reported.
 
 ### Depends on
 - Phase 2: traces, labels and edge groups at 800 m ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).
 - Phase 3: road graph and HMM predictions (done, [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor));
   `stay_s`, `after_edge` (#77) and `pred_edge_prob`.
-- Supervisor: "stay" and the main case; a GPU computer for task 8.
+- A GPU computer for task 8.
 
 ### Risks
 | Risk | What we do if it happens |
 |---|---|
 | "Never move" is as good as LinUCB in a 4 × 4 km area | Report it, and show from which load, delay and AI speed moving helps |
 | A simple rule is as good as LinUCB | Still a result: report it |
-| The supervisor does not accept "stay" | Remove that choice (a setting); LinUCB chooses between the next server and a free neighbour; tasks 2 and 3 stay useful |
 | Too few examples to learn from (441 migrations) | 3 choices only; 5 load repeats per trip; more trips later (0016, batch 2) |
 | Load, delay and AI speed are not measured | Test a range and report all of it; add the Docker values (task 8) |
 | Someone says we picked values that favour LinUCB | Values and weights are fixed in 0019 before the results |
@@ -90,6 +90,13 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Supervisor's answers (`RidmalChamod`, #88)
+- Agreed: "stay", the main case (the AI keeps running on the old server), and the 800 m layout with its values. 0016, 0019
+  and 0020 are Accepted; no extra 500 m run.
+- No fixed rule where the AI models run: it depends on the network condition and the server load. Speed and not
+  interrupting the medical agent matter most.
+- 0019 now lists what LinUCB looks at, including the ambulance's signal quality.
 
 ### 2026-12-30 — Test runner: four changes after the reviews of #101 and #102 (`RidmalChamod`)
 - `needed_in_s` as in 0020: 0 when the ambulance is already in the chosen server's area, the time to the next server for a

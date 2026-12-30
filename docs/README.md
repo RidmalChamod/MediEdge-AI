@@ -7,10 +7,10 @@ Update the status part at least once a week and at every phase change.
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-22 |
-| **Current phase** | [Phase 1 — Road graph & simulator](phases/phase-1.md): tasks 1–5 done; working network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) waiting for the supervisor · [Phase 2 — Handover model (A3)](phases/phase-2.md): in progress since 2026-12-22, in parallel (results provisional until 0013) · [Phase 0](phases/phase-0.md): done |
-| **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0014 |
-| **Next meeting** | Supervisor meeting: decision 0013, Phase 2 plan, architecture v3.2 (date to be agreed) |
+| **Last updated** | 2026-12-30 |
+| **Current phase** | [Phase 4 — LinUCB edge scorer](phases/phase-4.md) and [Phase 5 — L4 decision engine](phases/phase-5.md), in parallel · Phases [1](phases/phase-1.md), [2](phases/phase-2.md) and [3](phases/phase-3.md): work done, end reviews left · [Phase 0](phases/phase-0.md): done |
+| **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0020 |
+| **Last supervisor answers** | 2026-12-30: 800 m layout ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)), staying on the current server and the main case ([0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4)) agreed |
 
 Live task status (who is doing what) is on the **GitHub project board**. This page only gives the summary.
 
@@ -32,27 +32,30 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
   - Task 1 tower layout, task 2 Simu5G Colombo scenario ([EXP-002](experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform)),
     task 3 ambulance trips (180/180 arrive), task 4 traces for 180 trips ([EXP-004](experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network)),
     task 5 road graph, ETA and next tower ([EXP-005](experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower))
-  - Decisions 0006–0012 and 0014 accepted; 0013 proposed
+  - Decisions 0006–0012 and 0014 accepted; 0013: layout replaced by 0016, radio values kept
+- **Phase 2** ([log](phases/phase-2.md#log)): A3 handovers and labels, metrics and baselines (0015, 0017), 180 trips at 800 m
+  ([EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check), [EXP-011](experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces))
+- **Phase 3** ([log](phases/phase-3.md#log)): HMM, stay forecast, comparison with the baselines
+  ([EXP-007](experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts))
+- **Phase 4 tasks 2, 3** and **Phase 5 task 2:** simulated edge servers, test runner, timing trigger
 - **SparkX '26 Submission 2** (2026-12-11): UI/UX prototype in [submission-2/](submission-2/README.md)
 - **SparkX '26 Submission 3** (2026-12-20): [PDF](submission-3/MediEdgeAI_submission3.pdf) with anonymised form responses (E2, E3) in [submission-3/evidence/](submission-3/evidence/)
 
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
-| Supervisor approval of the working network ([decision 0013](decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) | `RidmalChamod` | Plus 0013's open questions (edge server per site or group; move on load) |
-| Phase 2 task 1: design session (metrics, baselines, A3 values) | Team | [phase-2.md](phases/phase-2.md#tasks) |
-| Phase 2 tasks 2, 6: A3 replay code, layout re-run path | `RidmalChamod` | |
-| Phase 2 tasks 3, 4: A3 vs Simu5G (EXP-006), ground-truth labels | `Dilumi26` | Need task 2 first |
-| Phase 2 task 5: simple baselines | `samadhiniperera` | Needs task 1 metrics |
-| Close Phase 1 | Team | Fill in the [Review](phases/phase-1.md#review) after 0013, then close the Phase 1 milestone (all its issues are closed) |
+| Phase 4 task 4: scoring with "stay" | `samadhiniperera` | LinUCB needs it |
+| Phase 4 tasks 5, 6: simple methods, LinUCB | `RidmalChamod` | [phase-4.md](phases/phase-4.md#tasks) |
+| Phase 5 tasks 3–5: preparation steps, patient history, safety check | `samadhiniperera` | [phase-5.md](phases/phase-5.md#tasks) |
+| End reviews of Phases 1–3 | Team | Fill in the Review of each phase file |
 
 ### Next
-- Supervisor meeting: 0013, Phase 2 plan, architecture v3.2 (or v4)
-- If the gNB layout changes: re-run the traces and the road → cell map (Phase 2 task 6), then Phase 2 tasks 3–5
-- Phase 2 task 1 design session ([#63](https://github.com/RidmalChamod/MediEdge-AI/issues/63)): metrics, baselines, A3 values
+- Phase 4 tasks 7 and 9: LinUCB with the HMM, final comparison
+- Phase 5 tasks 6 and 7: connect to the test runner, comparison
+- Docker test on a GPU computer (Phase 4 task 8)
 
 ### Blockers
-_None._ Phase 2 results stay provisional until decision 0013 is accepted.
+_None._ The Docker test needs a GPU computer.
 
 ### Open questions
 See [architecture open questions](architecture/architecture.md#open-questions-for-this-version) and [open decisions](decisions.md).

@@ -1,8 +1,8 @@
 # Phase 1 — Road graph & simulator: the Colombo simulation map
 
 > **In progress.** Plan drafted 2026-11-29 by `RidmalChamod`; owners agreed 2026-12-08. Tasks 1–5 done (see the
-> [Log](#log)); the working network ([decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set))
-> waits for the supervisor. [Phase 2](phase-2.md) runs in parallel.
+> [Log](#log)). The supervisor agreed with the working network on 2026-12-30: 800 m layout ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)) with the
+> radio values of 0013. Left: the [Review](#review).
 
 | | |
 |---|---|

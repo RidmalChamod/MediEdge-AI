@@ -4,10 +4,8 @@
 > team and the supervisor can still change the plan at their next meetings. Open values are listed, not chosen
 > (task 1 decides them).
 >
-> **Runs in parallel with the Phase 1 supervisor review.** The working network
-> ([decision 0013](../decisions.md#0013--working-network-macro-only-1732-m-grid-5g-lena-urban-set)) is still
-> *Proposed*. Phase 2 code is built on the current traces; results are **provisional** until 0013 is accepted or
-> changed. If the gNB layout changes, the traces are regenerated and the results re-run (task 6); the code stays.
+> **Working network agreed by the supervisor on 2026-12-30:** the 800 m layout ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)). The results on it
+> (EXP-010, EXP-011) are the main ones; the earlier 1732 m results stay for comparison.
 
 | | |
 |---|---|

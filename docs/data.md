@@ -478,7 +478,7 @@ off-peak trips are the same as at 1732 m: never mix the two folders.
   just leave; for the 46 late ones the stream stops before the trip ends (`stream_on` = 0, 612 rows in total).
 - No X2 links: packets in flight at a handover are lost.
 - Simu5G's handover margin is small (SINR ÷ 10), so ping-pong is frequent (51 % of handovers); marked, not removed.
-- One network only (1732 m, macro only). The 500 m validation set is planned in 0013.
+- One network only (1732 m, macro only). The 500 m validation set planned in 0013 is dropped (0016).
 
 ---
 
@@ -706,8 +706,7 @@ join to the traces on `trip_id` + `time_s`.
   start-up attach). In 2 of 180 trips that is not the strongest cell in the first row with beacon values; A3 then
   stays on it until a neighbour meets the A3 condition. A trace without `serving_cell` falls back to the strongest
   cell at the first beacon.
-- The decisions come from SINR on the Paper1732 network (0013, Proposed); results are provisional until 0013 is
-  accepted.
+- The first labels come from the 1732 m network (0013); the main ones are those of the 800 m layout (0016).
 
 ---
 
