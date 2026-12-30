@@ -50,6 +50,7 @@ One command per second: to change the target, cancel in one second and start in 
 
 ### Open values (to decide before the results of task 7)
 - Size of the patient history: nothing measured yet.
+- Patient history when the current server fails before the copy: open in 0020, proposal there.
 
 ### Depends on
 - Phase 3: HMM predictions ([0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor)).
@@ -70,6 +71,29 @@ One command per second: to change the target, cancel in one second and start in 
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Tasks 3-6: the engine (`samadhiniperera`, #112, #113, #114, #115)
+- `src/mediedge/preparation.py` (task 3), `patient_history.py` (4), `safety.py` (5) and `engine.py` (6); values in
+  `configs/preparation.json` and `configs/safety.json`. Play all trips with `scripts/sim/run_trips.py --engine`.
+- **Checked against the simple step of the test runner:** with "start at once" and without the 100 ms rule, all 188,250
+  rows (180 trips x 5 repeats) are the same, for always move in both cases of 0019 and for B6. So every difference below
+  comes from the rules of 0020.
+- First numbers, not the comparison of task 7. Always move, road graph, 20 s preparation, 1 s switch, the AI keeps
+  running, per trip:
+
+| | Interruption | Ready, not used yet | Wasted | Moves | Over 100 ms (30 ms AI, 10 ms per area) |
+|---|---|---|---|---|---|
+| Simple step = engine, start at once | 2.16 s | 57.3 s | 1.37 | 2.16 | 42.3 % |
+| Engine, wait | 2.16 s | 20.3 s | 1.12 | 2.16 | 42.3 % |
+| Engine, wait, with the 100 ms rule | 1.70 s | 14.4 s | 0.60 | 1.70 | 31.9 % |
+| Current server fails, start at once | 12.37 s | 37.9 s | 1.02 | 2.37 | 39.9 % |
+| Current server fails, wait | 16.05 s | 13.1 s | 0.87 | 2.38 | 39.6 % |
+
+- **Waiting has a price when a server fails:** 3.7 s more interruption per trip, because less often a server is
+  already prepared. The last two rows are without the 100 ms rule.
+- When the current server fails, the patient history is not on the new server yet in 0.74 of the trips (wait) and 0.57 (at
+  once). Open question in 0020.
+- B5 knows no route, so it has no time to wait for: the engine starts at once for B5.
 
 ### 2026-12-30 — Task 2: timing trigger (`samadhiniperera`)
 - `src/mediedge/trigger.py`, values in `configs/trigger.json`. `check_trigger_timing.py` now uses it and gives the same
