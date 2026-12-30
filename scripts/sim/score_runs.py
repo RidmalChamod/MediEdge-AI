@@ -8,11 +8,13 @@ area of configs/edge_servers.json. In total and per traffic level (from the trip
 Output (git-ignored): results/scores/runs_<log name>.csv, and a short table on screen.
 
 Usage (800 m):
-  python scripts/sim/run_trips.py --case runs --prep 20 --switch 1
-  python scripts/sim/score_runs.py results/runs/always_move_runs_p20_s1.csv
-  python scripts/sim/score_runs.py results/runs/*.csv            # several logs, one file each
+  python scripts/sim/run_trips.py --case runs --prep 20 --switch 1 --pred results/predictions/road_graph_isd800_a3.csv
+  python scripts/sim/score_runs.py results/runs/always_runs_p20_s1.csv
+  python scripts/sim/score_runs.py results/runs/*.csv            # several logs, one file each (also in PowerShell)
+Without --pred, run_trips.py uses road_next (the road graph with the stay in the next area).
 """
 import argparse
+import glob
 import re
 import sys
 from pathlib import Path
@@ -34,19 +36,31 @@ def switch_from_name(path: Path) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def expand(patterns: list[str]) -> list[Path]:
+    """The files of every name or pattern: PowerShell does not replace the * itself."""
+    out = []
+    for p in patterns:
+        found = [p] if Path(p).is_file() else sorted(glob.glob(p))
+        if not found:
+            sys.exit(f"[stop] no file found for {p}: run scripts/sim/run_trips.py first")
+        out += [Path(f) for f in found]
+    return list(dict.fromkeys(out))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("logs", type=Path, nargs="+", help="runner logs (results/runs/*.csv)")
+    ap.add_argument("logs", nargs="+", help="runner logs (results/runs/*.csv)")
     ap.add_argument("--switch", type=int, help="switch time of the run, s (default: from the file name, _s<n>)")
     ap.add_argument("--edge-map", type=Path, default=DATA / "edge_groups_isd800.csv")
     ap.add_argument("--towers", type=Path, default=DATA / "towers_uniform_isd800.csv")
     a = ap.parse_args()
+    logs = expand(a.logs)
 
     scfg, cfg = es.load_config(), ss.load_config()
     near = es.neighbours(pd.read_csv(a.towers), load_edge_map(a.edge_map), scfg["neighbour_m"])
     areas = es.areas_between(near).set_index(["from_edge", "to_edge"]).areas.to_dict()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for f in a.logs:
+    for f in logs:
         switch_s = a.switch if a.switch is not None else switch_from_name(f)
         if switch_s is None:
             sys.exit(f"[stop] {f.name}: no _s<n> in the name; give --switch")

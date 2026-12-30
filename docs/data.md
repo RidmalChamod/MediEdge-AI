@@ -978,9 +978,12 @@ Phase 4 task 4, #105; decision [0019](decisions.md#0019--staying-on-the-current-
 Code: `src/mediedge/stay_scoring.py`, `scripts/sim/score_runs.py`; weights in `configs/stay_scoring.json`; AI speeds,
 delay per area and the 100 ms limit in `configs/edge_servers.json`.
 ```
-python scripts/sim/run_trips.py --case runs --prep 20 --switch 1     # -> results/runs/always_move_runs_p20_s1.csv
-python scripts/sim/score_runs.py results/runs/always_move_runs_p20_s1.csv
+python scripts/sim/run_trips.py --case runs --prep 20 --switch 1 --pred results/predictions/road_graph_isd800_a3.csv
+python scripts/sim/score_runs.py results/runs/always_runs_p20_s1.csv     # or results/runs/*.csv
 ```
+These commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
+the stay in the next area).
+
 Input: the runner's log (`results/runs/<method>_<case>_p<prep>_s<switch>.csv`, not in git), one row per second of every
 trip and repeat. The switch time is read from the name (`_s<n>`), or `--switch`.
 
@@ -1002,3 +1005,5 @@ delay per area. Values are per run (one trip in one repeat):
 - Response time per second: AI time / (1 − load) + extra delay. The 95th percentile assumes random (exponential) answer
   times, one answer drawn per second; for one second it equals 3.0 × the average before the delay.
 - In the case "AI keeps running" the only interruption is the switch time.
+- `interruption_late_s` includes the preparation that starts only after a full server gets free. So it is not only the
+  prediction's fault: to see the part of the loads, compare with a run in which every server is free.

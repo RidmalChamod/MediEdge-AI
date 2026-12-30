@@ -16,7 +16,8 @@ the AI stays on a server far from the ambulance, it shows up in measure 2 (extra
 Interruption is split by its cause (review of #103):
 - switch: the switch time of a move (switch_s seconds from the switch);
 - full:   the server the AI should move to is full or down (case "AI stops"), or ready but cannot take the AI;
-- late:   the preparation was not ready in time (case "AI stops").
+- late:   the preparation was not ready in time (case "AI stops"). Also the preparation that starts only after a full
+          server gets free, so part of it comes from the loads, not from the prediction.
 In the main case ("AI keeps running") only the switch time remains.
 
 Response time per second (edge_servers.response_ms): AI time on a free server / (1 - load) + extra delay, where the
@@ -37,6 +38,7 @@ import numpy as np
 import pandas as pd
 
 from mediedge.config import REPO_ROOT
+from mediedge.edge_servers import response_ms
 
 CONFIG_FILE = REPO_ROOT / "configs" / "stay_scoring.json"
 MEASURES = ("interruption_s", "over_limit_s", "wasted", "moves")
@@ -124,11 +126,6 @@ def extra_areas(log: pd.DataFrame, areas: dict) -> np.ndarray:
         raise ValueError(f"no distance for the servers {e.args[0]}: other layout or edge map?") from None
 
 
-def mean_response_ms(ai_ms: float, load, rtt_ms) -> np.ndarray:
-    """Average response time (edge_servers.response_ms): ai_ms / (1 - load) + extra delay."""
-    return ai_ms / (1.0 - np.asarray(load, dtype=float)) + np.asarray(rtt_ms, dtype=float)
-
-
 def quantile_ms(ai_ms: float, load, rtt_ms, q: float = 0.95) -> float:
     """The q quantile of every answer over all the given seconds, one answer time drawn per second as in 0019: extra
     delay + a random (exponential) time with average ai_ms / (1 - load). The seconds are mixed with equal weight. For
@@ -185,7 +182,7 @@ def score(log: pd.DataFrame, areas: dict, switch_s: int, ai_ms, rtt_per_area_ms,
         for ai in ai_ms:
             for rtt in rtt_per_area_ms:
                 load, delay = d.load.to_numpy()[on], hops[idx][on] * rtt
-                ms = mean_response_ms(ai, load, delay)
+                ms = response_ms(ai, load, delay)
                 over = int((ms > limit_ms).sum())
                 rows.append({**base, "ai_ms": ai, "rtt_per_area_ms": rtt, "over_limit_s": over / n,
                              "over_limit_share": over / on.sum() if on.any() else np.nan,

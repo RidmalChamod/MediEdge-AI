@@ -99,8 +99,9 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 - Interruption is split into switch time, server full and preparation late (review of #103).
 - Checked against the runner's own totals ("always move", road graph, 20 s preparation, 1 s switch, 5 repeats): the
   same 2.22 s interruption, 1.14 wasted, 2.22 moves per trip, and 15 / 42 / 60 % over 100 ms for an 8 / 30 / 50 ms AI.
-- Case "AI stops": 18.2 s per trip = 2.2 switch + 7.6 server full + 8.5 preparation late. So about 40 % of it is the
-  load model, not the prediction.
+- Case "AI stops": 18.2 s per trip = 2.2 switch + 7.6 server full + 8.5 preparation late. About 13 of the
+  18.2 s (70 %) come from the load model: with every server free it is 5.3 s. "Late" includes the preparation that starts
+  only after a full server gets free (review of #119).
 - 95th percentile response time: 430 / 1,609 / 2,682 ms for an 8 / 30 / 50 ms AI (AI keeps running). The seconds near a full
   server (load up to 0.99) dominate it.
 

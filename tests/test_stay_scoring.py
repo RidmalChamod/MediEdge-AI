@@ -31,7 +31,7 @@ def trip(*parts, nxt=None):
     d["next_edge"] = d.next_edge.astype(object)
     for t, e in (nxt or {}).items():
         d.at[t, "next_edge"], d.at[t, "next_in_s"] = e, np.inf if e is None else 10.0
-    return d.assign(trip_id="x", cur_edge=cur, prob=1.0, stay_s=np.nan, after_edge=None)
+    return d.assign(trip_id="x", cur_edge=cur, prob=1.0, stay_s=np.nan, stay_open=False, after_edge=None)
 
 
 def servers(seconds, load=0.5, full=(), down=()):
@@ -122,9 +122,6 @@ class ResponseTime(unittest.TestCase):
         rng = np.random.default_rng(3)                  # check against drawn answer times
         draws = np.r_[rng.exponential(30 / 0.9, 200_000), rng.exponential(30 / 0.1, 200_000)]
         self.assertAlmostEqual(mixed / np.quantile(draws, 0.95), 1.0, places=2)
-
-    def test_mean_response_is_that_of_edge_servers(self):
-        self.assertAlmostEqual(float(ss.mean_response_ms(30, 0.5, 10)), float(es.response_ms(30, 0.5, 10)))
 
     def test_one_row_per_ai_speed_and_delay(self):
         log = play(trip(("A", 30), ("B", 20)), always_move, Rules(20), servers(50))
