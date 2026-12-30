@@ -91,6 +91,20 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-30 — Task 4: scoring with "stay" (`Dilumi26`, #105)
+- `src/mediedge/stay_scoring.py`, weights in `configs/stay_scoring.json`, `scripts/sim/score_runs.py`
+  ([data.md §14](../data.md#14-runner-logs-scored-with-stay)). Reads the runner's log and gives the four measures of 0019
+  separately: interruption, time over 100 ms, wasted preparations, moves; and the 95th percentile response time, for every
+  AI speed and delay per area. `cost()` is LinUCB's reward with the weights of 0019 (10 / 3 / 1 / 0.5; check 100 / 10 / 1 / 0.5).
+- Interruption is split into switch time, server full and preparation late (review of #103).
+- Checked against the runner's own totals ("always move", road graph, 20 s preparation, 1 s switch, 5 repeats): the
+  same 2.22 s interruption, 1.14 wasted, 2.22 moves per trip, and 15 / 42 / 60 % over 100 ms for an 8 / 30 / 50 ms AI.
+- Case "AI stops": 18.2 s per trip = 2.2 switch + 7.6 server full + 8.5 preparation late. About 13 of the
+  18.2 s (70 %) come from the load model: with every server free it is 5.3 s. "Late" includes the preparation that starts
+  only after a full server gets free (review of #119).
+- 95th percentile response time: 430 / 1,609 / 2,682 ms for an 8 / 30 / 50 ms AI (AI keeps running). The seconds near a full
+  server (load up to 0.99) dominate it.
+
 ### 2026-12-30 — Task 5: simple methods built, not scored yet (`RidmalChamod`, #106)
 - `src/mediedge/choosers.py`, values in `configs/choosers.json`: never move, skip short stays, B5 and B6. How they decide
   is in 0019. `options` (the three choices) and `DecideOnce` are also for LinUCB.

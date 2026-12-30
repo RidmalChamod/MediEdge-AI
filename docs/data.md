@@ -970,3 +970,40 @@ Counts (checked 2026-12-29; "between" = stays between two moves):
   from 0 (the script prints a note).
 - With a preparation time of 30 s, more than a third of the edge stays at 800 m are too short to prepare (v3 rule).
   Whether the AI should then stay on the old server is a Phase 4 question (#88).
+
+---
+
+## 14. Runner logs scored with "stay"
+Phase 4 task 4, #105; decision [0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4).
+Code: `src/mediedge/stay_scoring.py`, `scripts/sim/score_runs.py`; weights in `configs/stay_scoring.json`; AI speeds,
+delay per area and the 100 ms limit in `configs/edge_servers.json`.
+```
+python scripts/sim/run_trips.py --case runs --prep 20 --switch 1 --pred results/predictions/road_graph_isd800_a3.csv
+python scripts/sim/score_runs.py results/runs/always_runs_p20_s1.csv     # or results/runs/*.csv
+```
+These commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
+the stay in the next area).
+
+Input: the runner's log (`results/runs/<method>_<case>_p<prep>_s<switch>.csv`, not in git), one row per second of every
+trip and repeat. The switch time is read from the name (`_s<n>`), or `--switch`.
+
+Output: `results/scores/runs_<log name>.csv` (not in git), one row per group (`all`, `offpeak`, `peak`) × AI speed ×
+delay per area. Values are per run (one trip in one repeat):
+
+| Column | Meaning |
+|---|---|
+| `interruption_s` | 1. seconds the AI is not running |
+| `interruption_switch_s`, `_full_s`, `_late_s` | its cause: switch time; the server to move to is full or down (or ready but full); preparation not ready |
+| `over_limit_s`, `over_limit_share` | 2. seconds (share of the running time) with an average response time over 100 ms |
+| `wasted`, `preparations` | 3. preparations the AI did not move to (cancelled or open at the end), out of all |
+| `moves` | 4. changes of the AI's server |
+| `mean_ms`, `p95_ms` | average and 95th percentile response time over every answer while the AI runs |
+| `cost`, `cost_check` | the four measures weighted as LinUCB's reward (10 / 3 / 1 / 0.5) and the extra check (100 / 10 / 1 / 0.5) |
+
+- Staying is not a missed move: a move is a change of the AI's server. Staying far from the ambulance shows up in
+  `over_limit_s` (extra delay = server areas between them × delay per area).
+- Response time per second: AI time / (1 − load) + extra delay. The 95th percentile assumes random (exponential) answer
+  times, one answer drawn per second; for one second it equals 3.0 × the average before the delay.
+- In the case "AI keeps running" the only interruption is the switch time.
+- `interruption_late_s` includes the preparation that starts only after a full server gets free. So it is not only the
+  prediction's fault: to see the part of the loads, compare with a run in which every server is free.
