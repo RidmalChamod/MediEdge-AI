@@ -1,0 +1,9 @@
+{
+  "_note": "Values of the scoring with \"stay\" (src/mediedge/stay_scoring.py, Phase 4 task 4, #105; decision 0019). The AI speeds, the delay per area and the 100 ms limit come from configs/edge_servers.json. Keys starting with '_' are ignored.",
+  "_weights": "LinUCB's reward (0019): cost = weight x measure, per second of interruption and of time over the limit, per wasted preparation and per move. Fixed before any result.",
+  "weights": {"interruption_s": 10, "over_limit_s": 3, "wasted": 1, "moves": 0.5},
+  "_weights_check": "Extra check of the final comparison (0019).",
+  "weights_check": {"interruption_s": 100, "over_limit_s": 10, "wasted": 1, "moves": 0.5},
+  "_quantile": "The extra result: this quantile of the response time (0019: the 95th percentile).",
+  "quantile": 0.95
+}
