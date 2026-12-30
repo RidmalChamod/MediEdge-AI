@@ -4,7 +4,7 @@
   "prep_time_s": [5, 10, 20, 30],
   "_switch_s": "Seconds in which the AI does not run at every move, also when the new server was ready in time (0019).",
   "switch_s": [0, 1, 2],
-  "_cancel_after_s": "A preparation is cancelled after this many seconds in a row in which the choice is another one (0020).",
+  "_cancel_after_s": "A preparation is cancelled after this many seconds in a row in which the choice is another one (0020); at once when the ambulance is already in the area of the other server.",
   "cancel_after_s": 5,
   "_full_after_s": "A preparation is cancelled after this many seconds in a row in which its server is full (review of #98). A server that is down cancels it at once.",
   "full_after_s": 5,

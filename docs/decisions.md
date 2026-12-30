@@ -1313,7 +1313,8 @@ In this order, always reported separately:
 - If the supervisor does not accept "stay", that choice is switched off and the main case is discussed again.
 - Limits for the thesis: load, delay and response times are simulated, not measured in Colombo; the load source is about
   CPUs in China, not GPUs; memory is not modelled; the AI adds no load to the
-  server it moves to; the area is small, so the AI is never far from its server.
+  server it moves to; the area is small, so the AI is never far from its server; the test runner ignores site visits
+  under 10 s, which a live system cannot know in advance, so the results are slightly optimistic.
 - Answers 0013's open question 3 (moving because of edge load) for the team; the supervisor confirms.
 
 ---
@@ -1407,6 +1408,8 @@ rejected plans are counted. Phase 4 is reported with and without it.
 - At once when the target goes down.
 - After 5 s in a row in which the target is full. About half of the full moments in the simulated loads last only 1–3 s
   (RidmalChamod, review of #98).
+- At once when the ambulance is already in the area of the server that is now chosen and another one is being prepared:
+  waiting cannot help there (Dilumi26, review of #102).
 - After 5 s in a row in which the choice is "stay" or another server. **No prediction is not a changed choice:** the
   road graph often stops predicting a few seconds before the ambulance arrives, and counting that threw away ready
   preparations (3.54 instead of 2.94 s interruption per trip, B4, 20 s preparation,
@@ -1415,7 +1418,7 @@ rejected plans are counted. Phase 4 is reported with and without it.
 
 A cancelled preparation counts as wasted. The 5 s are the main value; at once (1 s), 3 and 10 s are extra
 checks, all reported. The best value depends on the predictor (Dilumi26, review of #102; interruption per trip, 20 s
-preparation): for B4 at once is better (2.43 against 2.94 s), for the HMM 5 s is better (2.94 against 3.47 s).
+preparation): for B4 at once is better (2.43 against 2.82 s), for the HMM 5 s is better (2.83 against 3.47 s).
 
 **Backup plan,** the first that is possible:
 1. The L4 plan, when the agents' plan is rejected or too late.

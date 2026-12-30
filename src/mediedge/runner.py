@@ -11,6 +11,7 @@ Rules:
   cancel_after_s seconds in a row in which the choice is another one (another server, or stay). No prediction is not
   another choice: the preparation is kept, and cancelled after HORIZON_S (60 s, as 0017). This matters: the road graph
   often stops predicting a few seconds before the ambulance arrives.
+- It is cancelled at once when the choice is another server and the ambulance is already in that server's area.
 - The AI switches when the chosen server is ready and the ambulance has left the area it was in when the preparation
   started (early_switch: as soon as it is ready). It never switches to a server that is not the choice of that second.
 - A move costs switch_s seconds in which the AI does not run.
@@ -19,7 +20,11 @@ Rules:
 - A server that is down or full is not started and not switched to.
 - Not in here: failures of the server the AI runs on, and waiting before a preparation starts (both Phase 5).
 
-The ambulance's server area is that of the answer key (site visits under 10 s are ignored, data.md section 9).
+needed_in_s (for the timing trigger, 0020): the predicted time to the next server, also when a free neighbour is chosen;
+0 when the ambulance is already in the area of the chosen server; empty without a predicted time.
+
+Limit: the ambulance's server area is that of the answer key, where site visits under 10 s are ignored (data.md section
+9). A live system cannot know yet that a visit will be short, so the results are slightly optimistic.
 
     from mediedge import runner
     log = runner.play(trip, runner.always_move, runner.Rules(prep_s=20, case="runs"), state)
@@ -169,7 +174,7 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
                 command, reason = "cancel", "target_down"
             elif full >= rules.full_after_s:
                 command, reason = "cancel", "target_full"
-            elif other >= rules.cancel_after_s:
+            elif other >= rules.cancel_after_s or (choice == cur and choice != prep):
                 command, reason = "cancel", "choice_changed"
             elif silent > HORIZON_S:
                 command, reason = "cancel", "not_predicted"
@@ -194,12 +199,15 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
         running = switching == 0
         if switching:
             switching -= 1
-        if rules.case == "stops" and choice is not None and choice != ai:
-            if choice == cur or (prep == choice and cur != home):
+        if rules.case == "stops" and target is not None and target != ai:
+            if target == cur or (prep == target and cur != home):
                 running = False                           # the ambulance has moved on, the new server is not ready
+        needed = np.nan
+        if target is not None:
+            needed = 0.0 if target == cur else nxt_in if np.isfinite(nxt_in) else np.nan
         prep_state = "none" if shown is None else "ready" if t >= ready_at else "preparing"
-        log.append((t, cur, "stay" if target is None else "move", target, nxt_in if target == nxt else np.nan, command,
-                    reason, shown, prep_state, ai, running, load.get(ai, 0.0)))
+        log.append((t, cur, "stay" if target is None else "move", target, needed, command, reason, shown,
+                    prep_state, ai, running, load.get(ai, 0.0)))
     out = pd.DataFrame(log, columns=["t_trip_s", "cur_edge", "action", "target_edge", "needed_in_s", "command", "reason",
                                      "prep_edge", "prep_state", "ai_edge", "running", "load"])
     out.insert(0, "trip_id", trip.trip_id.iat[0])
