@@ -92,6 +92,30 @@ def said(n, *spans, **extra):
     return p.assign(**extra)
 
 
+class NoQuickReturn(unittest.TestCase):
+    """B4b (decision 0018): drop a prediction of the edge server left at most w seconds ago."""
+
+    def test_last_left_uses_only_the_past(self):
+        left, since = bl.last_left(["E1", "E1", "E2", "E2", "E2", "E3"], [0, 1, 2, 3, 4, 5])
+        self.assertEqual(list(left), [None, None, "E1", "E1", "E1", "E2"])
+        self.assertEqual(list(since), [np.inf, np.inf, 0, 1, 2, 0])
+
+    def test_a_quick_bounce_counts_as_a_change(self):
+        left, _ = bl.last_left(["E1", "E2", "E1", "E1"], [0, 1, 2, 3])
+        self.assertEqual(list(left), [None, "E1", "E2", "E2"])
+
+    def test_filter_drops_only_the_edge_just_left(self):
+        left = np.array([None, "E1", "E1", "E1"], dtype=object)
+        since = np.array([np.inf, 0, 2, 12])
+        pred = np.array(["E1", "E1", "E3", "E1"], dtype=object)
+        self.assertEqual(list(bl.no_quick_return(pred, left, since, 10)), [True, False, True, True])
+        self.assertTrue(bl.no_quick_return(pred, left, since, 0).sum() == 4)   # w = 0: plain B4
+
+    def test_no_prediction_stays_no_prediction(self):
+        keep = bl.no_quick_return(np.array([None], dtype=object), np.array([None], dtype=object), [1.0], 10)
+        self.assertTrue(keep[0])
+
+
 class Preparations(unittest.TestCase):
     def run_case(self, truth, pred, edge_map=None, **kw):
         return preparations(prepare(pred, truth, edge_map), **kw)

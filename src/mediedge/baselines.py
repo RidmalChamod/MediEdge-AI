@@ -7,6 +7,8 @@ seconds, in the format of the scoring tool (docs/data.md §11). B4, the road gra
     B1  nearest_tower     the closest other tower site
     B2  strongest_signal  the other site with the strongest cell (beacon SINR)
     B3  a3_trend          the other site whose cell will pass the A3 margin first, if the signals keep their trend
+    B4b no_quick_return   a filter on B4 (decision 0018): drop a prediction of the edge server the ambulance left at
+                          most w seconds ago (scripts/sim/predict_b4b.py tunes w on the training seeds)
 
 "Other" = not the current serving site, which must come from the same handover source as the labels (data.md §11).
 
@@ -37,6 +39,8 @@ def load_config(path: Path | str = CONFIG_FILE) -> dict:
     cfg = {k: v for k, v in raw.items() if not k.startswith("_")}
     if not cfg.get("trend_windows_s") or min(cfg["trend_windows_s"]) < MIN_POINTS - 1:
         raise ValueError(f"{path}: trend_windows_s needs values of at least {MIN_POINTS - 1} s")
+    if not cfg.get("no_return_windows_s") or min(cfg["no_return_windows_s"]) < 0:
+        raise ValueError(f"{path}: no_return_windows_s needs values of 0 s or more")
     return cfg
 
 
@@ -112,3 +116,30 @@ def a3_trend(sinr: np.ndarray, cell_sites: np.ndarray, serving: np.ndarray, marg
     t[t > max_s] = np.nan
     site, in_s = _best(t, cell_sites, cell_sites[serving])
     return _result(site, in_s)
+
+
+def last_left(cur_edge, t) -> tuple[np.ndarray, np.ndarray]:
+    """B4b. One trip, rows = seconds in time order, cur_edge = the edge server of the serving site at that second (as
+    the handover source sees it live, short visits included). Per second: the edge server left at the latest edge
+    change and the seconds since that change; None and inf before the first change. Uses only the past."""
+    cur_edge = np.asarray(cur_edge, dtype=object)
+    t = np.asarray(t, dtype=float)
+    left = np.full(len(t), None, dtype=object)
+    since = np.full(len(t), np.inf)
+    prev, change_t = None, None
+    for i in range(len(t)):
+        if i and cur_edge[i] != cur_edge[i - 1]:
+            prev, change_t = cur_edge[i - 1], t[i]
+        if change_t is not None:
+            left[i], since[i] = prev, t[i] - change_t
+    return left, since
+
+
+def no_quick_return(pred_edge, left, since, window_s: float) -> np.ndarray:
+    """B4b. True where a prediction is kept: False where it names the edge server left at most window_s ago.
+    window_s = 0 keeps everything (plain B4)."""
+    if window_s <= 0:
+        return np.ones(len(pred_edge), dtype=bool)
+    pred_edge = np.asarray(pred_edge, dtype=object)
+    back = (pred_edge == np.asarray(left, dtype=object)) & (np.asarray(since) <= window_s)
+    return ~(back & pd.notna(pred_edge))

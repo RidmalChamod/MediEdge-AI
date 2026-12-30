@@ -781,7 +781,7 @@ in [0018](decisions.md#0018--hmm-design-choices-for-the-next-site-predictor). Th
 scoring looks up its edge server in `--edge-map`, as for the baselines (LinUCB chooses the edge server in Phase 4).
 ```
 python scripts/sim/predict_hmm.py                        # 1732 m, a few minutes
-python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800     # 800 m, about 10 min
+python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800 --holdout-speeds     # 800 m, about 10 min
 python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/hmm_isd800_a3.csv results/predictions/hmm_no_road_isd800_a3.csv results/predictions/hmm_wrong_road_isd800_a3.csv results/predictions/road_next_isd800_a3.csv results/predictions/road_next_wrong_road_isd800_a3.csv
 ```
 One run writes five prediction files (`results/predictions/<name><tag>_a3.csv`, not in git), all on held-out seeds:
@@ -798,6 +798,22 @@ site is the real next site (also printed).
 
 - Tuning: beta × road_ratio from the config, by the f1 of the 0017 preparations on the training seeds of each fold.
   The best values are printed per held-out seed; a value at the edge of the candidates means the list should grow.
+- `--holdout-speeds`: learn the road speeds on the training seeds of each fold too (as `predict_road_graph.py`). Without
+  it the HMM reads `data/processed/road_speeds.csv` (1732 m trips). Use it for every layout; EXP-007 found no difference.
+
+### B4b: road graph with "no quick return"
+Task 5b, #79; decision [0018](decisions.md#0018--hmm-design-choices-for-the-next-site-predictor). Code:
+`src/mediedge/baselines.py` (`last_left`, `no_quick_return`), `scripts/sim/predict_b4b.py`; window candidates in
+`configs/baselines.json` (`no_return_windows_s`). B4b drops B4's prediction of the edge server the ambulance left at most
+w s ago (from the live A3 serving site, short visits included); w is picked per held-out seed by the f1 of 0017 on the
+other seeds. Results: [EXP-007](experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts).
+```
+python scripts/sim/predict_b4b.py                                                      # 1732 m, from road_graph_a3.csv
+python scripts/sim/predict_b4b.py --pred results/predictions/road_next_wrong_road_a3.csv --out b4b_wrong_road_a3.csv   # wrong-route check
+python scripts/sim/predict_b4b.py --tag _isd800 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv
+```
+Output: `results/predictions/b4b<tag>_a3.csv` (not in git), the scoring tool's columns plus `test_seed` and
+`no_return_s` (the window used). Add it to the table with `score_baselines.py --pred`.
 - `wrong_road_share` and `wrong_road_seed` are test values of check 2, not model values.
 - `top_sites` (0 = all sites): signals of only the strongest other sites; 5 was tested (0018).
 
@@ -887,7 +903,8 @@ python scripts/sim/make_coverage.py --traces data/processed/traces_isd800 --a3 d
 python scripts/sim/predict_baselines.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800
 python scripts/sim/predict_road_graph.py --source a3 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --holdout-speeds --out results/predictions/road_graph_isd800_a3.csv
 python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv
-python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800     # HMM (section 11), then score_baselines.py with --pred
+python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --tag _isd800 --holdout-speeds     # HMM (section 11)
+python scripts/sim/predict_b4b.py --tag _isd800 --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv     # B4b (section 11), then score_baselines.py with --pred
 ```
 
 - **Before step 2:** a new layout also needs its own config in `sim/omnetpp/colombo/omnetpp.ini` (like `Isd800`), named

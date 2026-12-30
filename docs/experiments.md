@@ -19,6 +19,7 @@ Starts being used from the phases that produce results.
 | [EXP-004](#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network) | Task 4 traces: 180 ambulance trips on the Paper1732 network | 1 | 2026-12-20 | 36,726 trace rows; 667 handovers, 402 site changes (1.07 real ones per trip), 51 % ping-pong; 99.84 % packets |
 | [EXP-005](#exp-005--task-5-road-graph-route-eta-and-next-tower) | Task 5 road graph: route, ETA and next tower | 1 | 2026-12-20 | Route right on 180/180 trips; ETA error 5.6 s median (limits: 28 s); next site change seen 94 % within 60 s, right site 96 %, ±2.1 s |
 | [EXP-006](#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values) | A3 handovers vs Simu5G's, for several A3 values | 2 | 2026-12-26 | Provisional. A3 ≥ 2 dB: no ping-pong (402 → 178–186 site changes), same ~1 real move per trip, about 2 s later per dB; peak ≈ off-peak |
+| [EXP-007](#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts) | HMM vs baselines B0–B4b, held-out seeds, both layouts | 3 | 2026-12-30 | Provisional. HMM about equal to B4b at 800 m (4.4 vs 5.0 % wasted), B4b slightly better at 1732 m; with a wrong route the HMM wastes 22 % instead of 48 % (road graph) |
 | [EXP-008](#exp-008--800-m-layout-one-trip-test) | 800 m layout: one-trip test | 1 | 2026-12-28 | Signal, loss and delay as at 1732 m; 8 site changes and 3 migrations instead of 1 site change; no ping-pong with A3 (one route only) |
 | [EXP-009](#exp-009--simple-baselines-b0b4-on-the-a3-labels) | Simple baselines B0–B4 on the A3 labels | 2, 3 | 2026-12-28 | Provisional. Road graph (B4) is the one to beat: no migration missed, close to perfect on interruption, but 36 % of its preparations wasted, mostly by predictions of 5 s or less |
 | [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check) | 800 m traces: 180 trips and the A3 check | 1, 2 | 2026-12-29 | 180 trips complete, 99.8 % packets; A3 3 dB / 0 s: 3.6 % ping-pong (limit 5 %), 563 real moves, 441 migrations (2.5 per trip); 800 m and 3 dB / 0 s confirmed |
@@ -705,6 +706,147 @@ Two simple filters on B4, to see how much this matters (**values chosen on the s
    value tuned on the training seeds).
 4. **Limits:** synthetic layout, all ambulances follow the shortest route the road graph also uses, preparation times
    are test values (0007).
+
+---
+
+## EXP-007 — HMM vs baselines B0–B4b, held-out seeds, both layouts
+
+| | |
+|---|---|
+| **Date** | 2026-12-30 |
+| **Who** | Dilumi26 (code and analysis by Claude Code on request) |
+| **Phase** | 3 (task 5b, #79, and task 6, #80) |
+| **Git commit** | branch `exp/79-exp007` on `80fa72e` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0018 |
+
+**Provisional:** 180 trips per layout, a synthetic layout, preparation times are test values and the switch time is 0
+([0007](decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed)). Re-run when the trip count and these values are final.
+
+### Question
+Does the HMM predict the next site and the next edge server better than the simple methods (B0–B3), the road graph (B4)
+and the road graph with "no quick return" (B4b, [0018](decisions.md#0018--hmm-design-choices-for-the-next-site-predictor))?
+How often does it give false alarms, and what does it add when the road graph is wrong?
+
+### Setup
+- Answer key, metrics and preparation rule of [0015](decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)
+  and [0017](decisions.md#0017--metrics-and-baselines-for-the-decision-layer): A3 3 dB / 0 s; real moves only (visits under
+  10 s ignored); a migration is a change of edge server; prepare at probability ≥ 0.6 within 60 s.
+- **800 m:** 38 sites, 11 edge servers, 180 trips (seeds 1–3 off-peak, 4–6 peak), 441 migrations (179 to the hospital's
+  `E-H`). **1732 m:** 7 sites, one edge server each, 180 trips (seeds 1–3), 178 migrations.
+- **Whole seeds held out** (6 folds at 800 m, 3 at 1732 m). Everything learned is learned on the other seeds: road → site
+  map, road speeds (new: `--holdout-speeds` for B4 and the HMM), transitions, HMM beta and road_ratio, B3's window, B4b's
+  window.
+- **B4b** (new, `scripts/sim/predict_b4b.py`): B4, minus predictions of the edge server the ambulance left at most w s
+  ago (live A3 serving site). w from `configs/baselines.json` by f1 on the training seeds: **10 s** on five 800 m folds,
+  7 s on one; 7 s on all 1732 m folds.
+- Checks: HMM without the road graph; road graph given a wrong next site on 30 % of the stays (HMM, road graph alone and
+  B4b on the same wrong routes); calibration.
+- Commands: [data.md §11](data.md#hmm-next-site-predictor) and [§12](data.md#12-rebuild-everything-for-another-tower-layout).
+  Raw results (not in git): `results/predictions/`, `results/scores/baselines<tag>_a3*.csv`, `results/scores/stay_forecast_isd800.csv`.
+
+### Results
+**Metrics of 0017**, all trips (interruption = seconds per trip, for two test preparation times):
+
+| 800 m | Preparations | Wasted | Missed | Lead (median) | 10 s | 20 s |
+|---|---|---|---|---|---|---|
+| B0 A3 only | 0 | – | 100 % | 0 s | 24.50 | 49.00 |
+| B1 nearest tower | 1,088 | 59.5 % | 0 % | 22 s | 2.46 | 12.29 |
+| B2 strongest signal | 1,107 | 60.2 % | 0 % | 19 s | 2.08 | 11.35 |
+| B3 A3 trend | 619 | 29.7 % | 1.4 % | 12 s | 4.35 | 18.57 |
+| B4 road graph | 650 | 32.9 % | 1.1 % | 51 s | 0.58 | 2.19 |
+| **B4b** road graph + no quick return | 459 | 5.0 % | 1.1 % | 51 s | 0.93 | 2.98 |
+| **HMM** | 451 | **4.4 %** | 2.3 % | 52 s | 0.76 | 2.61 |
+| Perfect | 441 | 0 % | 0 % | 58 s | 0.14 | 1.26 |
+
+| 1732 m | Preparations | Wasted | Missed | Lead (median) | 10 s | 20 s |
+|---|---|---|---|---|---|---|
+| B0 A3 only | 0 | – | 100 % | 0 s | 9.89 | 19.78 |
+| B1 nearest tower | 780 | 77.2 % | 0 % | 61 s | 0.02 | 0.94 |
+| B2 strongest signal | 691 | 74.2 % | 0 % | 34.5 s | 0.02 | 0.78 |
+| B3 A3 trend | 246 | 31.7 % | 5.6 % | 31 s | 0.70 | 2.76 |
+| B4 road graph | 278 | 36.0 % | 0 % | 57 s | 0.02 | 0.30 |
+| **B4b** | 196 | **9.2 %** | 0 % | 57 s | 0.02 | 0.37 |
+| **HMM** | 204 | 13.7 % | 1.1 % | 58 s | 0.18 | 0.83 |
+| Perfect | 178 | 0 % | 0 % | 60 s | 0.02 | 0.30 |
+
+**HMM vs B4b**, paired bootstrap over trips (5,000 draws), HMM minus B4b per trip:
+
+| | Interruption (20 s) | Wasted preparations | Verdict |
+|---|---|---|---|
+| 800 m | −0.38 s (95 %: −0.83 to +0.06) | −0.017 (−0.056 to +0.017) | about equal |
+| 1732 m | +0.46 s (+0.13 to +0.87) | +0.056 (+0.011 to +0.100) | B4b better |
+
+**Scoring tool** (next edge server / next site; at 1732 m both are the same):
+
+| | Seen | Right | Time error (median) | False alarms | Missed |
+|---|---|---|---|---|---|
+| 800 m B3 | 39.7 / 46.0 % | 70.2 / 64.6 % | 5.4 / 6.4 s | 1.5 / 2.0 % | 2.0 / 4.4 % |
+| 800 m B4 | 90.7 / 97.3 % | 97.5 / 90.2 % | 3.2 / 3.4 s | 5.8 / 6.1 % | 1.1 / 3.2 % |
+| 800 m B4b | 86.8 / 93.2 % | 98.3 / 90.8 % | 3.2 / 3.4 s | 1.4 / 1.1 % | 1.1 / 5.7 % |
+| 800 m HMM | 90.0 / 95.4 % | 98.1 / 91.2 % | 3.2 / 3.3 s | 5.8 / 5.9 % | 2.5 / 5.0 % |
+| 1732 m B4 | 96.3 % | 98.3 % | 3.3 s | 3.2 % | 0 % |
+| 1732 m B4b | 95.7 % | 98.5 % | 3.3 s | 2.2 % | 0 % |
+| 1732 m HMM | 94.4 % | 98.2 % | 3.2 s | 2.6 % | 1.1 % |
+
+**Peak / off-peak and the hospital (800 m):**
+
+| | Off-peak: wasted, missed, 20 s | Peak: wasted, missed, 20 s | To `E-H`: wasted, missed |
+|---|---|---|---|
+| B4 | 33.9 %, 0 %, 1.52 | 32.0 %, 2.2 %, 2.87 | 0 %, 0 % |
+| B4b | 4.6 %, 0 %, 2.11 | 5.4 %, 2.2 %, 3.86 | 0 %, 0 % |
+| HMM | 3.7 %, 1.4 %, 1.91 | 5.1 %, 3.0 %, 3.30 | 0.6 %, 1.7 % (3 of 179) |
+
+Peak is harder for every method. All methods but B0 prepare almost every move to the hospital.
+
+**PREPARE / STANDBY tiers of the HMM** (per second; tier from the probability of the predicted site only):
+
+| | 800 m | 1732 m |
+|---|---|---|
+| PREPARE (prob ≥ 0.6) | 29,765 s (79.1 %) | 20,606 s (56.1 %) |
+| – with a time ≤ 60 s: next site right / real move within 60 s | 23,543 s: 90.2 % / 96.0 % | 9,283 s: 97.3 % / 92.6 % |
+| – with a time > 60 s: real move within 60 s | 4,710 s: 16.2 % | 5,926 s: 7.0 % |
+| – **without a time**: next site right / real move within 60 s | 1,512 s: 55.1 % / 11.3 % | 5,397 s: 95.1 % / 1.2 % |
+| STANDBY (0.2–0.6): real move within 60 s | 4,900 s (13.0 %): 12.4 % | 12,014 s (32.7 %): 1.6 % |
+| monitor (< 0.2) | 2,982 s (7.9 %) | 4,106 s (11.2 %) |
+| Preparations (0017) / wasted | 451 / 20 | 204 / 28 |
+
+False alarms of PREPARE when it says "within 60 s": 4.0 % (800 m) and 7.4 % (1732 m) of those seconds. PREPARE
+without a time is mostly not a near move (11.3 % / 1.2 %).
+
+**Checks: what the HMM adds beyond the road graph** (0017, all trips):
+
+| | 800 m: wasted, missed, 20 s | 1732 m: wasted, missed, 20 s |
+|---|---|---|
+| HMM | 4.4 %, 2.3 %, 2.61 | 13.7 %, 1.1 %, 0.83 |
+| HMM without road graph | 8.0 %, 6.3 %, 18.16 | 7.7 %, 12.9 %, 4.13 |
+| Wrong route: HMM | **21.9 %**, 16.6 %, **10.18** | **34.4 %**, 20.8 %, **4.83** |
+| Wrong route: road graph alone | 48.3 %, 22.4 %, 12.26 | 51.5 %, 28.1 %, 5.74 |
+| Wrong route: B4b | 36.0 %, 24.5 %, 13.85 | 39.9 %, 28.1 %, 5.78 |
+
+- **Calibration (800 m):** probability 0.8–1.0: mean 0.96, right 0.89; 0.6–0.8: 0.70 vs 0.65. Below 0.6 the HMM is
+  too unsure (0.2–0.4: says 0.34, right 0.60). At 1732 m the low bins have few seconds. File: `results/hmm<tag>_calibration.csv`.
+- **Road speeds held out:** the HMM at 800 m before (speeds of all 1732 m trips) 450 / 4.4 % / 97.5 % / 2.66 s, now 451 /
+  4.4 % / 97.7 % / 2.61 s; B4 unchanged (650, 32.9 %). The speeds do not change the results.
+- **Stay forecast (800 m, Phase 4 columns, [data.md §13](data.md#13-coverage-stays-per-site-and-edge-server)):** next edge server right 93.1 % (road graph 96.2 %);
+  stay error median 5.3 s, 90 % within 19.7 s, 70 % within 10 s; server after that right 96.2 %.
+
+### Conclusion
+1. **The road graph does most of the work.** Without it the HMM warns too late (lead 11 s at 800 m, 18 s interruption at
+   20 s preparation). B1–B3 are far behind on both layouts.
+2. **On normal trips the HMM is not better than B4b.** At 800 m the two are about equal (both intervals include 0); at
+   1732 m B4b is slightly but clearly better. Both cut B4's waste (33 % → about 5 % at 800 m) for 0.4–0.8 s more
+   interruption per trip.
+3. **The HMM's value is when the route is wrong, and its probability.** With a wrong next site on 30 % of the stays it
+   wastes 21.9 % instead of 48.3 % (road graph) or 36.0 % (B4b) and loses less time. It also gives a probability the agents
+   can use; B4b gives none. This supports keeping the HMM as the Network Agent's tool (0018), with B4b as the baseline to
+   report next to it.
+4. **PREPARE needs a time as well as a probability.** PREPARE seconds without a time, or with a time over 60 s, are rarely
+   followed by a move within 60 s. Phase 5 (0020) should trigger on "prob ≥ 0.6 **and** time ≤ 60 s" and treat the rest
+   as STANDBY.
+5. **Peak traffic is harder** (HMM missed 3.0 % vs 1.4 %), and at 800 m the HMM's misses are a little higher than B4's.
+6. **Limits:** synthetic layout; every ambulance drives the shortest route, which is the route the road graph assumes
+   (so the wrong-route check is made up); 180 trips; preparation times are test values and the switch time is 0. Re-run
+   with more trips and the final values before using these numbers in the thesis.
 
 ---
 
