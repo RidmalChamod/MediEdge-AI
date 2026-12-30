@@ -101,7 +101,7 @@ flowchart LR
 | 2 | Handover model (A3) | 🟡 In progress (started 2026-12-22, in parallel; results provisional until 0013) |
 | 3 | HMM build + validate | 🟡 In progress (HMM done, 0018; stay times and full comparison left) |
 | 4 | LinUCB edge scorer | 🟡 In progress (started 2026-12-29; plan agreed, supervisor to confirm 0019) |
-| 5 | L4 decision engine | ⚪ Not started |
+| 5 | L4 decision engine | 🟡 In progress (plan proposed 2026-12-30, #89) |
 | 6 | LLM agents (LoRA) | ⚪ Not started |
 | 7 | Full evaluation | ⚪ Not started |
 | 8 | Conference paper draft | ⚪ Not started |

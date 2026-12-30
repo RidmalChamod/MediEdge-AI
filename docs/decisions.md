@@ -28,6 +28,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0017](#0017--metrics-and-baselines-for-the-decision-layer) | Metrics and baselines for the decision layer | Accepted | 2026-12-28 |
 | [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
 | [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Proposed (team agreed; supervisor pending) | 2026-12-29 |
+| [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Proposed | 2026-12-30 |
 
 ---
 
@@ -1310,6 +1311,111 @@ In this order, always reported separately:
 - Limits for the thesis: load, delay and response times are simulated, not measured in Colombo; the load source is about
   CPUs in China, not GPUs; memory is not modelled; the area is small, so the AI is never far from its server.
 - Answers 0013's open question 3 (moving because of edge load) for the team; the supervisor confirms.
+
+---
+
+## 0020 — Phase 5: timing, safety check and backup plan for a preparation
+
+- **Status:** Proposed (waiting for RidmalChamod and Dilumi26)
+- **Date:** 2026-12-30
+- **Decided by:** proposed by samadhiniperera (Phase 5 owner) in
+  [#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89); check and draft by Claude Code on request
+
+### Context
+Phase 4 chooses the edge server. Phase 5 must get the AI ready there in time, move it safely, and react when something
+fails. v3 gives a trigger (95 % sure, 5 s margin), a validator and three smaller AI models, but it was written before we
+had predictions to test and before [0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) made the medical AI a
+third-party service.
+
+v3 starts when P(ready in time) ≥ 95 %. Taken literally, that is already true when the ambulance is far away, so it would
+always start at once. We read it as: **wait, but start before the chance of being ready falls below 95 %**.
+
+### Options considered
+| # | Question | Options | Proposed |
+|---|---|---|---|
+| 1 | When to start | at once / wait with v3's 5 s margin / wait with a measured margin | **Wait, with a 10 s margin** (check below) |
+| 2 | Preparation times | one total time / a time for each step | **Total time** of 5, 10, 20 and 30 s (0017), always the same or with a spread of 20 %. Times per step after the Docker test |
+| 3 | Patient history | copy once / copy, then send the changes / run both servers all the time | **Copy, then send the changes** |
+| 4 | Plan is late | reject it / accept it and mark it late | **Accept:** in the main case of 0019 the AI keeps running on the old server |
+| 5 | Choice changes during a preparation | cancel at once / after some seconds / never | **After 5 s:** short prediction changes are common (EXP-011) |
+| 6 | Smaller AI model | use v3's three smaller models / do not | **Do not:** we cannot change a third-party AI |
+
+### Check: when to start
+180 trips at 800 m, 441 migrations, HMM on held-out seeds, preparation rule of 0017, case "the AI stops". When the right
+server is predicted within 60 s, the ambulance arrives **at most 8 s earlier than predicted in 95 % of the seconds** (7.9–8.0 s,
+learned without each seed). A 5 s margin does not cover that; 10 s does.
+
+Late = prepared, but not ready in time. Interruption and idle time (new server ready, not needed yet) in seconds per trip:
+
+| Preparation time | Rule | Late | Interruption | Idle |
+|---|---|---|---|---|
+| 10 s | start at once | 1.6 % | 0.80 | 86.8 |
+| | wait, 5 s margin | 13.6 % | 1.77 | 12.9 |
+| | **wait, 10 s margin** | 1.8 % | 0.82 | 23.2 |
+| 20 s | start at once | 7.7 % | 2.66 | 64.2 |
+| | wait, 5 s margin | 30.2 % | 3.93 | 11.8 |
+| | **wait, 10 s margin** | 7.9 % | 2.66 | 20.3 |
+| 30 s | start at once | 16.1 % | 6.15 | 43.2 |
+| | wait, 5 s margin | 36.7 % | 7.52 | 10.1 |
+| | **wait, 10 s margin** | 16.3 % | 6.18 | 16.5 |
+
+- Waiting does **not** reduce wasted preparations (3.8–4.5 % in every case). Its gain is less reserved server time.
+- At 20 and 30 s the late moves come from short warnings, not from the margin: a larger margin does not help.
+- Command: `python scripts/sim/check_trigger_timing.py --tag _isd800 --edge-map data/processed/edge_groups_isd800.csv`,
+  after `predict_hmm.py` ([data.md §12](data.md#12-rebuild-everything-for-another-tower-layout)).
+
+### Decision (proposed)
+**Timing.** Start when the predicted time to the move ≤ preparation time + 10 s; at once if less time is left. If the
+preparation time varies, use the time it stays under in 95 % of cases. The prediction needs a probability of 0.60 or more
+(0017).
+
+**Steps.** Pull → load → start the GPU → warm up → copy the patient history → ready (v3 and 0007). A failed preparation is
+started again once if there is still time, else the backup plan is used.
+
+**Patient history.** The old server stays in charge until the switch.
+1. Copy the whole history when the new AI is warm.
+2. Send every change after that, each with a number.
+3. Switch only if the last number and a checksum are the same on both servers.
+4. If they differ, copy again; the AI stays on the old server.
+
+The first copy is part of the preparation time, the last check part of the switch time.
+
+**Safety check.** Reject a plan, from the agents or from L4, when:
+- the target server is unknown, down or full (load 99 %, 0019);
+- the target does not have enough GPU memory (once measured, 0007);
+- the expected response time is over 100 ms on the target but not on the current server;
+- another preparation is still running (cancel it first).
+
+**Cancel.**
+- At once when the target goes down or becomes full.
+- After 5 s in a row in which the choice is "stay" or another server.
+- 60 s after the last second it was predicted (0017).
+
+A cancelled preparation counts as wasted.
+
+**Backup plan,** the first that is possible:
+1. The L4 plan, when the agents' plan is rejected or too late.
+2. Stay on the current server.
+3. If the current server is down: the server being prepared, as soon as it is ready.
+4. The neighbour with the lowest load that is not down or full; prepare it from the start.
+
+Until 3 or 4 is ready the AI is not running, and this counts as interruption. v3's small model in the ambulance is not
+used (choice 6). Failures are test cases: one server fails at a random second of the trip, chosen with a fixed seed, once
+for the target and once for the current server.
+
+**Smaller AI model.** Not used. This answers architecture open question 7.
+
+**Shared data.** The four commands of [phase-4.md](phases/phase-4.md#shared-data-format) are enough; add a `reason` column to
+the Action table.
+
+### Consequences
+- The engine is scored with the four measures of 0019; the idle time is an extra result.
+- If the supervisor prefers the case "the AI stops", choice 4 is discussed again; the timing check already uses that case.
+- The medical AI must be able to save and load its patient history. This is an assumption about the third party.
+- Without a small model in the ambulance, a sudden failure of the current server always causes an interruption.
+- When accepted, `architecture.md` is updated (open question 7).
+- Limits: the margin was compared on the same 180 trips; every simulated ambulance follows the expected route; the preparation
+  times, the 20 % spread and the failures are test values.
 
 ---
 
