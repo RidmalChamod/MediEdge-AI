@@ -7,7 +7,7 @@ Values: configs/trigger.json.
 The time is `needed_in_s` of the Choice table (phase-4.md), not the time to the next tower site:
 - the next server: predicted seconds until the ambulance enters its area;
 - a free neighbour, which the ambulance may never enter: predicted seconds until it leaves its current area;
-- the ambulance is already in the area of the chosen server (a missed move): 0. Start at once, whatever the probability.
+- any server chosen for a move that has already happened (a missed move): 0. Start at once, whatever the probability.
 
 The trigger only looks at one second. It does not know which server was chosen or what is already being prepared: the
 preparation steps and the safety check (tasks 3 and 5) do that.
