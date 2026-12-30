@@ -58,7 +58,7 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 | Prediction | Phase 3 → 4, 5 | as [data.md §11](../data.md#11-next-site-predictions-and-scores), plus `pred_edge_prob` (HMM site probabilities summed for the most likely **other** server; the share on the current server is `pred_same_edge_prob`; `prob` stays for the site; [data.md §11](../data.md#phase-4-columns-next-edge-server-and-the-stay-there-77-88)), `stay_s` (expected stay in the next area), `after_edge` (the area after that) |
 | Server state | Phase 4 → 4, 5 | `repeat`, `edge_id`, `load` (0–1), `up`, `free_gpu_gb` (empty until task 8) |
 | Server delay (one fixed table) | Phase 4 → 4, 5 | `from_edge`, `to_edge`, `rtt_ms` |
-| Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` |
+| Choice | Phase 4 → 5 | `action` (stay / move), `target_edge`, `needed_in_s` (meaning: [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation)) |
 | Action | Phase 5 → 4, scoring | `command` (wait / start / cancel / switch), `prep_edge`, `prep_state` (none / preparing / ready / failed), `ai_edge`, `fallback`, `reason` (short text, e.g. `target_down`) |
 
 - `cur_edge` (the ambulance's server area) and `ai_edge` (where the AI runs) can be different.
@@ -90,6 +90,18 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2026-12-30 — Test runner: four changes after the reviews of #101 and #102 (`RidmalChamod`)
+- `needed_in_s` as in 0020: 0 when the ambulance is already in the chosen server's area, the time to the next server for a
+  free neighbour. Before, it was empty there, and the Phase 5 trigger would never have started 350 of 3,025
+  preparations ("always move" with loads, 20 s preparation, 1 s switch).
+- A preparation is cancelled at once when the ambulance is already in the area of another chosen server. Check against
+  EXP-011 again (B4, 5 / 10 / 20 / 30 s): 0.29 / 0.69 / 2.82 / 7.28 s per trip (was 0.41 / 0.81 / 2.94 / 7.39). HMM:
+  0.36 / 0.87 / 2.83 / 6.48 s.
+- Fixed, case "AI stops": the AI was counted as running while the server of the new area was full or down. "Always move"
+  with loads (20 s, 1 s switch): 18.2 s interruption per trip instead of 11.2. The main case hardly changes (2.22 s, was
+  2.21; time over 100 ms the same).
+- Limit added to 0019: the runner ignores site visits under 10 s, which a live system cannot know in advance.
 
 ### 2026-12-30 — Task 3: test runner (`RidmalChamod`, #95)
 - `src/mediedge/runner.py`, values in `configs/runner.json`, `scripts/sim/run_trips.py`. Plays a trip second by second with

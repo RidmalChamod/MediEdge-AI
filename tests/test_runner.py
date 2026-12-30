@@ -82,6 +82,19 @@ class Move(unittest.TestCase):
         self.assertEqual((at(log, "switch"), set(log.ai_edge[30:])), ([30], {"C"}))
 
 
+class NeededIn(unittest.TestCase):
+    def test_next_server_and_missed_move(self):
+        log = play(trip(("A", 30), ("B", 30), nxt={t: None for t in range(10, 30)}), always_move, Rules(40))
+        self.assertEqual((log.needed_in_s[0], log.needed_in_s[9]), (30, 21))
+        self.assertTrue(log.needed_in_s[10:30].isna().all())          # nothing chosen
+        self.assertEqual(set(log.needed_in_s[30:40]), {0})            # already in B, the AI is still on A
+
+    def test_a_neighbour_is_needed_when_the_ambulance_leaves(self):
+        log = play(trip(("A", 30), ("B", 20), nxt={5: None}), lambda s: "C", Rules(10))
+        self.assertEqual((log.needed_in_s[0], log.needed_in_s[29]), (30, 1))
+        self.assertTrue(np.isnan(log.needed_in_s[5]))                 # no predicted time
+
+
 class Cancel(unittest.TestCase):
     def test_another_choice_cancels_after_5_seconds(self):
         log = play(trip(("A", 60), ("B", 20), nxt={t: "C" for t in range(10)}), always_move, Rules(20))
@@ -91,6 +104,12 @@ class Cancel(unittest.TestCase):
     def test_a_short_change_is_ignored(self):
         log = play(trip(("A", 60), ("B", 20), nxt={t: "C" for t in range(10, 14)}), always_move, Rules(20))
         self.assertEqual((at(log, "start"), at(log, "cancel")), ([0], []))
+
+    def test_cancels_at_once_when_the_ambulance_is_already_in_another_area(self):
+        # C is predicted all the time, but the ambulance enters B
+        log = play(trip(("A", 30), ("B", 40), nxt={t: "C" for t in range(30)}), always_move, Rules(10))
+        self.assertEqual((at(log, "cancel"), at(log, "start"), at(log, "switch")), ([30], [0, 31], [41]))
+        self.assertEqual(log.reason[30], "choice_changed")
 
     def test_no_prediction_keeps_the_preparation(self):
         # the prediction is gone for the last 8 s before the ambulance arrives
@@ -123,6 +142,13 @@ class Servers(unittest.TestCase):
     def test_down_cancels_at_once(self):
         log = play(self.T, always_move, Rules(20), servers(60, down={("B", t) for t in range(10, 60)}))
         self.assertEqual((at(log, "cancel"), log.reason[10], set(log.ai_edge)), ([10], "target_down", {"A"}))
+
+    def test_stops_while_the_server_of_the_area_is_full_or_down(self):
+        for bad in ({"full": {("B", t) for t in range(60)}}, {"down": {("B", t) for t in range(60)}}):
+            log = play(self.T, always_move, Rules(20, case="stops"), servers(60, **bad))
+            self.assertEqual((totals(log)["interruption_s"], at(log, "start")), (20, []))
+            log = play(self.T, always_move, Rules(20, case="runs"), servers(60, **bad))
+            self.assertEqual(totals(log)["interruption_s"], 0)
 
     def test_the_load_is_that_of_the_server_the_ai_runs_on(self):
         s = servers(60)
