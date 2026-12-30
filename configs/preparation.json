@@ -1,0 +1,11 @@
+{
+  "_note": "Values of one preparation (src/mediedge/preparation.py, Phase 5 task 3, #112). Test values of decision 0020, not measured (Docker test: 0007). The average times are prep_time_s in configs/runner.json, their spread is prep_spread in configs/trigger.json. Keys starting with '_' are ignored.",
+  "_seed": "First number of every random seed. The same seed, trip, repeat, server and try always give the same preparation.",
+  "seed": 2026,
+  "_fail_share": "Share of the preparations that fail by themselves at a random moment (not because the server goes down). 0 = never; nothing measured yet.",
+  "fail_share": 0.0,
+  "_max_tries": "A failed preparation is started again until this many tries, if there is still time (0020: once more).",
+  "max_tries": 2,
+  "_copy_again_s": "Seconds to copy the patient history again when the check before the switch finds a difference. Nothing measured yet.",
+  "copy_again_s": 1
+}
