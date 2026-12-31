@@ -24,6 +24,7 @@ Starts being used from the phases that produce results.
 | [EXP-009](#exp-009--simple-baselines-b0b4-on-the-a3-labels) | Simple baselines B0–B4 on the A3 labels | 2, 3 | 2026-12-28 | Provisional. Road graph (B4) is the one to beat: no migration missed, close to perfect on interruption, but 36 % of its preparations wasted, mostly by predictions of 5 s or less |
 | [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check) | 800 m traces: 180 trips and the A3 check | 1, 2 | 2026-12-29 | 180 trips complete, 99.8 % packets; A3 3 dB / 0 s: 3.6 % ping-pong (limit 5 %), 563 real moves, 441 migrations (2.5 per trip); 800 m and 3 dB / 0 s confirmed |
 | [EXP-011](#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces) | Road map and baselines B0–B4 on the 800 m traces | 2, 3 | 2026-12-29 | Road graph (B4) still the one to beat: right next edge 97.5 %, 1.1 % missed, but 32.9 % wasted; 91 % of that waste is the edge server the ambulance has just left |
+| [EXP-012](#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored) | Simple methods for choosing the server: tuned and scored | 4 | 2026-12-31 | Provisional, main case. Looking at the server load halves the cost (B6 124, always move 287, never move 280); B6 with the response time (123) is the one LinUCB has to beat |
 
 ---
 
@@ -853,6 +854,60 @@ without a time is mostly not a near move (11.3 % / 1.2 %).
 ## Template
 
 ```markdown
+## EXP-012 — Simple methods for choosing the server, tuned and scored
+
+| | |
+|---|---|
+| **Date** | 2026-12-31 |
+| **Who** | RidmalChamod (code and analysis by Claude Code on request) |
+| **Phase** | 4 (task 5, #106) |
+| **Git commit** | branch `feat/106-tune-baselines` on `aa53297` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0020 |
+
+**Provisional:** simulated loads, delays and AI speed, synthetic layout, test values for preparation and switch time (0019).
+
+### Question
+How good are simple rules at choosing the edge server for the AI? Which one does LinUCB have to beat?
+
+### Setup
+- 180 trips at 800 m × 5 load repeats, `road_next` predictions, main case: the AI keeps running on the old server, 30 ms AI, 10 ms
+  delay per area, 20 s preparation, 1 s switch.
+- Phase 5 engine (0020) without the 100 ms rule and without server failures.
+- B5 and B6: candidates in `configs/choosers.json` (5 and 60). One seed left out in turn; the weights with the lowest cost of
+  0019 (10 / 3 / 1 / 0.5) on the other five are used on it. If the largest candidate is chosen, one more is tried.
+- B6 also with the response time instead of the load (capped at 500 ms), the input LinUCB gets.
+- These rules were fixed before the results. Command: `python scripts/sim/tune_baselines.py --jobs 6`.
+
+### Results
+Per trip, seeds left out. Lower is better.
+
+| Method | Interruption | Over 100 ms | Wasted | Moves | 95th percentile | **Cost** |
+|---|---|---|---|---|---|---|
+| Always move | 2.16 s | 87.6 s (42.3 %) | 1.12 | 2.16 | 1,625 ms | **286.6** |
+| Never move | 0 s | 93.5 s (44.7 %) | 0 | 0 | 2,149 ms | **280.5** |
+| Skip short stays | 1.99 s | 88.0 s (42.5 %) | 0.41 | 1.99 | 1,636 ms | **285.2** |
+| B5 signal + load | 1.25 s | 41.2 s (19.8 %) | 3.31 | 1.25 | 788 ms | **140.2** |
+| B6 fixed mix | 0.81 s | 38.5 s (18.5 %) | 0.15 | 0.81 | 658 ms | **124.2** |
+| **B6 with the response time** | 0.71 s | 38.4 s (18.4 %) | 0.11 | 0.71 | 659 ms | **122.7** |
+
+Differences in cost, paired bootstrap over trips (5,000 draws): B6 − B6 with the response time 1.4 (95 %: 0.2 to 2.7);
+B5 − B6 16.0 (11.3 to 20.9); never − B6 156 (140 to 173); always − never 6.2 (−7.9 to 19.8).
+
+Weights chosen: B5 `load_db` 80 on all six folds (160 also tried); B6 move 0.2, signal 0, route 0 on four folds and 0.1 on two;
+B6 with the response time move 0.05, route 0, signal 0 on all six.
+
+### Conclusion
+1. Moving the AI only because the ambulance moves does not help here: always, never and skipping short stays cost about the same.
+2. Looking at the load halves the cost. The time over 100 ms makes up most of it.
+3. The signal got weight 0 in B6 every time.
+4. LinUCB has to beat B6 with the response time.
+
+### Limits
+- The gain comes from the simulated loads: every server has its own random average (0019). If real servers differ less, it is smaller.
+- Only one case. The other values follow in the final comparison (#110).
+
+---
+
 ## EXP-NNN — Name
 
 | | |

@@ -12,7 +12,8 @@ Rules:
   cancel_after_s seconds in a row in which the choice is another one (another server, or stay). No prediction is not
   another choice: the preparation is kept, and cancelled after HORIZON_S (60 s, as 0017). This matters: the road graph
   often stops predicting a few seconds before the ambulance arrives.
-- It is cancelled at once when the choice is another server and the ambulance is already in that server's area.
+- It is cancelled at once when the choice is another server and the move has already happened: the ambulance is in that
+  server's area, or the move is late (below).
 - The AI switches when the chosen server is ready and the ambulance has left the area it was in when the preparation
   started (early_switch: as soon as it is ready). It never switches to a server that is not the choice of that second.
 - Late move: when the chooser says that its choice is for a move that has already happened (its attribute `late`), the AI
@@ -194,7 +195,7 @@ def play(trip: pd.DataFrame, choose: Chooser, rules: Rules, state: pd.DataFrame 
                 command, reason = "cancel", "target_down"
             elif full >= rules.full_after_s:
                 command, reason = "cancel", "target_full"
-            elif choice == cur and choice != prep:
+            elif choice is not None and choice != prep and (choice == cur or late):
                 command, reason = "cancel", "already_elsewhere"
             elif other >= rules.cancel_after_s:
                 command, reason = "cancel", "choice_changed"

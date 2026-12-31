@@ -77,6 +77,9 @@ class Cancel(unittest.TestCase):
 
     def test_ambulance_already_in_the_area_of_the_other_choice(self):
         self.assertEqual(self.run_rule(1, "C", cur="C"), ["already_elsewhere"])
+        rule = safety.CancelRule(5, 5)                            # a late move to a neighbour of the area
+        self.assertEqual(rule.step("B", "D", False, "C", {}, {}, late=True), "already_elsewhere")
+        self.assertIsNone(safety.CancelRule(5, 5).step("B", None, False, "C", {}, {}, late=True))   # stay
 
     def test_needed_after_a_failure(self):
         self.assertEqual(set(self.run_rule(100, "C", cur="C", needed=True)), {None})

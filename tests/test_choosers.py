@@ -119,6 +119,12 @@ class Once(unittest.TestCase):
         log = play(t, ch.DecideOnce(lambda s, m: "D"), Rules(10, case="stops"))
         self.assertEqual(list(log.t_trip_s[~log.running]), list(range(30, 40)))
 
+    def test_a_late_neighbour_does_not_wait_for_an_old_preparation(self):
+        # C is being prepared, the ambulance enters B, D is chosen: C is cancelled at once, not after 5 s
+        t = trip(("A", 30), ("B", 60), nxt={t: "C" for t in range(30)})
+        asked, log = self.count(t, lambda s, m: "D" if m == "B" else m, prep=40)
+        self.assertEqual((at(log, "cancel"), at(log, "start"), at(log, "switch")), ([30], [0, 31], [71]))
+
     def test_a_neighbour_for_a_predicted_move_still_waits(self):
         asked, log = self.count(trip(("A", 30), ("B", 30)), lambda s, m: "C")
         self.assertEqual((at(log, "start"), at(log, "switch")), ([0], [30]))
@@ -161,6 +167,14 @@ class B6(unittest.TestCase):
         self.assertEqual(self.best(0, 0.1, 0, load=load), "B")            # D is one area from B
         self.assertEqual(self.best(0.2, 0, 0, load=load), "A")            # moving costs more than it gains
         self.assertEqual(self.best(0, 0, 0.01, load=load, signal={"A": 0, "B": 20, "C": 0, "D": 5}), "B")
+
+    def test_response_time_instead_of_the_load(self):
+        # A 0.5, B 0.6: 60 + 10 ms (one area away) and 75 ms, close together; B 0.95 is over the cap of 500 ms
+        def b6(move, **load):
+            m = ch.FixedMix(move, 0, 0, NEAR, AREAS, response=(30, 10, 500))
+            return m(seen(load={"A": 0.5, "B": 0.6, "C": 0.98, "D": 0.98, **load}))
+        self.assertEqual((b6(0), b6(0, A=0.55), b6(0.05, A=0.55)), ("A", "B", "A"))
+        self.assertEqual(b6(0, A=0.99, B=0.95), "A")                      # both at the cap: a tie is a stay
 
     def test_a_tie_is_a_stay(self):
         self.assertEqual(self.best(0, 0, 0), "A")

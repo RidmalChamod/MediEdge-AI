@@ -83,14 +83,15 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 
 | | Interruption | Ready, not used yet | Wasted | Moves | Over 100 ms (30 ms AI, 10 ms per area) |
 |---|---|---|---|---|---|
-| Simple step = engine, start at once | 2.16 s | 57.3 s | 1.37 | 2.16 | 42.3 % |
-| Engine, wait | 2.16 s | 20.3 s | 1.12 | 2.16 | 42.3 % |
-| Engine, wait, with the 100 ms rule | 1.70 s | 14.4 s | 0.60 | 1.70 | 31.9 % |
-| Current server fails, start at once | 12.37 s | 37.9 s | 1.02 | 2.37 | 39.9 % |
-| Current server fails, wait | 16.05 s | 13.1 s | 0.87 | 2.38 | 39.6 % |
+| Simple step = engine, start at once | 2.16 s | 57.2 s | 1.37 | 2.16 | 42.3 % |
+| Engine, wait | 2.16 s | 20.6 s | 1.12 | 2.16 | 42.3 % |
+| Engine, wait, with the 100 ms rule | 1.70 s | 14.6 s | 0.60 | 1.70 | 31.9 % |
+| Current server fails, start at once | 12.39 s | 37.8 s | 1.02 | 2.38 | 39.8 % |
+| Current server fails, wait | 16.05 s | 13.2 s | 0.87 | 2.38 | 39.6 % |
 
 - **Waiting has a price when a server fails:** 3.7 s more interruption per trip, because less often a server is
   already prepared. The last two rows are without the 100 ms rule.
+- Table run again with the merged code on 2026-12-31 (`RidmalChamod`, agreed by `samadhiniperera`): small changes only.
 - When the current server fails, the patient history is not on the new server yet in 0.74 of the trips (wait) and 0.57 (at
   once). Open question in 0020.
 - B5 knows no route, so it has no time to wait for: the engine starts at once for B5.

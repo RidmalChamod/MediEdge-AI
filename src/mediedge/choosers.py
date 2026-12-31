@@ -9,7 +9,8 @@ AI's own server = a decision to stay; None = nothing to decide.
     SignalLoad    B5: the server with the best mix of signal and load, among all servers with a tower the ambulance
                   receives. Does not know the route; decides every second
     FixedMix      B6: fixed weights for load, route and signal. Has the three choices of LinUCB (options) and decides
-                  once per predicted move (DecideOnce), as LinUCB will
+                  once per predicted move (DecideOnce), as LinUCB will. Extra version: the response time instead of the
+                  load (0019), the same input as LinUCB
 
 B5 and B6 have weights: to be tuned on the training seeds only (0017), with the scores of 0019 (#105). Until then the
 values in configs/choosers.json are only candidates. Make a new chooser for every trip: DecideOnce has a memory.
@@ -24,6 +25,7 @@ import pandas as pd
 
 from mediedge.config import REPO_ROOT
 from mediedge.coverage import min_dwell
+from mediedge.edge_servers import response_ms
 from mediedge.preparations import MIN_PROB
 from mediedge.runner import Seen, predicted
 from mediedge.scoring import edge_of
@@ -34,7 +36,8 @@ CONFIG_FILE = REPO_ROOT / "configs" / "choosers.json"
 def load_config(path: Path | str = CONFIG_FILE) -> dict:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     cfg = {k: v for k, v in raw.items() if not k.startswith("_")}
-    missing = {"margin_s", "floor_s", "min_sinr_db", "b5_load_db", "b6_move", "b6_route", "b6_signal"} - set(cfg)
+    missing = {"margin_s", "floor_s", "min_sinr_db", "b5_load_db", "b6_move", "b6_route", "b6_signal", "response_cap_ms",
+               "main_case"} - set(cfg)
     if missing:
         raise ValueError(f"{path}: missing {sorted(missing)}")
     if any(not cfg[k] or min(cfg[k]) < 0 for k in ("b5_load_db", "b6_move", "b6_route", "b6_signal")):
@@ -142,17 +145,27 @@ class DecideOnce:
 
 class FixedMix(DecideOnce):
     """B6. The lowest cost wins: load + move (if the AI has to move) + route x server areas between the server and the
-    ambulance's next area + signal x dB below the strongest server. The weights are in units of load (1 = 100 %)."""
+    ambulance's next area + signal x dB below the strongest server. The weights are in units of load (1 = 100 %).
 
-    def __init__(self, move: float, route: float, signal: float, near: dict, areas: dict):
+    response: (AI ms, ms per server area, cap in ms) = use the expected response time in the next area / cap instead of
+    the load, so 1 = the cap."""
+
+    def __init__(self, move: float, route: float, signal: float, near: dict, areas: dict, response=None):
         super().__init__(self.best)
-        self.w, self.near, self.areas = (move, route, signal), near, areas
+        self.w, self.near, self.areas, self.response = (move, route, signal), near, areas, response
 
     def best(self, s: Seen, move: str) -> str:
         w_move, w_route, w_signal = self.w
         top = max(s.signal.values(), default=0.0)
 
+        def busy(e):
+            load = s.load.get(e, 0.0)
+            if self.response is None:
+                return load
+            ai_ms, area_ms, cap_ms = self.response
+            return min(float(response_ms(ai_ms, load, self.areas[e, move] * area_ms)), cap_ms) / cap_ms
+
         def cost(e):
-            return (s.load.get(e, 0.0) + w_move * (e != s.ai_edge) + w_route * self.areas[e, move]
+            return (busy(e) + w_move * (e != s.ai_edge) + w_route * self.areas[e, move]
                     + w_signal * (top - s.signal.get(e, top)))
         return min(options(s, move, self.near).values(), key=cost)      # a tie: stay, then next

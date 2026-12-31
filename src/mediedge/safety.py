@@ -69,9 +69,10 @@ class CancelRule:
         self.other = self.silent = self.full = 0              # seconds in a row
 
     def step(self, prep: str, choice: str | None, no_view: bool, cur_edge: str, up: dict, free: dict,
-             needed: bool = False) -> str | None:
+             needed: bool = False, late: bool = False) -> str | None:
         """choice: the chosen server, None = stay. no_view: nothing chosen and nothing predicted; that is not a changed
-        choice. needed: the AI's own server is down, so only the state of the prepared server counts."""
+        choice. needed: the AI's own server is down, so only the state of the prepared server counts. late: the choice is
+        for a move that has already happened, so waiting cannot help."""
         is_up = up.get(prep, True)
         self.full = self.full + 1 if is_up and not free.get(prep, True) else 0
         self.other = self.other + 1 if choice != prep and not no_view else 0
@@ -82,7 +83,7 @@ class CancelRule:
             return "target_full"
         if needed:
             return None
-        if choice == cur_edge and choice != prep:
+        if choice is not None and choice != prep and (choice == cur_edge or late):
             return "already_elsewhere"
         if self.other >= self.cancel_after_s:
             return "choice_changed"

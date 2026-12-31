@@ -1445,7 +1445,8 @@ rejected plans are counted. Phase 4 is reported with and without it.
 - After 5 s in a row in which the target is full. About half of the full moments in the simulated loads last only 1–3 s
   (RidmalChamod, review of #98).
 - At once when the ambulance is already in the area of the server that is now chosen and another one is being prepared:
-  waiting cannot help there (Dilumi26, review of #102).
+  waiting cannot help there (Dilumi26, review of #102). The same when a free neighbour is chosen for a missed move
+  (Dilumi26, review of [#118](https://github.com/RidmalChamod/MediEdge-AI/pull/118)).
 - After 5 s in a row in which the choice is "stay" or another server. **No prediction is not a changed choice:** the
   road graph often stops predicting a few seconds before the ambulance arrives, and counting that threw away ready
   preparations (3.54 instead of 2.94 s interruption per trip, B4, 20 s preparation,

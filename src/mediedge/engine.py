@@ -153,7 +153,7 @@ class Engine:
 
     def _running_preparation(self, t, seen, choice, no_view, late, needed_in_s, up, ai_up) -> tuple[str, str, str]:
         p, cur = self.p, seen.cur_edge
-        stop = self.cancel.step(p.edge, choice, no_view, cur, up, seen.free, needed=not ai_up)
+        stop = self.cancel.step(p.edge, choice, no_view, cur, up, seen.free, needed=not ai_up, late=late)
         if stop:
             self._stop("failed" if stop == "target_down" else "cancelled")
             self.backup = ""
