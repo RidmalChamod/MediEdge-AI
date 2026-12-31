@@ -985,7 +985,7 @@ Weights of B5 and B6, and the scores of all simple methods ([EXP-012](experiment
 `python scripts/sim/tune_baselines.py --jobs 6`. It keeps the played candidates in `results/tuning/` and plays them again when
 the code, the values or the predictions have changed.
 After it, LinUCB ([EXP-013](experiments.md#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods)):
-`python scripts/sim/train_linucb.py --jobs 7`.
+`python scripts/sim/train_linucb.py --jobs 7`. Both also with `--pred hmm` ([EXP-014](experiments.md#exp-014--linucb-and-b6-with-the-hmms-predictions), after `predict_hmm.py`).
 
 The first two commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
 the stay in the next area).

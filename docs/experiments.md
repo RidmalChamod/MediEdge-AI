@@ -26,6 +26,7 @@ Starts being used from the phases that produce results.
 | [EXP-011](#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces) | Road map and baselines B0–B4 on the 800 m traces | 2, 3 | 2026-12-29 | Road graph (B4) still the one to beat: right next edge 97.5 %, 1.1 % missed, but 32.9 % wasted; 91 % of that waste is the edge server the ambulance has just left |
 | [EXP-012](#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored) | Simple methods for choosing the server: tuned and scored | 4 | 2026-12-31 | Provisional, main case. Looking at the server load halves the cost (B6 124, always move 287, never move 280); B6 with the response time (123) is the one LinUCB has to beat |
 | [EXP-013](#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods) | LinUCB with the road graph's predictions, against the simple methods | 4 | 2026-12-31 | Provisional, main case. LinUCB 126.6, B6 with the response time 122.7: the simple rule is about 3 % better. First reward rule: 165.7 |
+| [EXP-014](#exp-014--linucb-and-b6-with-the-hmms-predictions) | LinUCB and B6 with the HMM's predictions | 4 | 2026-12-31 | Provisional, main case. About equal to the road graph. LinUCB 125.4, B6 with the response time 123.8 |
 
 ---
 
@@ -920,7 +921,7 @@ B6 with the response time move 0.05, route 0, signal 0 on all six.
 | **Git commit** | branch `feat/107-linucb`: first version `479170f`, changed reward in the commit after it |
 | **Architecture version** | v3.2 proposed + decisions 0001, 0003–0020 |
 
-**Provisional:** as EXP-012. The reward rule was changed after the first result; the team still has to agree in #107.
+**Provisional:** as EXP-012. The reward rule was changed after the first result (agreed by all three, 0019).
 
 ### Question
 Does LinUCB choose the edge server better than B6 with the response time, the best simple method of EXP-012?
@@ -968,6 +969,14 @@ Per seed left out, with signal:
 - Cost while learning (changed rule, with signal, per 150 runs): 141.7, 129.6, 124.4, 127.0, 127.0. Most is learned in the first
   50–100 runs.
 
+Cost on the training trips per exploring value, changed rule, average of all seeds and orders (asked by Dilumi26, review of #124).
+The value hardly matters:
+
+| Exploring | 0 (check) | 0.1 | 0.5 | 1 | 2 |
+|---|---|---|---|---|---|
+| With signal | 126.2 | 125.8 | 126.2 | 125.4 | 126.4 |
+| Without signal | 125.7 | 125.6 | 125.6 | 126.1 | 125.7 |
+
 **Checks:** B6's rule played through the LinUCB code gives EXP-012's 122.7 again. Four trainings repeated with the same seed gave
 identical weights and costs.
 
@@ -985,6 +994,82 @@ identical weights and costs.
   trips (#111) are a fresh test. No more changes to LinUCB before that.
 - The intervals cover the trips, not the choice of the six seeds.
 - Only the main case, and only the road graph's predictions. The HMM follows in #108, the other values in #110.
+
+---
+
+## EXP-014 — LinUCB and B6 with the HMM's predictions
+
+| | |
+|---|---|
+| **Date** | 2026-12-31 |
+| **Who** | RidmalChamod (code and analysis by Claude Code on request) |
+| **Phase** | 4 (task 7, #108) |
+| **Git commit** | branch `feat/108-linucb-hmm` on `af3c769` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0020 |
+
+**Provisional:** as EXP-012.
+
+### Question
+Do the HMM's predictions and their probability make the choice of the edge server better than the road graph's?
+
+### Setup
+- As EXP-012 and EXP-013, with the HMM's next server, time, stay and `pred_edge_prob`. Nothing in LinUCB was changed.
+- B6 with the response time gets the HMM's predictions too and is tuned again. Otherwise a gain could come from the HMM or from LinUCB.
+- Road speeds held out for both predictors. The road graph's file is identical to the one of EXP-012 and EXP-013.
+- Commands: `predict_hmm.py` ([data.md §12](data.md)), then `tune_baselines.py --jobs 7 --pred hmm` and `train_linucb.py --jobs 7 --pred hmm`.
+
+### Results
+Cost per trip, seeds left out. LinUCB: average of 5 orders (standard deviation between the orders). Lower is better.
+
+| Method | Road graph | HMM |
+|---|---|---|
+| Always move | 286.6 | 286.8 |
+| Never move | 280.5 | 280.5 |
+| Skip short stays | 285.2 | 285.6 |
+| **B6 with the response time** | **122.7** | **123.8** |
+| LinUCB with signal | 126.6 (1.6) | 125.4 (0.8) |
+| LinUCB without signal | 126.6 (0.4) | 125.5 (0.7) |
+
+The four measures with the HMM:
+
+| Method | Interruption | Over 100 ms | Wasted | Moves |
+|---|---|---|---|---|
+| B6 with the response time | 0.71 s | 38.7 s | 0.08 | 0.71 |
+| LinUCB with signal | 0.67 s | 39.5 s | 0.08 | 0.67 |
+| LinUCB without signal | 0.66 s | 39.5 s | 0.08 | 0.66 |
+
+Differences in cost, paired bootstrap over trips (5,000 draws):
+
+| Difference | Cost | 95 % |
+|---|---|---|
+| B6: HMM − road graph | 1.0 | −1.2 to 3.2 |
+| LinUCB with signal: HMM − road graph | −1.1 | −3.6 to 1.1 |
+| With the HMM: LinUCB with signal − B6 | 1.7 | 1.0 to 2.5 |
+| With the HMM: LinUCB without signal − B6 | 1.8 | 0.9 to 2.7 |
+| With the HMM: LinUCB with − without signal | −0.1 | −0.7 to 0.5 |
+
+- With the HMM, LinUCB is worse than B6 on all six seeds, by 1.0 to 3.8.
+- Usable predictions (within 60 s, at least 60 % sure): 52.5 % of the seconds with the HMM, 58 % with the road graph. When usable, the
+  HMM's probability is nearly always high (5 % to 95 %: 0.89 to 0.99).
+- What LinUCB learned: the scaled weight of the response time is 0.72 to 0.89 in all three models. Every other input is 0.12 or
+  less, the probability at most 0.04.
+- B6's weights: move 0.05, route 0, signal 0 on all six folds, the same as with the road graph.
+- No exploring (check): 127.2 with and 126.5 without signal.
+
+**Checks:** B6's rule played through the LinUCB code gives the same 123.8 (HMM) and 122.7 (road graph). Four trainings repeated (two per
+predictor) gave identical weights. EXP-012's scores come out the same with the changed scripts.
+
+### Conclusion
+1. The HMM and the road graph give about the same cost on these trips. Neither difference is clear.
+2. LinUCB does not beat B6 with the response time with the HMM either. It is about 1.4 % worse.
+3. LinUCB mostly learned one thing: choose the server with the lowest expected response time. B6 has this rule built in. This is
+   probably why it is hard to beat here.
+4. The probability hardly helps, because it is nearly always high when a prediction is used.
+
+### Limits
+- All 180 trips follow the planned route, which suits the road graph. Wrong or changed routes are where the HMM could help: the new
+  trips (#111).
+- Only the main case. The other values follow in the final comparison (#110).
 
 ---
 
