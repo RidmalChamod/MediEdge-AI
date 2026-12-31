@@ -78,7 +78,10 @@ def chooser(method: str, weights: tuple):
 
 def play_run(tid: str, g: pd.DataFrame, r: int, choose, at_once: bool = False) -> pd.DataFrame:
     """The runner's log of one trip and repeat, in the main case. choose: a new chooser."""
-    state = es.server_state(tid, r, int(g.t_trip_s.max()) + 1, list(W["near"]), W["scfg"])
+    states = W.setdefault("states", {})                   # the loads of a run are always the same: made once per worker
+    if (tid, r) not in states:
+        states[tid, r] = es.server_state(tid, r, int(g.t_trip_s.max()) + 1, list(W["near"]), W["scfg"])
+    state = states[tid, r]
     engine = en.Engine(tid, r, g.cur_edge.iat[0], W["rules"], en.Setup(**W["plan"], at_once=at_once))
     log = runner.play(g, choose, W["rules"], state, W["scfg"]["load_max"], W["heard"].get(tid), engine)
     log.insert(1, "repeat", r)

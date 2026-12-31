@@ -60,11 +60,18 @@ def runs(seeds) -> list[tuple[str, int]]:
 
 
 def play(tid: str, r: int, pick):
-    """(decisions, their costs, the four measures) of one run."""
+    """(decisions, log, seconds over the limit) of one run."""
     c = lu.LinUCB(pick, W["context"], W["serving"][tid])
     log = tb.play_run(tid, W["trips"][tid], r, c)
-    costs = lu.decision_costs(log, [d.t for d in c.decisions], tb.over_limit(log), W["cost"])
-    return c.decisions, costs, tb.measures(log)
+    return c.decisions, log, tb.over_limit(log)
+
+
+def run_cost(log: pd.DataFrame, over: np.ndarray) -> float:
+    """The cost of a whole run: the same as total(tb.measures(log)), faster."""
+    n, w = log.command.value_counts(), W["cost"]
+    starts, moves = n.get("start", 0), n.get("switch", 0)
+    return float(w["interruption_s"] * (~log.running.astype(bool)).sum() + w["over_limit_s"] * over.sum()
+                 + w["wasted"] * (starts - moves) + w["moves"] * moves)
 
 
 def total(m: pd.DataFrame) -> pd.Series:
@@ -77,9 +84,9 @@ def random_runs(seed: int) -> tuple:
     x, cost = [], []
     for tid, r in runs({seed}):
         rng = np.random.default_rng([W["lcfg"]["seed"], r, zlib.crc32(tid.encode())])
-        d, c, _ = play(tid, r, lambda o: list(o)[rng.integers(len(o))])
+        d, log, over = play(tid, r, lambda o: list(o)[rng.integers(len(o))])
         x += [k.x for k in d]
-        cost += list(c)
+        cost += list(lu.decision_costs(log, d, over, W["cost"]))
     return seed, np.array(x), np.array(cost)
 
 
@@ -91,11 +98,11 @@ def train(job):
     rng = np.random.default_rng([W["lcfg"]["seed"], order, seed])
     model, curve = lu.Model(scaler, W["lcfg"]["ridge"]), []
     for i in rng.permutation(len(todo)):
-        d, c, m = play(*todo[i], lambda o: model.choose(o, explore))
-        for k, cost in zip(d, c):
+        d, log, over = play(*todo[i], lambda o: model.choose(o, explore))
+        for k, cost in zip(d, lu.decision_costs(log, d, over, W["cost"])):
             model.learn(k.choice, k.x, cost)
-        curve.append(float(total(m).iloc[0]))
-    frozen = np.mean([total(play(*x, lambda o: model.choose(o, 0))[2]).iloc[0] for x in todo])
+        curve.append(run_cost(log, over))
+    frozen = np.mean([run_cost(*play(*x, lambda o: model.choose(o, 0))[1:]) for x in todo])
     return {"version": version, "seed": seed, "order": order, "explore": explore, "training_cost": float(frozen),
             "curve": curve, "seen": model.seen, "weights": {k: v.tolist() for k, v in model.weights.items()}}
 
@@ -107,8 +114,8 @@ def test(job):
     model.weights = {k: np.array(v) for k, v in fit["weights"].items()}
     out, made = [], []
     for x in runs({fit["seed"]}):
-        d, _, m = play(*x, lambda o: model.choose(o, 0))
-        out.append(m)
+        d, log, _ = play(*x, lambda o: model.choose(o, 0))
+        out.append(tb.measures(log))
         made += [k.choice for k in d]
     return pd.concat(out).assign(version=fit["version"], order=fit["order"], explore=fit["explore"]), \
         pd.Series(made).value_counts().to_dict()

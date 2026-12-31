@@ -90,6 +90,15 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-31 — Task 6: LinUCB built and scored twice (`RidmalChamod`, #107)
+- [EXP-013](../experiments.md#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods), main case. Cost per trip:
+  first reward rule 165.7, changed rule **126.6**; B6 with the response time 122.7. **LinUCB does not beat it** (3.8 worse,
+  95 %: 2.5 to 5.2). The signal makes no difference.
+- Reward rule changed after the first result: a decision is judged in the area it is about, not until the next decision (0019).
+  To be agreed in #107. No more changes to LinUCB on these trips; the new trips (task 10) are the fresh test.
+- `src/mediedge/linucb.py`, `configs/linucb.json`, `scripts/sim/train_linucb.py`.
+- Next: the same with the HMM (task 7).
+
 ### 2026-12-31 — Task 5: B5 and B6 tuned, simple methods scored (`RidmalChamod`, #106)
 - [EXP-012](../experiments.md#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored), main case. Cost per trip: always 286.6,
   never 280.5, skip short stays 285.2, B5 140.2, B6 124.2, **B6 with the response time 122.7: the one LinUCB has to beat.**

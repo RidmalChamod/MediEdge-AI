@@ -25,6 +25,7 @@ Starts being used from the phases that produce results.
 | [EXP-010](#exp-010--800-m-traces-180-trips-and-the-a3-check) | 800 m traces: 180 trips and the A3 check | 1, 2 | 2026-12-29 | 180 trips complete, 99.8 % packets; A3 3 dB / 0 s: 3.6 % ping-pong (limit 5 %), 563 real moves, 441 migrations (2.5 per trip); 800 m and 3 dB / 0 s confirmed |
 | [EXP-011](#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces) | Road map and baselines B0–B4 on the 800 m traces | 2, 3 | 2026-12-29 | Road graph (B4) still the one to beat: right next edge 97.5 %, 1.1 % missed, but 32.9 % wasted; 91 % of that waste is the edge server the ambulance has just left |
 | [EXP-012](#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored) | Simple methods for choosing the server: tuned and scored | 4 | 2026-12-31 | Provisional, main case. Looking at the server load halves the cost (B6 124, always move 287, never move 280); B6 with the response time (123) is the one LinUCB has to beat |
+| [EXP-013](#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods) | LinUCB with the road graph's predictions, against the simple methods | 4 | 2026-12-31 | Provisional, main case. LinUCB 126.6, B6 with the response time 122.7: the simple rule is about 3 % better. First reward rule: 165.7 |
 
 ---
 
@@ -906,6 +907,84 @@ B6 with the response time move 0.05, route 0, signal 0 on all six.
 ### Limits
 - The gain comes from the simulated loads: every server has its own random average (0019). If real servers differ less, it is smaller.
 - Only one case. The other values follow in the final comparison (#110).
+
+---
+
+## EXP-013 — LinUCB with the road graph's predictions, against the simple methods
+
+| | |
+|---|---|
+| **Date** | 2026-12-31 |
+| **Who** | RidmalChamod (code and analysis by Claude Code on request) |
+| **Phase** | 4 (task 6, #107) |
+| **Git commit** | branch `feat/107-linucb`: first version `479170f`, changed reward in the commit after it |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0020 |
+
+**Provisional:** as EXP-012. The reward rule was changed after the first result; the team still has to agree in #107.
+
+### Question
+Does LinUCB choose the edge server better than B6 with the response time, the best simple method of EXP-012?
+
+### Setup
+- Trips, loads, predictions, main case, engine and scoring as in EXP-012, so the costs can be compared.
+- Inputs, learning and exploring values as in [0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4).
+  One seed left out in turn; LinUCB learns the other 750 runs once, in 5 random orders, and is frozen on the seed left out.
+- With and without the signal as an input. No exploring (0) is only an extra check.
+- **Run twice.** First run: a decision is judged until the next decision. Second run: it is judged while the ambulance is in the
+  area the decision is about. Nothing else was changed.
+- Command: `python scripts/sim/train_linucb.py --jobs 7`, after `tune_baselines.py`.
+
+### Results
+Per trip, seeds left out, average of the 5 orders (standard deviation between the orders). Lower is better.
+
+| Method | Interruption | Over 100 ms | Wasted | Moves | **Cost** |
+|---|---|---|---|---|---|
+| B6 fixed mix (EXP-012) | 0.81 s | 38.5 s | 0.15 | 0.81 | **124.2** |
+| **B6 with the response time** (EXP-012) | 0.71 s | 38.4 s | 0.11 | 0.71 | **122.7** |
+| LinUCB, first reward rule, with signal | 0.42 s | 53.7 s | 0.20 | 0.42 | **165.7** (4.1) |
+| LinUCB, first reward rule, without signal | 0.43 s | 54.3 s | 0.20 | 0.43 | **167.6** (1.5) |
+| LinUCB, changed reward rule, with signal | 0.65 s | 39.8 s | 0.17 | 0.65 | **126.6** (1.6) |
+| LinUCB, changed reward rule, without signal | 0.65 s | 39.9 s | 0.15 | 0.65 | **126.6** (0.4) |
+
+No exploring: 167.1 and 161.8 with the first rule, 127.0 and 126.7 with the changed one (with and without signal).
+
+Differences in cost, paired bootstrap over trips (5,000 draws), changed rule:
+
+| Difference | Cost | 95 % |
+|---|---|---|
+| LinUCB with signal − B6 with the response time | 3.8 | 2.5 to 5.2 |
+| LinUCB with signal − B6 fixed mix | 2.4 | 0.9 to 4.1 |
+| LinUCB with − without signal | −0.05 | −0.6 to 0.5 |
+
+Per seed left out, with signal:
+
+| Seed | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| B6 with the response time | 135.4 | 128.5 | 118.5 | 111.4 | 138.6 | 104.2 |
+| LinUCB | 137.5 | 133.5 | 120.7 | 113.6 | 145.9 | 108.1 |
+| Exploring value kept | 0.1 | 0.5 | 1 | 1 | 2 | 1 |
+
+- Choices, with signal: first rule stay 83 %, next 5 %, neighbour 12 %; changed rule stay 77 %, next 6 %, neighbour 17 %.
+- Cost while learning (changed rule, with signal, per 150 runs): 141.7, 129.6, 124.4, 127.0, 127.0. Most is learned in the first
+  50–100 runs.
+
+**Checks:** B6's rule played through the LinUCB code gives EXP-012's 122.7 again. Four trainings repeated with the same seed gave
+identical weights and costs.
+
+### Conclusion
+1. LinUCB does not beat the simple rule here. It is about 3 % worse than B6 with the response time, on all six seeds.
+2. It does learn from the costs alone, without hand-set weights, to get close to it, and it costs less than half of always or never
+   moving (287 and 280).
+3. The first rule was the reason for the poor first result: most of the counted seconds were before the switch, so LinUCB saw the
+   price of a move but not its benefit.
+4. The signal as an input makes no difference, as in EXP-012.
+5. More of the same trips would probably not help: the cost is flat after about 100 runs.
+
+### Limits
+- The reward rule was changed after seeing the result on these same six seeds, so the second result is not fully independent. The new
+  trips (#111) are a fresh test. No more changes to LinUCB before that.
+- The intervals cover the trips, not the choice of the six seeds.
+- Only the main case, and only the road graph's predictions. The HMM follows in #108, the other values in #110.
 
 ---
 

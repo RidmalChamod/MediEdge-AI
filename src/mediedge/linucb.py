@@ -138,6 +138,7 @@ class Model:
 # --- the chooser -----------------------------------------------------------------------------------------------
 class Decision(NamedTuple):
     t: int
+    move: str                           # the area it is about
     choice: str
     x: np.ndarray
 
@@ -154,25 +155,36 @@ class LinUCB(DecideOnce):
         signal = float(self.signal.get(s.t, np.nan))
         offered = {k: inputs(s, move, e, signal, self.context) for k, e in servers.items()}
         choice = self.pick(offered)
-        self.decisions.append(Decision(s.t, choice, offered[choice]))
+        self.decisions.append(Decision(s.t, move, choice, offered[choice]))
         return servers[choice]
 
 
-def decision_costs(log: pd.DataFrame, seconds: list[int], over_limit: np.ndarray, weights: dict) -> np.ndarray:
-    """The real cost of the decisions taken at these seconds of one run: the 0019 cost from each decision until the next
-    one, or the end of the trip. A wasted preparation counts for the decision that started it, also when it is
-    cancelled after the next decision. over_limit: per row of the log, the AI runs and answers too slowly."""
-    if not len(seconds):
-        return np.zeros(0)
-    t = log.t_trip_s.to_numpy()
-    part = np.searchsorted(seconds, t, side="right") - 1              # -1: before the first decision
-    def count(mask):
-        return np.bincount(part[mask & (part >= 0)], minlength=len(seconds)).astype(float)
-    wasted = np.zeros(len(seconds))
+def decision_costs(log: pd.DataFrame, decisions: list[Decision], over_limit: np.ndarray, weights: dict) -> np.ndarray:
+    """The real cost of the decisions of one run (0019). Counted are the seconds in which the ambulance is in the area the
+    decision is about: from entering it, or from the decision if it is already there, until it enters the next area. So
+    stay, next and neighbour are judged over the same seconds, in which the benefit of a move can be seen. If the
+    ambulance goes to another area instead, no seconds count.
+    A wasted preparation counts for the decision that started it. over_limit: per row of the log, the AI runs and answers
+    too slowly."""
+    out = np.zeros(len(decisions))
+    if not len(out):
+        return out
+    t, cur = log.t_trip_s.to_numpy(), log.cur_edge.to_numpy()
+    enters = np.flatnonzero(cur[1:] != cur[:-1]) + 1                  # rows in which a new area begins
+    per_second = (weights["interruption_s"] * ~log.running.to_numpy(dtype=bool)
+                  + weights["over_limit_s"] * np.asarray(over_limit, dtype=bool)
+                  + weights["moves"] * (log.command.to_numpy() == "switch"))
+    for k, d in enumerate(decisions):
+        i = int(np.searchsorted(t, d.t))
+        later = enters[enters > i]
+        if cur[i] != d.move:                                          # a predicted move: starts when it happens
+            if not len(later) or cur[later[0]] != d.move:
+                continue
+            i, later = later[0], later[1:]
+        out[k] = per_second[i:later[0] if len(later) else len(t)].sum()
+    seconds = [d.t for d in decisions]
     for p in ss.preparations(log).itertuples():
         k = np.searchsorted(seconds, p.start, side="right") - 1
         if not p.used and k >= 0:
-            wasted[k] += 1
-    m = {"interruption_s": count(~log.running.to_numpy(dtype=bool)), "over_limit_s": count(np.asarray(over_limit, dtype=bool)),
-         "wasted": wasted, "moves": count(log.command.to_numpy() == "switch")}
-    return sum(weights[k] * m[k] for k in ss.MEASURES)
+            out[k] += weights["wasted"]
+    return out

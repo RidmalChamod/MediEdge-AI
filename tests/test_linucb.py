@@ -11,7 +11,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mediedge import linucb as lu, stay_scoring as ss  # noqa: E402
+from mediedge import linucb as lu  # noqa: E402
 from mediedge.runner import Rules, play  # noqa: E402
 from test_choosers import AREAS, NEAR, seen  # noqa: E402
 from test_runner import servers, trip  # noqa: E402
@@ -114,24 +114,29 @@ class InTheRunner(unittest.TestCase):
         c = lu.LinUCB(pick, C, pd.Series(dtype=float))
         return c, play(t, c, rules, state)
 
-    def test_costs_until_the_next_decision(self):
-        # decisions at 0 (B) and 31 (C); B is over the limit for 5 s
-        c, log = self.run_trip(trip(("A", 30), ("B", 30), ("C", 30)), lambda o: "next")
-        self.assertEqual([(d.t, d.choice) for d in c.decisions], [(0, "next"), (31, "next")])
-        over = log.t_trip_s.between(40, 44).to_numpy()
-        got = lu.decision_costs(log, [d.t for d in c.decisions], over, COST)
-        np.testing.assert_allclose(got, [10 + 0.5, 10 + 0.5 + 5 * 3])
+    def costs(self, c, log, over=()):
+        return list(lu.decision_costs(log, c.decisions, log.t_trip_s.isin(over).to_numpy(), COST))
 
-    def test_the_parts_add_up_to_the_cost_of_the_trip(self):
-        rng = np.random.default_rng(4)
-        t = trip(("A", 40), ("B", 15), ("A", 30), ("C", 40), nxt={**{t: "C" for t in range(10)}, 50: None})
-        for _ in range(20):
-            c, log = self.run_trip(t, lambda o: list(o)[rng.integers(len(o))], servers(len(t), full={("B", 3), ("C", 60)}))
-            over = rng.random(len(log)) < 0.2
-            over &= log.t_trip_s.to_numpy() >= c.decisions[0].t
-            p, on = ss.preparations(log), log.running.astype(bool)
-            whole = (10 * (~on).sum() + 3 * over.sum() + (~p.used.astype(bool)).sum() + 0.5 * (log.command == "switch").sum())
-            self.assertAlmostEqual(lu.decision_costs(log, [d.t for d in c.decisions], over, COST).sum(), whole)
+    def test_judged_while_the_ambulance_is_in_the_area(self):
+        # B from 30 to 59: seconds 20-29 are not counted for the move to B, 40-44 are, 60 belongs to the move to C
+        t = trip(("A", 30), ("B", 30), ("C", 30))
+        c, log = self.run_trip(t, lambda o: "next")
+        self.assertEqual([(d.t, d.move, d.choice) for d in c.decisions], [(0, "B", "next"), (31, "C", "next")])
+        over = [*range(20, 30), *range(40, 45), 60]
+        self.assertEqual(self.costs(c, log, over), [10.5 + 5 * 3, 10.5 + 3])
+        c, log = self.run_trip(t, lambda o: "stay")                       # the same seconds, without the moves
+        self.assertEqual((len(c.decisions), self.costs(c, log, over)), (2, [5 * 3, 3]))
+
+    def test_a_missed_move_counts_from_the_decision(self):
+        c, log = self.run_trip(trip(("A", 30), ("B", 30), nxt={t: None for t in range(30)}), lambda o: "next")
+        self.assertEqual([(d.t, d.move) for d in c.decisions], [(30, "B")])
+        self.assertEqual(self.costs(c, log, range(25, 35)), [10.5 + 5 * 3])
+
+    def test_a_wrong_prediction_costs_only_the_wasted_preparation(self):
+        # C is predicted until 20, then B, where the ambulance goes
+        c, log = self.run_trip(trip(("A", 40), ("B", 30), nxt={t: "C" for t in range(20)}), lambda o: "next")
+        self.assertEqual([d.move for d in c.decisions], ["C", "B"])
+        self.assertEqual(self.costs(c, log, [45]), [1, 10.5 + 3])
 
     def test_project_config_loads(self):
         self.assertEqual(lu.load_config()["explore"], [0.1, 0.5, 1, 2])
