@@ -66,9 +66,8 @@ One row per trip second, with `trip_id` and `t_trip_s`. Agreed in #88.
 - Phases 4 and 5 run together, second by second: the choice depends on where the AI is now. The files are the record.
 
 ### Open values (to decide in this phase, before any result of tasks 5–7)
-- LinUCB's exploration value.
-- The exact form of LinUCB's inputs (0019), e.g. the signal of this second or an average of the last seconds.
-- Which AI speed and delay are shown first; all are reported.
+None left: LinUCB's inputs, its learning and the main case are in
+[0019](../decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) (#107).
 
 ### Depends on
 - Phase 2: traces, labels and edge groups at 800 m ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)).
@@ -99,6 +98,12 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
   candidate is chosen.
 - Runner and engine: an old preparation is cancelled at once, not after 5 s, when a free neighbour is chosen for a missed
   move (Dilumi26, review of #118).
+
+### 2026-12-31 — Task 6: LinUCB's open values fixed (`RidmalChamod`, #107)
+- Inputs, reward, exploring, training and test seeds, and the main case are in 0019, before any result. Agreed by all three;
+  Dilumi26 added the cap, the scaling, the A3 serving cell, the reward of one decision, one model per choice and the
+  missing values.
+- Next: tune B5 and B6, then build LinUCB.
 
 ### 2026-12-30 — Task 4: scoring with "stay" (`Dilumi26`, #105)
 - `src/mediedge/stay_scoring.py`, weights in `configs/stay_scoring.json`, `scripts/sim/score_runs.py`

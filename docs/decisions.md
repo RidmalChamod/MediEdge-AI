@@ -1283,14 +1283,34 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
 ### Decision: what LinUCB looks at
 | Input | Source |
 |---|---|
-| Load now of the current server, the next server and the best free neighbour | simulated servers (below) |
-| Extra delay from each of these servers | delay table (below) |
+| Expected **response time** now on the current server, the next server and the best free neighbour: load and extra delay together (test values below), capped at 500 ms | simulated servers, delay table |
 | Predicted time to the next area, and expected stay there | Phase 3 (`needed_in_s`, `stay_s`) |
-| **Signal quality** of the ambulance's tower now (SINR) | traces, `serving_sinr_db` |
+| **Probability** of the prediction | HMM: `pred_edge_prob`; road graph: 1 |
+| **Signal quality:** SINR of the ambulance's A3 serving cell, average of the last 5 s (at the start of a trip: the seconds there are) | traces, `sinr_<cell>` of the A3 serving cell (0015) |
 
 - Signal quality is included (RidmalChamod, 2026-12-30) because the network condition should count. It is about the same for
   every choice, since the ambulance uses the same tower, so it may help little. Results are reported with and without it.
-- Only what is known at that second is used. The exact form of each input is fixed before any result (phase-4.md, open values).
+- Only what is known at that second is used.
+- **Response time instead of load:** with a 30 ms AI, going from 50 to 60 % load adds 15 ms, but from 85 to 95 % adds 400 ms.
+  The cap keeps the few seconds near a full server (up to 3,000 ms) from pulling the linear model around.
+- **Missing values:** no predicted time, or a stay with no known end (`stay_open`), is 120 s, with an extra 0/1 input that
+  says so. 120 s is also the highest value of both inputs.
+- **Scaling:** every input is scaled to mean 0 and spread 1 on the training seeds.
+
+### Decision: how LinUCB learns
+Agreed by all three in [#107](https://github.com/RidmalChamod/MediEdge-AI/issues/107) (proposal by RidmalChamod, additions by
+Dilumi26), before any result.
+- **One model per choice** (stay / next / neighbour).
+- **Reward of a decision:** minus the cost of the scoring below (10 / 3 / 1 / 0.5), over the seconds from this decision to the next
+  one of the same trip (`stay_scoring.cost()`).
+- **Exploring:** 0.1, 0.5, 1 and 2 are tried; the one with the lowest cost on the training seeds is kept. 0 (no exploring) is
+  an extra check.
+- **Training and test:** one seed is left out in turn, as for the HMM (0018). Every trip gets a test score, and the exploring value is
+  chosen without the test seed. No learning and no exploring on the test seed.
+- **Main case, shown first:** the AI keeps running on the old server, `road_next` predictions, 30 ms AI, 10 ms delay per
+  area, 20 s preparation, 1 s switch. These are middle values; all other values are reported too.
+- **B6 is also tested with the response time** instead of the load (capped at 500 ms, divided by 500 so that its weights keep their
+  meaning). Otherwise LinUCB could win because of a better input, not because it learns.
 
 ### Decision: how the methods decide
 Chosen by RidmalChamod on 2026-12-30 (#106), before any scores.
