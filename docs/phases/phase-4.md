@@ -90,6 +90,15 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-31 — Task 5: B5 and B6 tuned, simple methods scored (`RidmalChamod`, #106)
+- [EXP-012](../experiments.md#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored), main case. Cost per trip: always 286.6,
+  never 280.5, skip short stays 285.2, B5 140.2, B6 124.2, **B6 with the response time 122.7: the one LinUCB has to beat.**
+- `scripts/sim/tune_baselines.py`. Agreed by the owner before any result, also for LinUCB: tuned in the main case only (look
+  again in task 9); Phase 5 engine without the 100 ms rule and without failures; one more value when the largest
+  candidate is chosen.
+- Runner and engine: an old preparation is cancelled at once, not after 5 s, when a free neighbour is chosen for a missed
+  move (Dilumi26, review of #118).
+
 ### 2026-12-31 — Task 6: LinUCB's open values fixed (`RidmalChamod`, #107)
 - Inputs, reward, exploring, training and test seeds, and the main case are in 0019, before any result. Agreed by all three;
   Dilumi26 added the cap, the scaling, the A3 serving cell, the reward of one decision, one model per choice and the

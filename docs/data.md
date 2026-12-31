@@ -981,7 +981,10 @@ delay per area and the 100 ms limit in `configs/edge_servers.json`.
 python scripts/sim/run_trips.py --case runs --prep 20 --switch 1 --pred results/predictions/road_graph_isd800_a3.csv
 python scripts/sim/score_runs.py results/runs/always_runs_p20_s1.csv     # or results/runs/*.csv
 ```
-These commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
+Weights of B5 and B6, and the scores of all simple methods ([EXP-012](experiments.md#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored), about 6 minutes):
+`python scripts/sim/tune_baselines.py --jobs 6`
+
+The first two commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
 the stay in the next area).
 
 Input: the runner's log (`results/runs/<method>_<case>_p<prep>_s<switch>.csv`, not in git), one row per second of every

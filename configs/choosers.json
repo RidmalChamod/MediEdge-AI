@@ -11,5 +11,9 @@
   "_b6": "B6, candidates in units of load (0.1 = 10 points of load): cost of a move, of each server area away from the ambulance's next area, and of each dB below the strongest server. To be tuned on the training seeds (0017).",
   "b6_move": [0, 0.05, 0.1, 0.2, 0.4],
   "b6_route": [0, 0.1, 0.2, 0.4],
-  "b6_signal": [0, 0.01, 0.03]
+  "b6_signal": [0, 0.01, 0.03],
+  "_response_cap_ms": "Highest response time that B6 (response time version) and LinUCB see, ms (0019).",
+  "response_cap_ms": 500,
+  "_main_case": "The values the weights are tuned with, and that are shown first (0019, #107).",
+  "main_case": {"case": "runs", "ai_ms": 30, "rtt_per_area_ms": 10, "prep_s": 20, "switch_s": 1}
 }
