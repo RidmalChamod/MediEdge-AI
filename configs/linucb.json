@@ -1,0 +1,17 @@
+{
+  "_note": "Values of LinUCB (src/mediedge/linucb.py, Phase 4 task 6, #107, decision 0019). Fixed before any result. The main case, the cap on the response time and the reward weights are in configs/choosers.json and configs/stay_scoring.json. Keys starting with '_' are ignored.",
+  "_explore": "How much it explores while learning: the value with the lowest cost on the training seeds is kept.",
+  "explore": [0.1, 0.5, 1, 2],
+  "_explore_check": "No exploring, only as an extra check: it cannot be chosen.",
+  "explore_check": 0,
+  "_ridge": "Start value of every model (LinUCB's usual 1): keeps the weights small while there are few examples.",
+  "ridge": 1,
+  "_orders": "The training runs are learned in this many random orders. The average and the spread are reported.",
+  "orders": 5,
+  "_seed": "First number of every random seed (orders, random choices for the scaling).",
+  "seed": 2026,
+  "_time_cap_s": "Highest predicted time and stay, also used when they are missing.",
+  "time_cap_s": 120,
+  "_signal_s": "The signal is the average of the last seconds.",
+  "signal_s": 5
+}

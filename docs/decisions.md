@@ -1295,14 +1295,30 @@ scored as wrong. Phase 4 also needs values for server load and delay, which we h
   The cap keeps the few seconds near a full server (up to 3,000 ms) from pulling the linear model around.
 - **Missing values:** no predicted time, or a stay with no known end (`stay_open`), is 120 s, with an extra 0/1 input that
   says so. 120 s is also the highest value of both inputs.
-- **Scaling:** every input is scaled to mean 0 and spread 1 on the training seeds.
+- **Scaling:** every input is scaled to mean 0 and spread 1 on the training seeds. An input that never changes is left out:
+  the probability of the road graph is always 1.
+- **Delay:** the response time counts from the ambulance's next area, as in B6, so both get the same input.
+- **Missed move:** the predicted time is 0, and the stay is the time left until the next area.
 
 ### Decision: how LinUCB learns
 Agreed by all three in [#107](https://github.com/RidmalChamod/MediEdge-AI/issues/107) (proposal by RidmalChamod, additions by
 Dilumi26), before any result.
-- **One model per choice** (stay / next / neighbour).
-- **Reward of a decision:** minus the cost of the scoring below (10 / 3 / 1 / 0.5), over the seconds from this decision to the next
-  one of the same trip (`stay_scoring.cost()`).
+- **One model per choice** (stay / next / neighbour), each with a constant input of 1, so it can learn that a choice is cheaper
+  on average. A choice that is not possible (no free neighbour) is not offered, and its model does not learn from that decision.
+- **Reward of a decision:** minus the cost of the scoring below (10 / 3 / 1 / 0.5), over the seconds the ambulance is in the area
+  the decision is about: from entering it (or from the decision, if the move was missed) until it enters the next area. If the
+  ambulance goes somewhere else, only a wasted preparation counts. **Changed after the first result** (see below).
+  A wasted preparation counts for the decision that started it. The models learn after each
+  trip, when these costs are known.
+- **Scaled cost:** mean 0 and spread 1 on the training seeds. The scaling values, also those of the inputs, come from playing
+  the training trips once with random choices. Without it, exploring values of 0.1 to 2 would have almost no effect.
+- **Why the reward was changed** (proposed by RidmalChamod on 2026-12-31, to be agreed in #107): at first a decision was judged
+  until the next decision. That next decision often comes 1–2 s after the switch: 69 % of the counted seconds were before it.
+  LinUCB saw the price of a move but not its benefit, and chose "stay" in 83 % of its decisions (cost 165.7; B6 with the
+  response time 122.7). Only this rule was changed, before the second run. Both results are in
+  [EXP-013](experiments.md#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods).
+- **One pass** over the training trips (750 runs), in **5 random orders** with fixed seeds; the average and the spread are reported,
+  and the cost while it learns is plotted.
 - **Exploring:** 0.1, 0.5, 1 and 2 are tried; the one with the lowest cost on the training seeds is kept. 0 (no exploring) is
   an extra check.
 - **Training and test:** one seed is left out in turn, as for the HMM (0018). Every trip gets a test score, and the exploring value is
