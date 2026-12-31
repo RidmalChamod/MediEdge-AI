@@ -12,13 +12,14 @@ failures. The same rules are planned for LinUCB (#107).
 4. The trips of the seeds left out, together, are scored with src/mediedge/stay_scoring.py, next to always, never and skip.
 
 Output (git-ignored): results/tuning/candidates.csv (four measures per candidate, trip and repeat; used again when the
-script is started again, --fresh: not), results/tuning/weights.csv, results/runs/<method>-tuned_engine-wait-nolimit_*.csv,
+script is started again, unless the code, the values or the predictions have changed), results/tuning/weights.csv, results/runs/<method>-tuned_engine-wait-nolimit_*.csv,
 results/scores/simple_methods.csv.
 
 Usage (800 m; needs results/predictions/road_next_isd800_a3.csv, data.md section 12):
   python scripts/sim/tune_baselines.py --jobs 5
 """
 import argparse
+import hashlib
 import itertools
 import sys
 from multiprocessing import Pool
@@ -38,6 +39,9 @@ from run_trips import DATA, signals  # noqa: E402
 LISTS = {"b5": ("b5_load_db",), "b6": ("b6_move", "b6_route", "b6_signal")}
 LISTS["b6r"] = LISTS["b6"]
 FIXED = ("always", "never", "skip")
+PRED = ROOT / "results" / "predictions" / "road_next_isd800_a3.csv"
+CODE = ("choosers", "edge_servers", "engine", "patient_history", "preparation", "runner", "safety", "stay_scoring", "trigger")
+VALUES = ("choosers", "edge_servers", "preparation", "runner", "safety", "stay_scoring", "trigger")
 W = {}                                                    # what every worker keeps
 
 
@@ -48,7 +52,7 @@ def setup():
     edge_map = load_edge_map(DATA / "edge_groups_isd800.csv")
     towers = pd.read_csv(DATA / "towers_uniform_isd800.csv")
     truth = truth_table(*load_labels(DATA / "site_labels_isd800_a3.csv"), edge_map=edge_map)
-    pred = pd.read_csv(ROOT / "results" / "predictions" / "road_next_isd800_a3.csv")
+    pred = pd.read_csv(PRED)
     trips = {k: g for k, g in runner.trip_rows(pred, truth, edge_map).groupby("trip_id", sort=False)}
     near = es.neighbours(towers, edge_map, scfg["neighbour_m"])
     areas = es.areas_between(near).set_index(["from_edge", "to_edge"]).areas.to_dict()
@@ -72,31 +76,40 @@ def chooser(method: str, weights: tuple):
             "skip": ch.SkipShort(m["prep_s"], c["margin_s"], c["floor_s"])}[method]
 
 
+def play_run(tid: str, g: pd.DataFrame, r: int, choose, at_once: bool = False) -> pd.DataFrame:
+    """The runner's log of one trip and repeat, in the main case. choose: a new chooser."""
+    state = es.server_state(tid, r, int(g.t_trip_s.max()) + 1, list(W["near"]), W["scfg"])
+    engine = en.Engine(tid, r, g.cur_edge.iat[0], W["rules"], en.Setup(**W["plan"], at_once=at_once))
+    log = runner.play(g, choose, W["rules"], state, W["scfg"]["load_max"], W["heard"].get(tid), engine)
+    log.insert(1, "repeat", r)
+    log.insert(2, "seed", g.seed.iat[0])
+    return log
+
+
 def play(method: str, weights: tuple, seeds=None) -> pd.DataFrame:
     """The runner's log of all trips (of these seeds) and repeats."""
-    plan, logs = en.Setup(**W["plan"], at_once=method == "b5"), []      # b5 knows no route: no time to wait for
+    logs = []
     for tid, g in W["trips"].items():
         if seeds is not None and g.seed.iat[0] not in seeds:
             continue
         if method == "b5":
             g = g.assign(next_edge=None, next_in_s=np.inf, prob=0.0)
         for r in range(1, W["scfg"]["repeats"] + 1):
-            state = es.server_state(tid, r, int(g.t_trip_s.max()) + 1, list(W["near"]), W["scfg"])
-            log = runner.play(g, chooser(method, weights), W["rules"], state, W["scfg"]["load_max"], W["heard"].get(tid),
-                              en.Engine(tid, r, g.cur_edge.iat[0], W["rules"], plan))
-            log.insert(1, "repeat", r)
-            log.insert(2, "seed", g.seed.iat[0])
-            logs.append(log)
+            logs.append(play_run(tid, g, r, chooser(method, weights), method == "b5"))  # b5 has no time to wait for
     return pd.concat(logs, ignore_index=True)
 
 
-def measures(log: pd.DataFrame) -> pd.DataFrame:
-    """The four measures of 0019 per trip and repeat, in the main case."""
+def over_limit(log: pd.DataFrame) -> np.ndarray:
+    """Per row: the AI runs and its average response time is over the limit, in the main case."""
     m = W["main"]
     ms = es.response_ms(m["ai_ms"], log.load, ss.extra_areas(log, W["areas"]) * m["rtt_per_area_ms"])
-    on = log.running.astype(bool)
+    return (log.running.astype(bool) & (ms > W["scfg"]["limit_ms"])).to_numpy()
+
+
+def measures(log: pd.DataFrame) -> pd.DataFrame:
+    """The four measures of 0019 per trip and repeat, in the main case. The same as stay_scoring.score()."""
     d = log[["trip_id", "repeat", "seed"]].assign(
-        interruption_s=~on, over_limit_s=on & (ms > W["scfg"]["limit_ms"]),
+        interruption_s=~log.running.astype(bool), over_limit_s=over_limit(log),
         starts=log.command == "start", moves=log.command == "switch")
     out = d.groupby(["trip_id", "repeat", "seed"], sort=False).sum().reset_index()
     out["wasted"] = out.starts - out.moves
@@ -139,6 +152,15 @@ def longer(lists: tuple, best: pd.Series) -> tuple:
     return tuple([*v, 2 * v[-1]] if any(c[i] == v[-1] for c in chosen) else list(v) for i, v in enumerate(lists))
 
 
+def fingerprint() -> str:
+    """Changes when the code, the values or the predictions behind the candidates change (line ends do not count)."""
+    files = [ROOT / "src" / "mediedge" / f"{n}.py" for n in CODE] + [ROOT / "configs" / f"{n}.json" for n in VALUES]
+    h = hashlib.sha256()
+    for f in (*files, PRED):
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=4, help="candidates played at the same time")
@@ -147,10 +169,14 @@ def main():
     cost, ccfg = ss.load_config()["weights"], ch.load_config()
     store = ROOT / "results" / "tuning" / "candidates.csv"
     store.parent.mkdir(parents=True, exist_ok=True)
+    mark = store.with_name("fingerprint.txt")
     done = pd.DataFrame()
-    if store.is_file() and not a.fresh:
+    if store.is_file() and not a.fresh and mark.is_file() and mark.read_text() == fingerprint():
         done = pd.read_csv(store, dtype={"weights": str}, keep_default_na=False)
-        print(f"[note] {store.relative_to(ROOT)} is used again: --fresh after a change of the code or the values")
+        print(f"[note] {store.relative_to(ROOT)} is used again: nothing has changed")
+    mark.write_text(fingerprint())
+    if not len(done):
+        store.unlink(missing_ok=True)
     with Pool(a.jobs, initializer=setup) as pool:
         def played(grids: dict) -> pd.DataFrame:
             nonlocal done
@@ -169,6 +195,10 @@ def main():
             if any(len(x) != len(y) for x, y in zip(wider[m], grids[m])):
                 print(f"[note] {m}: the largest value was chosen, tried with one more: {wider[m]}")
         best = choose(played(wider), cost)
+        for m in grids:
+            again = longer(wider[m], best[best.method == m].weights)
+            if any(len(x) != len(y) and len(y) != len(z) for x, y, z in zip(again, wider[m], grids[m])):
+                print(f"[note] {m}: the added value was chosen too: the best weight may be larger still")
         best.to_csv(store.with_name("weights.csv"), index=False, float_format="%.4f")
         print("\nWeights chosen without the seed left out:\n" + best.to_string(index=False))
 

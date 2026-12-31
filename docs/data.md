@@ -982,7 +982,8 @@ python scripts/sim/run_trips.py --case runs --prep 20 --switch 1 --pred results/
 python scripts/sim/score_runs.py results/runs/always_runs_p20_s1.csv     # or results/runs/*.csv
 ```
 Weights of B5 and B6, and the scores of all simple methods ([EXP-012](experiments.md#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored), about 6 minutes):
-`python scripts/sim/tune_baselines.py --jobs 6`
+`python scripts/sim/tune_baselines.py --jobs 6`. It keeps the played candidates in `results/tuning/` and plays them again when
+the code, the values or the predictions have changed.
 
 The first two commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
 the stay in the next area).

@@ -899,7 +899,8 @@ B6 with the response time move 0.05, route 0, signal 0 on all six.
 ### Conclusion
 1. Moving the AI only because the ambulance moves does not help here: always, never and skipping short stays cost about the same.
 2. Looking at the load halves the cost. The time over 100 ms makes up most of it.
-3. The signal got weight 0 in B6 every time.
+3. The signal got weight 0 in B6 every time. So did the distance in B6 with the response time: the response time already
+   includes the delay per area (Dilumi26, review of #123).
 4. LinUCB has to beat B6 with the response time.
 
 ### Limits
