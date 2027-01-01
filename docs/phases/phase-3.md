@@ -1,15 +1,13 @@
 # Phase 3 — HMM build + validate (Predict step)
 
-> **Started** 2026-12-28. Plan and owners agreed by the team (PR #73). The HMM design choices are decided
-> ([0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor), PR #90). Since 2026-12-29 `Dilumi26` owns
-> all open tasks of this phase.
+> **Done** 2026-12-30; end review 2027-01-01 (#117, led by `Dilumi26`). Plan and owners agreed by the team (PR #73); HMM
+> design choices in [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor) (PR #90). Since
+> 2026-12-29 `Dilumi26` owned all open tasks of this phase.
 >
-> **Runs in parallel with the new simulations.** The A3 values (3 dB / 0 s, [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2)),
-> the metrics and the baselines ([0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer)) are
-> decided. The traces and labels of the working layout exist since 2026-12-29: **800 m** (38 sites / 114 cells, one at
-> the hospital, 11 edge servers, [0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)),
-> checked in [EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check). Phase 3 code was started on the
-> 1732 m traces (7 sites); results on those are **provisional** until re-run at 800 m (task 6). The code stays.
+> **Results are at 800 m** (38 sites, 11 edge servers, [0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)),
+> with the 1732 m layout (7 sites) as a second set, in [EXP-007](../experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts).
+> They are provisional like all simulation results: synthetic layout, test values for the preparation time. Summary in
+> the [Review](#review).
 
 | | |
 |---|---|
@@ -195,30 +193,63 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 
 ## Review
 
-_Fill in at the end-of-phase meeting._
+Written by `Dilumi26` on 2027-01-01 (#117), to be agreed by the team in the review of this PR.
 
 | | |
 |---|---|
-| **End date** | |
-| **Architecture version at end** | vX.Y |
+| **End date** | 2026-12-30 (last task); review 2027-01-01 |
+| **Architecture version at end** | v3.2 proposed + decisions 0001, 0003–0018 (0018 from this phase) |
 
 ### Done
 | Task | Result / evidence (link) |
 |---|---|
-| | |
+| 1 Phase 3 meeting | Plan and owners agreed (PR #73); HMM design choices in [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor), accepted in PR #90 (#74) |
+| 2 Scoring tool | One tool scores any predictor for the next site and the next edge server, with the 0017 metrics; gives EXP-005's 94.3 % seen and 95.9 % right for the road graph (#75) |
+| 3 HMM | Next-site predictor with the road graph as prior and the SINR of all cells; values in `configs/hmm.json`, tuned on the training seeds ([data.md §11](../data.md#hmm-next-site-predictor), #76) |
+| 4 Coverage analyser | Entry, exit and stay per site and per edge server; forecast of the next edge server and the stay there for Phase 4 ([data.md §13](../data.md#13-coverage-stays-per-site-and-edge-server), #77) |
+| 5a Baselines B0–B4 | Same output format as the HMM, scored with task 2 ([EXP-009](../experiments.md#exp-009--simple-baselines-b0b4-on-the-a3-labels), #78) |
+| 5b EXP-007 | HMM vs B0–B4b with whole seeds and road speeds held out, both layouts ([EXP-007](../experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts), #79) |
+| 6 Re-run at 800 m | Traces, labels and baselines by `RidmalChamod` ([EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check), [EXP-011](../experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces)); HMM and coverage at 800 m in EXP-007 (#80) |
+
+Main result, 800 m, 20 s preparation, held-out seeds (EXP-007):
+
+| Predictor | Wasted preparations | Missed moves | Interruption per trip |
+|---|---|---|---|
+| Road graph (B4) | 32.9 % | 1.1 % | 2.19 s |
+| B4b (B4 without the server just left) | 5.0 % | 1.1 % | 2.98 s |
+| **HMM** | **4.4 %** | 2.3 % | 2.61 s |
+
+HMM − B4b: −0.38 s interruption (95 %: −0.83 to +0.06), so about equal. With a wrong route the HMM wastes 21.9 %, the road
+graph 48.3 % and B4b 36.0 %.
 
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| | | |
+| HMM on trips that leave the planned route | All 180 trips follow the shortest route, which suits the road graph | Phase 4 task 10 ([#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111)) |
+| Real preparation time for the coverage analyser (v3 minimum stay) | Not measured yet (0007) | Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)) |
 
 ### What we learned
-- 
+- **The road graph is hard to beat when every trip follows the planned route.** It sees 94 % of the moves 60 s ahead. The
+  HMM's gain is small on these trips; its clear gains are a wrong route (22 % instead of 48 % wasted) and a probability.
+- **Most waste of the road graph is one simple mistake:** 91 % is the edge server the ambulance has just left (EXP-011).
+  A tuned simple rule (B4b) fixes most of it. So every method is compared with a tuned simple rule, not only a plain one.
+- **7 sites (1732 m) made prediction too easy.** The denser 800 m layout was the real test, as the Risks table expected.
+- **No leaks between training and test:** hold out whole seeds (every traffic level together) and the road speeds too.
+- **A time matters as much as the next site:** a PREPARE with a time ≤ 60 s was followed by a move within 60 s 96.0 % of the
+  time, without a time only 11.3 %. Phase 5 only prepares with a time (0020).
+- **Many stays are short:** 36.6 % of the edge stays at 800 m are too short for a 30 s preparation. This is why Phase 4
+  can also stay on the old server (0019).
+- **A shared scoring tool first** (task 2) let all three members score their work the same way from day one.
 
 ### Architecture changes from this phase
 | Change | Decision record | New version |
 |---|---|---|
-| None / ... | | |
+| HMM details differ from v3 L4 item 1: states are sites (not gNBs), observations are the SINR of all cells (not RSRP, which is not in the traces), update every 1 s (not 500 ms) | [0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor) | None: details inside the L4 HMM tool; v3.2 stays proposed |
+| New baseline B4b (road graph without the server just left) | 0018 | None |
 
 ### Input for the thesis
-Results, figures or problems from this phase worth writing about.
+- EXP-007: the table above, the wrong-route test and the bootstrap intervals; both layouts, to show why the layout matters.
+- The road graph's waste: 91 % is the server just left, and how B4b removes it.
+- The stay distribution at 800 m (data.md §13), as the reason for staying on the old server in Phase 4.
+- The HMM design (0018): road graph as prior, SINR as observation, values tuned on held-out seeds.
+- Limit: all 180 trips follow the planned route; the detour trips (#111) test the HMM where it should help most.

@@ -2,6 +2,11 @@
 
 Project milestones, newest first. Detailed history is in each phase file's **Log** (`docs/phases/`) and in git.
 
+## 2027-01-01
+- **Phase 3 — HMM build + validate done** (end review in `docs/phases/phase-3.md`, #117): HMM next-site predictor, scoring
+  tool, coverage analyser and baselines B0–B4b (decisions 0017, 0018). At 800 m the HMM is about equal to B4b and
+  much better than the road graph with a wrong route (EXP-007).
+
 ## 2026-12-22
 - **Phase 2 — Handover model (A3) started**, in parallel with Phase 1: owners agreed; results provisional until the
   supervisor accepts the working network (decision 0013).
