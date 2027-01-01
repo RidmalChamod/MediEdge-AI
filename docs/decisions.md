@@ -1312,7 +1312,7 @@ Dilumi26), before any result.
   trip, when these costs are known.
 - **Scaled cost:** mean 0 and spread 1 on the training seeds. The scaling values, also those of the inputs, come from playing
   the training trips once with random choices. Without it, exploring values of 0.1 to 2 would have almost no effect.
-- **Why the reward was changed** (proposed by RidmalChamod on 2026-12-31, to be agreed in #107): at first a decision was judged
+- **Why the reward was changed** (proposed by RidmalChamod in #107, agreed by all three on 2026-12-31): at first a decision was judged
   until the next decision. That next decision often comes 1–2 s after the switch: 69 % of the counted seconds were before it.
   LinUCB saw the price of a move but not its benefit, and chose "stay" in 83 % of its decisions (cost 165.7; B6 with the
   response time 122.7). Only this rule was changed, before the second run. Both results are in

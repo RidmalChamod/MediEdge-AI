@@ -90,12 +90,21 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2026-12-31 — Task 7: LinUCB with the HMM (`RidmalChamod`, #108)
+- [EXP-014](../experiments.md#exp-014--linucb-and-b6-with-the-hmms-predictions), main case. Cost per trip with the HMM: LinUCB 125.4, B6
+  with the response time 123.8 (road graph: 126.6 and 122.7). The two predictors are about equal on these trips, and B6
+  stays the best method.
+- B6 also gets the HMM's predictions, so the predictor and the method can be told apart (choice of the owner).
+- `--pred hmm` in `tune_baselines.py` and `train_linucb.py`; LinUCB itself is unchanged.
+- EXP-013: training cost per exploring value added (Dilumi26, review of #124).
+- Next: the final comparison (task 9).
+
 ### 2026-12-31 — Task 6: LinUCB built and scored twice (`RidmalChamod`, #107)
 - [EXP-013](../experiments.md#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods), main case. Cost per trip:
   first reward rule 165.7, changed rule **126.6**; B6 with the response time 122.7. **LinUCB does not beat it** (3.8 worse,
   95 %: 2.5 to 5.2). The signal makes no difference.
 - Reward rule changed after the first result: a decision is judged in the area it is about, not until the next decision (0019).
-  To be agreed in #107. No more changes to LinUCB on these trips; the new trips (task 10) are the fresh test.
+  Agreed by all three. No more changes to LinUCB on these trips; the new trips (task 10) are the fresh test.
 - `src/mediedge/linucb.py`, `configs/linucb.json`, `scripts/sim/train_linucb.py`.
 - Next: the same with the HMM (task 7).
 

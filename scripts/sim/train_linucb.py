@@ -7,13 +7,15 @@ Main case, trips, engine and scoring are those of tune_baselines.py, so the resu
    and is then played frozen on the same training runs. The exploring value with the lowest cost there (average of the
    orders) is kept. The seed left out is not used for this.
 3. The frozen models play the seed left out. 0 (no exploring) is played too, as an extra check.
-All of this with and without the signal as an input.
+All of this with and without the signal as an input. --pred hmm uses the HMM's predictions and their probability instead of
+the road graph's (#108); the names of the output files then end in _hmm.
 
 Output (git-ignored): results/tuning/linucb.json (everything needed for the tables), results/scores/linucb.csv (per version
 and order), results/scores/linucb_learning.png (cost while learning).
 
 Usage (after tune_baselines.py):
   python scripts/sim/train_linucb.py --jobs 6
+  python scripts/sim/train_linucb.py --jobs 6 --pred hmm
 """
 import argparse
 import json
@@ -35,8 +37,8 @@ VERSIONS = {"with signal": (), "without signal": ("signal_db",)}
 W = tb.W
 
 
-def setup():
-    tb.setup()
+def setup(pred: str = "road"):
+    tb.setup(pred)
     cfg, m = lu.load_config(), W["main"]
     cost = ss.load_config()["weights"]
     context = lu.Context(W["near"], W["areas"], m["ai_ms"], m["rtt_per_area_ms"], W["ccfg"]["response_cap_ms"],
@@ -138,19 +140,21 @@ def keep(fits: list[dict], values: list[float]) -> dict:
     return {k: min(g.items(), key=lambda i: (i[1], i[0][2]))[0][2] for k, g in t.groupby(level=[0, 1])}
 
 
-def start_worker(seeds):
-    setup()
+def start_worker(seeds, pred="road"):
+    setup(pred)
     W["seeds"] = seeds
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=4, help="trainings at the same time")
+    ap.add_argument("--pred", choices=list(tb.PREDS), default="road", help="predictions of the road graph or of the HMM")
     a = ap.parse_args()
-    setup()
+    end = tb.suffix(a.pred)
+    setup(a.pred)
     seeds = sorted({int(g.seed.iat[0]) for g in W["trips"].values()})
     cfg = W["lcfg"]
-    with Pool(a.jobs, initializer=start_worker, initargs=(seeds,)) as pool:
+    with Pool(a.jobs, initializer=start_worker, initargs=(seeds, a.pred)) as pool:
         scaler = scalers(pool.map(random_runs, seeds, chunksize=1), seeds)
         jobs = [(v, s, o, e, scaler[v, s]) for v in VERSIONS for s in seeds for o in range(1, cfg["orders"] + 1)
                 for e in [*cfg["explore"], cfg["explore_check"]]]
@@ -170,19 +174,19 @@ def main():
     res["cost"] = total(res)
     res["check"] = res.explore == cfg["explore_check"]
     table = res.groupby(["version", "check", "order"])[[*ss.MEASURES, "cost"]].mean().reset_index()
-    store = ROOT / "results" / "tuning" / "linucb.json"
+    store = ROOT / "results" / "tuning" / f"linucb{end}.json"
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(json.dumps({"fits": fits, "best": [[*k, v] for k, v in best.items()],
                                  "made": [{**{k: f[k] for k in ("version", "seed", "order", "explore")}, **n}
                                           for f, (_, n) in zip(todo, tested)]}))
-    out = ROOT / "results" / "scores" / "linucb.csv"
+    out = ROOT / "results" / "scores" / f"linucb{end}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False, float_format="%.4f")
-    res.to_csv(store.with_name("linucb_runs.csv"), index=False)
+    res.to_csv(store.with_name(f"linucb_runs{end}.csv"), index=False)
     print("\nSeeds left out, per run: average of the orders (spread)")
     g = table.groupby(["version", "check"])[[*ss.MEASURES, "cost"]]
     print((g.mean().round(3).astype(str) + " (" + g.std().round(3).astype(str) + ")").to_string())
-    plot(fits, best, out.with_name("linucb_learning.png"))
+    plot(fits, best, out.with_name(f"linucb_learning{end}.png"))
     print(f"[ok] {out.relative_to(ROOT)}")
 
 

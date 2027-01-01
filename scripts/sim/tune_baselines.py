@@ -1,7 +1,8 @@
 """Tune the weights of B5 and B6 and score all simple methods (Phase 4 task 5, #106; decisions 0017 and 0019).
 
 Main case only (configs/choosers.json, main_case), with the Phase 5 engine, without its 100 ms rule and without server
-failures. The same rules are planned for LinUCB (#107).
+failures. The same rules are used for LinUCB (#107). --pred hmm uses the HMM's predictions instead of the road graph's (#108):
+then only b6r is tuned, and the names of the output files end in _hmm.
 
 1. Every candidate of configs/choosers.json is played on all trips and repeats. b6r = B6 with the response time instead
    of the load.
@@ -15,8 +16,9 @@ Output (git-ignored): results/tuning/candidates.csv (four measures per candidate
 script is started again, unless the code, the values or the predictions have changed), results/tuning/weights.csv, results/runs/<method>-tuned_engine-wait-nolimit_*.csv,
 results/scores/simple_methods.csv.
 
-Usage (800 m; needs results/predictions/road_next_isd800_a3.csv, data.md section 12):
+Usage (800 m; needs results/predictions/road_next_isd800_a3.csv or hmm_isd800_a3.csv, data.md section 12):
   python scripts/sim/tune_baselines.py --jobs 5
+  python scripts/sim/tune_baselines.py --jobs 5 --pred hmm
 """
 import argparse
 import hashlib
@@ -39,21 +41,27 @@ from run_trips import DATA, signals  # noqa: E402
 LISTS = {"b5": ("b5_load_db",), "b6": ("b6_move", "b6_route", "b6_signal")}
 LISTS["b6r"] = LISTS["b6"]
 FIXED = ("always", "never", "skip")
-PRED = ROOT / "results" / "predictions" / "road_next_isd800_a3.csv"
+PREDS = {k: ROOT / "results" / "predictions" / f"{n}_isd800_a3.csv" for k, n in (("road", "road_next"), ("hmm", "hmm"))}
+TUNED = {"road": ("b5", "b6", "b6r"), "hmm": ("b6r",)}
 CODE = ("choosers", "edge_servers", "engine", "patient_history", "preparation", "runner", "safety", "stay_scoring", "trigger")
 VALUES = ("choosers", "edge_servers", "preparation", "runner", "safety", "stay_scoring", "trigger")
 W = {}                                                    # what every worker keeps
 
 
-def setup():
-    """Load everything once per worker."""
+def suffix(pred: str) -> str:
+    """End of the output file names."""
+    return "" if pred == "road" else f"_{pred}"
+
+
+def setup(pred: str = "road"):
+    """Load everything once per worker. pred: whose predictions (PREDS)."""
     ccfg, scfg, rcfg = ch.load_config(), es.load_config(), runner.load_config()
     main = ccfg["main_case"]
     edge_map = load_edge_map(DATA / "edge_groups_isd800.csv")
     towers = pd.read_csv(DATA / "towers_uniform_isd800.csv")
     truth = truth_table(*load_labels(DATA / "site_labels_isd800_a3.csv"), edge_map=edge_map)
-    pred = pd.read_csv(PRED)
-    trips = {k: g for k, g in runner.trip_rows(pred, truth, edge_map).groupby("trip_id", sort=False)}
+    rows = runner.trip_rows(pd.read_csv(PREDS[pred]), truth, edge_map)
+    trips = {k: g for k, g in rows.groupby("trip_id", sort=False)}
     near = es.neighbours(towers, edge_map, scfg["neighbour_m"])
     areas = es.areas_between(near).set_index(["from_edge", "to_edge"]).areas.to_dict()
     checks = {**safety.load_config(), "limit_rule": False}
@@ -155,11 +163,11 @@ def longer(lists: tuple, best: pd.Series) -> tuple:
     return tuple([*v, 2 * v[-1]] if any(c[i] == v[-1] for c in chosen) else list(v) for i, v in enumerate(lists))
 
 
-def fingerprint() -> str:
+def fingerprint(pred: str) -> str:
     """Changes when the code, the values or the predictions behind the candidates change (line ends do not count)."""
     files = [ROOT / "src" / "mediedge" / f"{n}.py" for n in CODE] + [ROOT / "configs" / f"{n}.json" for n in VALUES]
     h = hashlib.sha256()
-    for f in (*files, PRED):
+    for f in (*files, PREDS[pred]):
         h.update(f.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()
 
@@ -167,20 +175,24 @@ def fingerprint() -> str:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=4, help="candidates played at the same time")
+    ap.add_argument("--pred", choices=list(PREDS), default="road", help="predictions of the road graph or of the HMM")
     ap.add_argument("--fresh", action="store_true", help="play every candidate again")
     a = ap.parse_args()
     cost, ccfg = ss.load_config()["weights"], ch.load_config()
-    store = ROOT / "results" / "tuning" / "candidates.csv"
+    if not PREDS[a.pred].is_file():
+        sys.exit(f"[stop] {PREDS[a.pred]} not found: see data.md section 12")
+    end = suffix(a.pred)
+    store = ROOT / "results" / "tuning" / f"candidates{end}.csv"
     store.parent.mkdir(parents=True, exist_ok=True)
-    mark = store.with_name("fingerprint.txt")
+    mark = store.with_name(f"fingerprint{end}.txt")
     done = pd.DataFrame()
-    if store.is_file() and not a.fresh and mark.is_file() and mark.read_text() == fingerprint():
+    if store.is_file() and not a.fresh and mark.is_file() and mark.read_text() == fingerprint(a.pred):
         done = pd.read_csv(store, dtype={"weights": str}, keep_default_na=False)
         print(f"[note] {store.relative_to(ROOT)} is used again: nothing has changed")
-    mark.write_text(fingerprint())
+    mark.write_text(fingerprint(a.pred))
     if not len(done):
         store.unlink(missing_ok=True)
-    with Pool(a.jobs, initializer=setup) as pool:
+    with Pool(a.jobs, initializer=setup, initargs=(a.pred,)) as pool:
         def played(grids: dict) -> pd.DataFrame:
             nonlocal done
             jobs = [(m, w) for m, lists in grids.items() for w in itertools.product(*lists)]
@@ -191,7 +203,7 @@ def main():
             keep = pd.MultiIndex.from_tuples([(m, name(w)) for m, w in jobs])
             return done[pd.MultiIndex.from_frame(done[["method", "weights"]]).isin(keep)]
 
-        grids = {m: tuple(ccfg[k] for k in keys) for m, keys in LISTS.items()}
+        grids = {m: tuple(ccfg[k] for k in LISTS[m]) for m in TUNED[a.pred]}
         best = choose(played(grids), cost)
         wider = {m: longer(v, best[best.method == m].weights) for m, v in grids.items()}
         for m in grids:
@@ -202,10 +214,10 @@ def main():
             again = longer(wider[m], best[best.method == m].weights)
             if any(len(x) != len(y) and len(y) != len(z) for x, y, z in zip(again, wider[m], grids[m])):
                 print(f"[note] {m}: the added value was chosen too: the best weight may be larger still")
-        best.to_csv(store.with_name("weights.csv"), index=False, float_format="%.4f")
+        best.to_csv(store.with_name(f"weights{end}.csv"), index=False, float_format="%.4f")
         print("\nWeights chosen without the seed left out:\n" + best.to_string(index=False))
 
-        setup()
+        setup(a.pred)
         m = W["main"]
         jobs = [(k, (), None) for k in FIXED] + [(r.method, values(r.weights), {r.seed_left_out}) for r in best.itertuples()]
         logs = {}
@@ -218,11 +230,11 @@ def main():
         assert log.groupby(["trip_id", "repeat"]).ngroups == len(W["trips"]) * W["scfg"]["repeats"]
         tuned = "" if method in FIXED else "-tuned"
         start = "once" if method == "b5" else "wait"
-        log.to_csv(runs / f"{method}{tuned}_engine-{start}-nolimit_{m['case']}_p{m['prep_s']}_s{m['switch_s']}.csv",
+        log.to_csv(runs / f"{method}{tuned}{end.replace('_', '-')}_engine-{start}-nolimit_{m['case']}_p{m['prep_s']}_s{m['switch_s']}.csv",
                    index=False, float_format="%.4f")
         t = ss.score(log, W["areas"], m["switch_s"], [m["ai_ms"]], [m["rtt_per_area_ms"]], W["scfg"]["limit_ms"])
         rows.append({"method": method, **t.iloc[0].to_dict(), "cost": ss.cost(t.iloc[0], cost)})
-    out = ROOT / "results" / "scores" / "simple_methods.csv"
+    out = ROOT / "results" / "scores" / f"simple_methods{end}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table = pd.DataFrame(rows).drop(columns="group")
     table.to_csv(out, index=False, float_format="%.4f")
