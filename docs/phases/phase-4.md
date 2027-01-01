@@ -90,6 +90,13 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2027-01-01 — Task 10: trips that leave the planned route (`Dilumi26`, #111)
+- `scripts/sumo/make_detour_trips.py` ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)):
+  30 detour trips (seed 7) and 20 trips with a hospital change (seed 8), off-peak traffic. Every driven route is a fixed list of
+  roads, so SUMO and Simu5G play the same trip; `planned_routes.csv` keeps the planned route and where the trip leaves it.
+- Trial run in SUMO: all 50 ambulances arrive, no teleports. Detours add 208 to 1,645 m (median 728 m).
+- Proposed in #111; the counts, the method and the second hospital are agreed there before the Simu5G runs.
+
 ### 2026-12-31 — Task 7: LinUCB with the HMM (`RidmalChamod`, #108)
 - [EXP-014](../experiments.md#exp-014--linucb-and-b6-with-the-hmms-predictions), main case. Cost per trip with the HMM: LinUCB 125.4, B6
   with the response time 123.8 (road graph: 126.6 and 122.7). The two predictors are about equal on these trips, and B6
