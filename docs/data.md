@@ -1025,7 +1025,7 @@ python scripts/sumo/make_detour_trips.py --kind hospital_change --seeds 8 --n-tr
 | Kind | Planned route | Driven route |
 |---|---|---|
 | `detour` | shortest route to Gate 1 | passes one extra road 300–800 m from the planned route, near the middle of the trip (40–60 % of its length); at least 200 m longer; leaves the planned route after at least 20 % of it |
-| `hospital_change` | shortest route to Gate 1 | follows the planned route to 30–70 % of its length, then the shortest route to a second hospital: Lady Ridgeway Hospital for Children, Baseline Road, Borella (`--hospital`, an approximate point on Baseline Road, to be checked) |
+| `hospital_change` | shortest route to Gate 1 | follows the planned route to 30–70 % of its length, then the shortest route to a second hospital: Lady Ridgeway Hospital for Children, Borella (6.919541, 79.876410, checked on a map; the ambulance arrives on Park Avenue, about 30 m away; `--hospital`) |
 
 Every driven route is a fixed list of roads in `ambulances.rou.xml`, so SUMO and Simu5G play the same trip.
 
@@ -1039,6 +1039,9 @@ Trial run (2027-01-01, SUMO only):
 | Kind | Trips | Arrived | Teleports | Planned route (median) | Driven − planned | Travel time (median) |
 |---|---|---|---|---|---|---|
 | `detour`, seed 7 | 30 | 30 | 0 | 1.8 km | +728 m (+208 to +1,645) | 4.6 min |
-| `hospital_change`, seed 8 | 20 | 20 | 0 | 2.0 km | +546 m (−355 to +1,207) | 4.3 min |
+| `hospital_change`, seed 8 | 20 | 20 | 1 (a background car, see below) | 2.0 km | +647 m (−164 to +1,032) | 4.3 min |
+
+The one teleport in seed 8 is a background car (`bg273`) after a collision in a junction at 1,353 s; SUMO moves it 3 s ahead. No
+ambulance is affected. To be agreed in #111 whether this is accepted (0009 asks for no teleports).
 
 These trips are reported separately from the 180 normal trips.

@@ -94,7 +94,8 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 - `scripts/sumo/make_detour_trips.py` ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)):
   30 detour trips (seed 7) and 20 trips with a hospital change (seed 8), off-peak traffic. Every driven route is a fixed list of
   roads, so SUMO and Simu5G play the same trip; `planned_routes.csv` keeps the planned route and where the trip leaves it.
-- Trial run in SUMO: all 50 ambulances arrive, no teleports. Detours add 208 to 1,645 m (median 728 m).
+- Trial run in SUMO: all 50 ambulances arrive. Detours add 208 to 1,645 m (median 728 m). One background car is teleported
+  for 3 s in seed 8 (a collision in a junction); no ambulance is affected.
 - Proposed in #111; the counts, the method and the second hospital are agreed there before the Simu5G runs.
 
 ### 2026-12-31 — Task 7: LinUCB with the HMM (`RidmalChamod`, #108)

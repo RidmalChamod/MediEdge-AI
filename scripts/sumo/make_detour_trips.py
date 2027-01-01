@@ -9,7 +9,7 @@ make_ambulance_trips.py (decision 0009), so only the route differs.
                    pickup -> extra road -> Gate 1. It is at least 200 m longer and leaves the planned route after at
                    least 20 % of it. Like a closed road, or a driver who takes another way.
   hospital_change  The ambulance drives the planned route to Gate 1 and turns, at 30-70 % of its length, to a second
-                   hospital (--hospital, default: Lady Ridgeway Hospital for Children, Baseline Road, Borella).
+                   hospital (--hospital, default: Lady Ridgeway Hospital for Children, Borella).
 
 Every driven route is written as a fixed list of roads in ambulances.rou.xml, so SUMO and Simu5G play the same trip.
 The planned route and the point where the driven route leaves it are in planned_routes.csv: the second at which it leaves
@@ -38,9 +38,9 @@ import make_ambulance_trips as mat  # noqa: E402  (also finds SUMO and sets SUMO
 from test_ambulance import GATE  # noqa: E402
 
 KINDS = ("detour", "hospital_change")
-# Lady Ridgeway Hospital for Children, on Dr. Danister de Silva Mawatha (Baseline Road), Borella. Approximate point on
-# Baseline Road: check it on a map before the trips are made (#111).
-SECOND_HOSPITAL = (6.9190, 79.8779)
+# Lady Ridgeway Hospital for Children, Borella (point checked on a map by Dilumi26, #111). The ambulance arrives on the
+# nearest road, Park Avenue, about 30 m away.
+SECOND_HOSPITAL = (6.919541, 79.876410)
 DETOUR_AT = (0.4, 0.6)          # share of the planned route where the extra road is looked for
 DETOUR_M = (300, 800)           # distance of the extra road from that point
 MIN_EXTRA_M = 200               # a detour is at least this much longer than the planned route
