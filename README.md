@@ -101,7 +101,7 @@ flowchart LR
 | 2 | Handover model (A3) | 🟡 Work done; end review left |
 | 3 | HMM build + validate | 🟡 Work done (EXP-007); end review left |
 | 4 | LinUCB edge scorer | 🟡 In progress (servers and test runner done; 0019 agreed by the supervisor) |
-| 5 | L4 decision engine | 🟡 In progress (plan agreed, timing trigger done) |
+| 5 | L4 decision engine | 🟡 In progress (engine and comparison done, EXP-015; end review left) |
 | 6 | LLM agents (LoRA) | ⚪ Not started |
 | 7 | Full evaluation | ⚪ Not started |
 | 8 | Conference paper draft | ⚪ Not started |
