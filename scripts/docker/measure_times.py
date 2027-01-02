@@ -17,7 +17,8 @@ Usage (Docker Desktop running, an NVIDIA GPU, nothing else heavy on the computer
   python scripts/docker/measure_times.py --repeats 20             # warm
   python scripts/docker/measure_times.py --repeats 20 --cold
 
-Output (git-ignored): results/docker/docker_times_<warm|cold>.csv, one row per repeat, times in ms, and in MB:
+Output (git-ignored): results/docker/docker_times_<warm|cold>.csv, one row per repeat, times in ms. Repeat 0 is the extra start.
+Also the Docker version, the image store, and in MB:
   gpu_mb     GPU memory of the AI
   model_mb   the model file
   image_mb   the image as Docker reports it: the download size with Docker's containerd image store, else the unpacked size
@@ -118,13 +119,13 @@ def main():
     if others:
         raise SystemExit(f"[stop] other containers are running and would change the times: {', '.join(others)}")
     image_mb = int(docker("image", "inspect", "-f", "{{.Size}}", IMAGE)) / 1e6
-    if not a.cold:
-        first = one(a.port, a.answers, a.sizes, a.cold, image_mb)
-        print(f"extra start, not counted: ready after {first['preparation'] / 1000:.1f} s", flush=True)
+    store = "containerd" if "containerd" in docker("info", "-f", "{{.DriverStatus}}") else "classic"
+    about = {"docker": docker("version", "-f", "{{.Server.Version}}"), "image_store": store}
     rows = []
-    for i in range(a.repeats):
-        rows.append(one(a.port, a.answers, a.sizes, a.cold, image_mb))
-        print(f"{i + 1} of {a.repeats}: ready after {rows[-1]['preparation'] / 1000:.1f} s", flush=True)
+    for i in range(1 if a.cold else 0, a.repeats + 1):
+        rows.append({"repeat": i, **one(a.port, a.answers, a.sizes, a.cold, image_mb), **about})
+        name = f"{i} of {a.repeats}" if i else "extra start, not counted"
+        print(f"{name}: ready after {rows[-1]['preparation'] / 1000:.1f} s", flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
     f = a.out / f"docker_times_{'cold' if a.cold else 'warm'}.csv"
     with open(f, "w", newline="") as h:
@@ -133,9 +134,11 @@ def main():
         w.writerows(rows)
     print(f"\n{'step':<24}{'mean':>10}{'sd':>9}{'min':>10}{'max':>10}   (ms; *_mb: MB)")
     for k in rows[0]:
-        v = [r[k] for r in rows]
+        if k == "repeat" or k in about:
+            continue
+        v = [r[k] for r in rows if r["repeat"]]
         print(f"{k:<24}{st.mean(v):>10.1f}{st.stdev(v) if len(v) > 1 else 0:>9.1f}{min(v):>10.1f}{max(v):>10.1f}")
-    print(f"[ok] {f}")
+    print(f"Docker {about['docker']}, image store: {store}\n[ok] {f}")
 
 
 if __name__ == "__main__":
