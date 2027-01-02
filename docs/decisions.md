@@ -29,6 +29,7 @@ These records answer the examiner's favourite question: *"Why did you do it this
 | [0018](#0018--hmm-design-choices-for-the-next-site-predictor) | HMM design choices for the next-site predictor | Accepted | 2026-12-29 |
 | [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4) | Staying on the current edge server: scoring and test values for Phase 4 | Accepted | 2026-12-29 |
 | [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) | Phase 5: timing, safety check and backup plan for a preparation | Accepted | 2026-12-30 |
+| [0021](#0021--phase-6-how-the-agents-work-and-how-we-test-them) | Phase 6: how the agents work and how we test them | Proposed | 2027-01-02 |
 
 ---
 
@@ -1540,6 +1541,91 @@ table has an extra `reason` column.
 - `architecture.md`: open question 7 is answered.
 - Limits: the margin was compared on the same 180 trips; every simulated ambulance follows the expected route; the preparation
   times, the 20 % spread and the failures are test values.
+
+---
+
+## 0021 — Phase 6: how the agents work and how we test them
+
+- **Status:** Proposed
+- **Date:** 2027-01-02
+- **Decided by:** questions 1–10 agreed by all three in [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126); the message
+  formats and the points marked "Proposed" are not agreed yet
+
+### Context
+[0006](#0006--agents-decide-the-proactive-preparation-on-every-trip) says that four agents decide the preparation on every trip,
+with the L4 methods as tools. It does not say which model, when the agents are asked, what they send each other, what happens when
+they are wrong or slow, and how we compare them. Phases 4 and 5 also showed that simple methods are strong on normal trips (B6 with
+the response time 122.7, LinUCB 126.6, EXP-013), so the test must also contain situations in which a simple method lacks information.
+
+### Options considered
+| # | Question | Options | Choice |
+|---|---|---|---|
+| 1 | Model | large online model / small open model on our own GPU | **Small open model** (Llama 3.2 3B, compared with one other). No patient data leaves our system, and the runs can be repeated |
+| 2 | Training | fine-tune at once / ready-made first | **Ready-made first, then LoRA,** so we see what the training adds |
+| 3 | When asked | every second / once per decision / only on exceptions (v3) | **Once per decision** (about 4 per trip), **and again on an event** of a fixed list |
+| 4 | Numbers | the model calculates / code calculates, the model copies | **Code calculates.** Small models are weak with numbers |
+| 5 | Too slow or wrong | wait / fixed fallback | **Time limit, then B6's choice.** The limit is set after the first measurement |
+| 6 | Coordinator and B6 | does not see B6's choice / sees it and may change it | **Sees it** (Proposed). B6 is the best method so far, and every change can be checked afterwards |
+
+### Decision
+**Agents.** Network (`Dilumi26`), Resource (`RidmalChamod`), Triage (`samadhiniperera`), and the Coordinator, led by `RidmalChamod`
+with rules agreed by all. The Coordinator's tool is B6 with the response time; LinUCB is a second version.
+
+**One decision, step by step.**
+1. Code builds the messages from the L4 tools.
+2. Network, Resource and Triage answer. Each answer is checked; a rejected one is replaced by the tools' own answer.
+3. Code calculates B6's choice for the area the Network Agent named.
+4. The Coordinator makes the plan. It is checked with the rules below and the safety check of
+   [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation), then the Phase 5 engine carries it out.
+
+If the plan is rejected or too late, B6's choice is used. If that is not possible either, the backup plan of 0020 follows. The
+medical AI keeps running while the agents think.
+
+**Messages (Proposed).** Same pattern for all: numbers of the tools in, copied numbers out, an `alert`, and a `reason` of at most 20
+words for the log. Full text and examples in #126.
+
+| Agent | Answer | Main checks |
+|---|---|---|
+| Network | `next_edge`, `in_s`, `prob`, `stay_s`, `stay_open`, `source`, `alert` (none, off_route, low_confidence) | The server was named by a tool; numbers copied from the tool in `source`; no prediction dropped ([#132](https://github.com/RidmalChamod/MediEdge-AI/pull/132)) |
+| Resource | per server (stay, next, best neighbour): `status`, `response_ms`, `down_in_s`; `alert` (none, maintenance, server_down, no_good_server) | Numbers and status copied; `going_down` only for a server that a notice names |
+| Triage | _Open: `samadhiniperera`_ | |
+| Coordinator | `target`, `decision` (keep or change B6's choice), `start` (at_once, wait), `stop_preparation` | Target is one of the three servers and not down, full or going down; "at once" and "stop" only when the rules allow it |
+
+**Events** that start a new decision: the ambulance leaves the planned route, a maintenance notice, a server goes down, the urgency
+changes. A running preparation may be stopped only after an event (Proposed).
+
+**Urgency.** CRITICAL: start the preparation at once. ELEVATED and STABLE: wait, as in 0020. If a server is nearly full, a CRITICAL
+patient goes first; this needs a small extra test with two ambulances. The scoring is the same for every patient, and the results
+are reported per level. The levels are test values with a fixed seed.
+
+**Test.**
+- Difficult situations: hospital change, detour, server failure, maintenance notice, the patient gets worse.
+- Compared methods: prepare only at the handover, always move, B6, LinUCB, one agent, four agents, four agents without their tools.
+- Score: the cost of [0019](#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4). Also: thinking time,
+  rejected plans, use of the backup, seconds until an event is noticed, and how often a change of B6's choice made the trip better or worse.
+- The thinking time is part of the simulation: a preparation cannot start before the agents have answered.
+- Temperature 0 and several seeds.
+
+**To keep the test fair.**
+- Events, texts, scoring and values are fixed before any result.
+- Normal and difficult trips are reported separately, also if the agents do not win.
+- Every method gets the same information wherever it can use it. Otherwise we would measure the extra information, not the agents.
+  - The rule "CRITICAL starts at once" is also used for B6 and LinUCB, and all methods get the urgency from the same source
+    (agreed by `RidmalChamod` and `Dilumi26` in #126). B6 without this rule stays in the results, to show what the rule itself gives.
+  - **Proposed:** B6 is also tested with the notices already translated into server states by code.
+
+### Still open
+- The Triage format, the time limit and the second model.
+- Does the Triage Agent get the urgency level, or does it work it out from patient data? Proposal: it works it out, and B6 and LinUCB
+  get the level from a simple rule in code on the same data, not the true level.
+- May the Coordinator change B6's choice in a normal decision too? Proposal: yes, reported separately from the decisions after an event.
+
+### Consequences
+- New code for the messages, the checks and the agents; Phase 4's runner and Phase 5's engine stay the same, except that a plan can ask
+  to start at once or to stop a preparation.
+- Limits for the thesis: urgency levels, events and notices are made up by us; one ambulance at a time, except in the extra test; times
+  are measured on our own GPU.
+- Plan and tasks: [phase-6.md](phases/phase-6.md).
 
 ---
 
