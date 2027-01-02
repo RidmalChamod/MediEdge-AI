@@ -229,8 +229,10 @@ graph 48.3 % and B4b 36.0 %.
 | Real preparation time for the coverage analyser (v3 minimum stay) | Not measured yet (0007) | Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)) |
 
 ### What we learned
-- **The road graph is hard to beat when every trip follows the planned route.** It sees 94 % of the moves 60 s ahead. The
-  HMM's gain is small on these trips; its clear gains are a wrong route (22 % instead of 48 % wasted) and a probability.
+- **The road graph is hard to beat when every trip follows the planned route.** It sees 94 % of the moves 60 s ahead (1732 m,
+  EXP-005). The HMM's gain is small on these trips; its clear gains are a wrong route (22 % instead of 48 % wasted) and a
+  probability. Phase 4 found the same: choosing the edge server with the HMM's predictions cost about the same as with the
+  road graph's on the normal trips ([EXP-014](../experiments.md#exp-014--linucb-and-b6-with-the-hmms-predictions)).
 - **Most waste of the road graph is one simple mistake:** 91 % is the edge server the ambulance has just left (EXP-011).
   A tuned simple rule (B4b) fixes most of it. So every method is compared with a tuned simple rule, not only a plain one.
 - **7 sites (1732 m) made prediction too easy.** The denser 800 m layout was the real test, as the Risks table expected.
