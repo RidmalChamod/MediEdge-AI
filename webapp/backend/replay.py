@@ -49,6 +49,7 @@ class Replays:
     def __init__(self, folder: Path = DATA):
         load = lambda name: json.loads((folder / name).read_text(encoding="utf-8"))                   # noqa: E731
         self.map, self.results, raw = load("map.json"), load("results.json"), load("replays.json")
+        self.agent = load("agent_demo.json")
         self.by_id = {r["id"]: {**r, "prep_s": raw["prep_s"], "switch_s": raw["switch_s"], "events": events(r, raw["prep_s"])}
                       for r in raw["replays"]}
 

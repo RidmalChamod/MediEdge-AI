@@ -1,7 +1,7 @@
 /* Network view (control room). Plays recorded simulation trips from the backend, or follows an ambulance that is driving now.
    Every number here comes from the simulation: scripts/sim/export_webapp_data.py. */
-const N = { list: [], active: [], results: null, rep: null, t: 0, playing: false, speed: 5, live: null, pick: null, last: 0 };
-const NTABS = ["live", "health", "agents", "compare", "trips", "how"];
+const N = { list: [], active: [], results: null, rep: null, t: 0, playing: false, speed: 5, live: null, pick: null, last: 0, agent: null };
+const NTABS = ["live", "health", "agents", "agent", "compare", "trips", "how"];
 const AREA = () => t("area_w");
 const dirName = r => t("dir_" + r.from);
 const tripName = r => `${dirName(r)} · ${r.km} km · ${fmt(r.seconds)} · ${t(r.traffic)}`;
@@ -10,11 +10,12 @@ const stops = (on, upTo = on.length) => { let n = 0; for (let i = 0; i < upTo; i
 function netOpened() {
   if (!N.list.length) api("GET", "/api/network/replays").then(x => { if (!x) return; N.list = x; N.pick = N.pick || x[0].id; pickPreview(); });
   if (!N.results && ["compare", "trips"].includes(S.tab)) api("GET", "/api/network/results").then(x => { if (x) { N.results = x; if (S.view === "net") render(); } });
+  if (!N.agent && S.tab === "agent") api("GET", "/api/network/agent").then(x => { if (x) { N.agent = x; if (S.view === "net") render(); } });
   drawNet(true);
 }
 function netView() {
   const tabs = `<div class="tabs" role="tablist">${NTABS.map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t("tab_" + k)}</button>`).join("")}</div>`;
-  const body = { live: () => needTrip(netLive), health: () => needTrip(netHealth), agents: () => needTrip(netWatchers), compare: netCompare, trips: netTrips, how: netHow }[S.tab];
+  const body = { live: () => needTrip(netLive), health: () => needTrip(netHealth), agents: () => needTrip(netWatchers), agent: netAgent, compare: netCompare, trips: netTrips, how: netHow }[S.tab];
   return tabs + body();
 }
 const needTrip = f => N.rep ? `<div class="v4">${playerBar()}${f()}</div>` : netSetup();
@@ -173,6 +174,20 @@ function netWatchers() {
 function drawWatchers(r, k, ev) {
   WATCHERS.forEach(([w]) => { const e = ev.filter(x => x.who === w).pop(); $("#wb_" + w).textContent = e ? e.text : t("w_none2"); $("#wn_" + w).classList.toggle("act", !!e && k - e.t < 8); });
   $("#wcases").innerHTML = [...ev].reverse().map(e => `<div class="evrow ${e.kind}"><time>${fmt(e.t)}</time><span>${{ ok: "✓", warn: "⚠", info: "•" }[e.kind]}</span><span>${esc(e.text)}</span></div>`).join("");
+}
+
+/* ---------- the AI agent: one recorded run with and without it ---------- */
+function netAgent() {
+  const A = N.agent; if (!A) return `<div class="pad"><p class="lead">…</p></div>`;
+  const end = A.on.with.length, span = end - A.at, off = w => stops(A.on[w].slice(A.at)), x = k => 100 * (k - A.at) / span;
+  const bar = w => { const on = A.on[w]; let g = "", a = A.at; for (let i = A.at + 1; i <= end; i++) if (i === end || on[i] !== on[a]) { g += `<i class="${on[a] ? "" : "off"}" style="left:${x(a)}%;width:${x(i) - x(a)}%"></i>`; a = i; } return g; };
+  const row = w => `<div class="orow"><div class="oname"><b>${t("ag1_" + w)}</b><small class="muted">${t("ag1_" + w + "_d", { s: A.on[w].lastIndexOf(0) + (w === "with" ? 0 : 1) - A.at, e: A.new_edge })}</small></div><div class="agbar">${bar(w)}<u style="left:${x(A.stop)}%"></u></div><div class="onum"><b>${off(w)} s</b><small class="muted">${t("ag1_off")}</small></div></div>`;
+  const steps = [["ag1_s1", `“${esc(A.notice)}”`], ["ag1_s2", t("ag1_s2d", { e: esc(A.answer.edge), w: esc(A.answer.when) })], ["ag1_s3", t("ag1_s3d")], ["ag1_s4", t("ag1_s4d", { e: A.new_edge, p: A.start.with - A.at, s: A.switch.with - A.at })]];
+  return `<div class="pad ag1"><h2>${t("ag1_t")}</h2><p class="lead2">${t("ag1_d")}</p>
+  <div class="how">${steps.map(([k, v], i) => `<div class="box"><div class="num">${i + 1}</div><h3>${t(k)}</h3><p>${v}</p></div>`).join("")}</div>
+  <h3 class="agh">${t("ag1_after", { e: A.edge })}</h3>${row("without")}${row("with")}
+  <p class="muted agn">${t("ag1_all", { n: A.all_times.cases, a: A.all_times.without_s, b: A.all_times.with_s, g: A.all_times.better, q: A.all_times.same, w: A.all_times.worse })}</p>
+  <div class="aiTip">${I.ok("var(--info)")}<span>${t("ag1_real", { m: esc(A.model), ms: (A.ms / 1000).toFixed(1) })}</span></div></div>`;
 }
 
 /* ---------- results of all trips ---------- */

@@ -328,6 +328,11 @@ def create_app(db_path: Path | str | None = None, speed: float | None = None, no
         """All 180 simulated trips, three methods."""
         return replays.results
 
+    @app.get("/api/network/agent", tags=["network"])
+    def network_agent():
+        """One recorded run with and without the Resource Agent."""
+        return replays.agent
+
     @app.get("/api/network/replays", tags=["network"])
     def network_replays():
         return replays.short()

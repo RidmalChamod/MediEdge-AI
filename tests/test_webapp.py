@@ -160,7 +160,7 @@ class TestHospitalAndNetwork(Web):
 
     def test_pages_and_data(self):
         self.assertIn("MediEdge AI", self.c.get("/").text)
-        for p in ("/api/health", "/api/setup", "/api/network/map", "/api/network/results", "/api/network/replays"):
+        for p in ("/api/health", "/api/setup", "/api/network/map", "/api/network/results", "/api/network/replays", "/api/network/agent"):
             self.assertEqual(self.c.get(p).status_code, 200, p)
         self.assertEqual(self.c.get("/api/network/replays/no").status_code, 404)
         r = self.c.get("/no-such-page")
@@ -176,6 +176,19 @@ class TestData(unittest.TestCase):
                 self.assertEqual(len(r[k]), r["seconds"], (r["id"], k))
             self.assertEqual(r["command"].count("switch"), sum("moved to" in e["text"] for e in r["events"]))
             self.assertTrue(set(r["area"]) <= set(r["load"]))
+
+    def test_agent_run_fits_its_trip(self):
+        r = Replays()
+        a, trip = r.agent, r.by_id[r.agent["trip"]]
+        for k in ("without", "with"):
+            self.assertEqual(len(a["on"][k]), trip["seconds"])
+            self.assertEqual(a["on"][k][:a["at"]], trip["on"][:a["at"]])          # the same trip until the message
+            self.assertEqual(a["ai"][k][:a["at"]], trip["ai"][:a["at"]])
+            self.assertEqual(a["ai"][k][-1], a["new_edge"])
+        self.assertEqual(a["ai"]["without"][a["at"]], a["edge"])
+        self.assertEqual([a["on"][k][a["at"]:].count(0) for k in ("without", "with")], [31, 1])      # as in docs/data.md
+        n = a["all_times"]
+        self.assertEqual(n["better"] + n["same"] + n["worse"], n["cases"])
 
     def test_answers(self):
         for q, a in (("What should I do next?", "ai_a1"), ("Is this a heart attack?", "ai_a2"), ("Which hospital is best?", "ai_a3"),

@@ -5,7 +5,7 @@ The frontend of Submission 2, connected to a real backend and database. Three pe
 | View | What it does |
 |---|---|
 | **Ambulance** | Start work, take a call, patient care with live readings and warnings, AI helper, notes, report to the hospital |
-| **Network** | Follow an ambulance that is driving now, or play a recorded simulation trip; results of all 180 trips |
+| **Network** | Follow an ambulance that is driving now, or play a recorded simulation trip; results of all 180 trips; one trip with and without the first AI agent |
 | **Hospital** | See patients on the way and their warnings, read and confirm the report |
 
 ## Start it
@@ -42,9 +42,9 @@ The submitted prototype in [docs/submission-2/](../docs/submission-2) is not cha
 ## What is real and what is a sample
 - **From our simulation:** routes, towers, server areas, predictions, every decision of the Phase 5 engine, the results.
 - **Test values:** server loads, 30 s to get the AI ready, 1 s to switch.
-- **Samples:** people, patient, readings, phone calls (nobody is called), AI helper answers (fixed texts). No AI model runs in this app.
+- **Samples:** people, patient, readings, phone calls (nobody is called), AI helper answers (fixed texts). No AI model runs live in this app; the **AI agent** tab shows a recorded answer.
 - The network view plays recorded trips. SUMO and Simu5G do not run while the app is open.
-- The "watchers" are fixed rules. The LLM agents are Phase 6.
+- The "watchers" are fixed rules. The LLM agents are Phase 6; the **AI agent** tab shows the first one on one recorded trip.
 
 Results (180 trips × 5 server loads; the AI stops while the new server is not ready):
 
