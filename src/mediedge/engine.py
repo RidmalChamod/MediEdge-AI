@@ -13,8 +13,9 @@ Every second, the first that fits:
 Failed preparation: started again once if there is still time before the move. If not, the AI stays, and that server is
 not tried again before the ambulance enters another area.
 
-Patient history when the AI's own server goes down: the copy on the prepared server is used as it is. If there is no copy
-yet, the history is lost (reason backup_no_history). 0020 does not say yet what to do then.
+Patient history when the AI's own server goes down: the copy on the prepared server is used if it is complete. If not, the
+ambulance sends its own copy, which has every change (reason backup_own_copy; 0020, #121). The time to send it is not
+measured yet and not counted.
 
 fallback in the log: "" = the choice of Phase 4; stay = the plan was rejected; prepared / plan / neighbour = the AI's server
 is down and the backup is the server already being prepared / the chosen server / the best free one.
@@ -92,7 +93,7 @@ class Engine:
 
     def _switch(self) -> None:
         self.p.end("used")
-        self.old = self.new if self.new is not None else ph.History()
+        self.old = self.new
         self.ai, self.switching = self.p.edge, self.rules.switch_s
         self.p, self.new, self.backup = None, None, ""
         self.tries, self.blocked = {}, set()
@@ -170,7 +171,10 @@ class Engine:
             kind = self.backup or "prepared"
             if not usable:
                 return "wait", "current_down", kind
-            reason = "backup" if self.new is not None else "backup_no_history"
+            reason = "backup"
+            if self.new is None or not ph.same(self.old, self.new):
+                # the AI's server is gone; self.old stands for the ambulance's own copy, which has the same changes
+                self.new, reason = ph.copy_of(self.old), "backup_own_copy"
             self._switch()
             return "switch", reason, kind
         if usable and choice == p.edge and (self.rules.early_switch or late or cur != self.home or p.edge == cur):
@@ -186,7 +190,7 @@ class Engine:
 def totals(log: pd.DataFrame) -> dict:
     """Extra counts of played trips, next to runner.totals: seconds in which a new server was ready but not used yet,
     plans rejected by the safety check (a plan rejected for several seconds in a row counts once per reason), and
-    switches without the patient history."""
+    switches for which the ambulance has to send its own copy of the patient history."""
     keys = ["trip_id", "repeat"] if "repeat" in log.columns else ["trip_id"]
     no = log.fallback.eq("stay") & log.reason.isin(REJECTED)
     d = log[no]
@@ -194,4 +198,4 @@ def totals(log: pd.DataFrame) -> dict:
     first = ~((d.t_trip_s - before.t_trip_s == 1) & (d.target_edge == before.target_edge) & (d.reason == before.reason))
     return {"idle_ready_s": int(((log.prep_state == "ready") & log.command.ne("switch")).sum()),
             "rejected": int(np.sum(first)), "rejected_over_limit": int((first & d.reason.eq("over_limit")).sum()),
-            "history_lost": int(log.reason.eq("backup_no_history").sum())}
+            "own_copy": int(log.reason.eq("backup_own_copy").sum())}

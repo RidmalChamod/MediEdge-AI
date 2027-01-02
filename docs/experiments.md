@@ -882,6 +882,8 @@ With and without server failures, for all test values.
 - One value changed at a time from the main case: switch time 0 and 2 s, 20 % spread of the preparation time, cancel after
   1, 3 and 10 s, 100 ms rule on. Each without a failure and with the current server failing.
 - All plays scored for 8 / 30 / 50 ms AI and 5 / 10 / 20 ms per area. B6 itself always decides with 30 and 10 ms.
+- "At once" only needs a chosen server: it does not look at the predicted time or at the 0.60 probability (`at_once` in
+  `engine.py`). So the two rules differ in more than the waiting time (RidmalChamod, review of #129).
 - "Idle": seconds in which the new server is ready but not used yet. Not part of the cost.
 - Command: `python scripts/sim/compare_timing.py --jobs 3` (about 30 minutes).
 
@@ -933,8 +935,8 @@ Checks at 20 s, cost wait − at once:
 
 - The 100 ms rule changes nothing for B6, which already looks at the response time (no plan rejected). For always move it lowers the
   cost from 286.6 to 216.7 (wait).
-- **Patient history:** when the current server fails, the AI switches without the history 0.47 times per trip with waiting and 0.40
-  with at once (B6); 0.74 and 0.57 (always move).
+- **Patient history:** when the current server fails, the history has to come from the ambulance's own copy (0020, #121) 0.47 times
+  per trip with waiting and 0.40 with at once (B6); 0.74 and 0.57 (always move). The time to send it is not counted.
 
 **Checks:** without a failure, waiting gives the 286.6 (always move) and 122.7 (B6) of EXP-012. On the same predictions, all 900 runs of B6
 are the same as with `tune_baselines.py`. Always move with the current server failing gives the same interruption, wasted
@@ -947,9 +949,10 @@ preparations and moves with `score_runs.py`.
    always move, because a server is more often already prepared. It is better for every preparation time.
 3. Waiting does not protect the patient better in any case with a failure. Its only gain is less reserved server time, which the
    cost of 0019 does not count.
-4. **Proposal:** keep waiting as the main rule of 0020, and report both. With B6 at 20 s, at once reserves 13.7 s more on every trip
-   without a failure, and saves 1.2 s on a trip in which the current server fails. To decide by the team: failures should be rare,
-   but we have no number for it.
+4. **Waiting stays the main rule of 0020, and both are reported.** By the cost alone it would not: with B6, at once costs less with
+   and without a failure. With always move, at once is better when the current server fails in more than about 0.8 % of the trips
+   (0.26 ÷ (0.26 + 30.7); Dilumi26, review of #129). The reason to wait is that a reserved server cannot serve other ambulances,
+   which our simulation does not include: with B6 at 20 s, at once reserves 13.7 s more on every trip without a failure.
 5. The price of a failure is mostly the preparation from the start: with B6, 2.9 s interruption at 5 s preparation and 12.6 s at 30 s
    (at once). A short preparation time helps more than the start rule.
 

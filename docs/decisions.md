@@ -1513,9 +1513,19 @@ for the target and once for the current server.
 - Failure test cases are the same for every method. "Current": the server of the ambulance's area, at a random second.
   "Target": the server of a random real move, in the 60 s before it. The server stays down until the end of the trip.
 
-**Open, for the team: the patient history when the current server fails.** The rules above copy it from the old server at
-the end of the preparation. If the old server fails before that, there is nothing left to copy. Proposal: the ambulance
-keeps its own copy and sends it to the new server. Until this is agreed, these cases are counted (`backup_no_history`).
+**Patient history when the current server fails** (agreed by all three,
+[#121](https://github.com/RidmalChamod/MediEdge-AI/issues/121)). The rules above copy it from the old server at the end of the
+preparation. If the old server fails before that, there is nothing left to copy. So **the ambulance keeps its own copy**, with
+every change, and sends it to the new server. It is also used when the copy on the new server is not complete. These cases are
+counted (`backup_own_copy`). The seconds needed to send it are not measured yet and not counted.
+
+**Waiting stays the main rule after the comparison** ([EXP-015](experiments.md#exp-015--start-a-preparation-at-once-or-wait);
+agreed by RidmalChamod in [#129](https://github.com/RidmalChamod/MediEdge-AI/pull/129), Dilumi26 asked for the reason to be written
+here). By the cost of 0019 alone, waiting is not better: with B6 it costs 0.65 more per trip without a failure and 11.5 more when
+the current server fails (20 s preparation). The reason to wait is not in that cost: **a server reserved for one ambulance cannot
+serve another one**, and our simulation has one ambulance at a time. With B6, waiting reserves the new server 62 % less. Both
+rules are always reported. Starting at once for CRITICAL patients is a proposal for Phase 6
+([#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)).
 
 **Smaller AI model.** Not used. This answers architecture open question 7.
 
