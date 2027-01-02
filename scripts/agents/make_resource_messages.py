@@ -3,8 +3,8 @@
 Plays B6 with the response time (weights 0.05 / 0 / 0, chosen on all six folds in EXP-012) in the main case, 5 load repeats, and
 builds the message of src/mediedge/resource_agent.py at every decision. No model is asked. Checks:
   1. the servers and times of the message lead to the same choice as B6 made from the unrounded values;
-  2. the rules' answer passes the safety check, for every message;
-  3. with every example notice of configs/notices.json for every server of a message, the right answer passes too.
+  2. with every notice of configs/notices.json for every server of a message, a perfect model's answer passes the check and
+     gives the right answer.
 
 Output (git-ignored): results/agents/resource_messages.jsonl, one line per decision: repeat, seed, b6_choice, message.
 
@@ -68,14 +68,14 @@ def main():
 
     cap = tb.W["ccfg"]["response_cap_ms"]
     other = [x for x in rows if x["b6_choice"] not in b6_from_message(x["message"], cap)]
-    bad = [x for x in rows if ra.check(json.dumps(ra.reference(x["message"])), x["message"])[1]]
     tried = wrong = 0
     for x in rows:
         for s in x["message"]["servers"]:
-            for n in ra.load_notices(s["edge"]):
+            for n in ra.load_notices(s["edge"]) + ra.load_notices(s["edge"], "new"):
                 m = ra.with_notices(x["message"], [n])
                 tried += 1
-                wrong += bool(ra.check(json.dumps(ra.right_answer(m, [n])), m)[1])
+                ans, _ = ra.check(ra.perfect_model([n]), m)
+                wrong += ans is None or {**ans, "reason": ""} != ra.right_answer(m, [n])
     runs = len({(x["message"]["trip_id"], x["repeat"]) for x in rows})
     print(f"{len(rows)} decisions in {runs} of {len(tb.W['trips']) * tb.W['scfg']['repeats']} runs, "
           f"{len({x['message']['trip_id'] for x in rows})} trips")
@@ -83,11 +83,10 @@ def main():
     for role in ("stay", "next", "neighbour"):
         print(f"status, {role}:", dict(Counter(s["status"] for x in rows for s in x["message"]["servers"] if s["role"] == role)))
     print("alert of the rules:", dict(Counter(ra.reference(x["message"])["alert"] for x in rows)))
-    for what, n, of in (("another choice than B6", len(other), len(rows)), ("rules' answer rejected", len(bad), len(rows)),
-                        ("right answer to a notice rejected", wrong, tried)):
+    for what, n, of in (("another choice than B6", len(other), len(rows)), ("perfect answer to a notice not accepted", wrong, tried)):
         print(f"[{'!!' if n else 'ok'}] {what}: {n} of {of}")
     print(f"[ok] {OUT.relative_to(ROOT)}")
-    if other or bad or wrong:
+    if other or wrong:
         sys.exit(1)
 
 

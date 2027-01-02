@@ -1,5 +1,4 @@
 """Tests for src/mediedge/resource_agent.py (Phase 6 task 3): messages, the rules and the safety check of the answers."""
-import copy
 import json
 import sys
 import unittest
@@ -25,11 +24,9 @@ def notice(text="E-08 restarts for maintenance in 120 seconds.", edge="E-08", st
     return ra.Notice(text, edge, stops, in_s)
 
 
-def changed(answer, server=None, **change):
-    """The answer with fields changed, of one server or of the answer itself."""
-    a = copy.deepcopy(answer)
-    (a if server is None else a["servers"][server]).update(change)
-    return json.dumps(a)
+def entry(**change):
+    """A right answer of the model to notice(), with fields changed."""
+    return json.dumps({"notices": [{"edge": "E-08", "what": "it restarts", "stops": True, "when": "in 120 seconds", **change}]})
 
 
 class Message(unittest.TestCase):
@@ -39,7 +36,7 @@ class Message(unittest.TestCase):
                          [("E-04", "stay", "ok"), ("E-H", "next", "slow"), ("E-08", "neighbour", "ok")])
         self.assertEqual([s["response_ms"] for s in m["servers"]], [60.8, 300.0, 41.9])     # 30 / (1 - load) + 10 per area
         self.assertEqual((m["for_area"], m["t_trip_s"], m["notices"]), ("E-H", 130, []))
-        self.assertNotIn("trip_id", ra.model_view(m))
+        self.assertEqual(ra.model_view(m), {"notices": []})
 
     def test_the_ai_is_already_there(self):
         self.assertEqual([s["role"] for s in msg(ai="E-H")["servers"]], ["stay", "neighbour"])
@@ -77,10 +74,12 @@ class Notices(unittest.TestCase):
             self.assertEqual(ra.right_answer(m, [n]), ra.reference(m))
 
     def test_the_example_file(self):
-        for n in ra.load_notices("E-08"):
+        for n in ra.load_notices("E-08") + ra.load_notices("E-08", "new"):
             self.assertTrue(ra.names(n.text, "E-08"))
             m = ra.with_notices(msg(), [n])
-            self.assertEqual(ra.check(json.dumps(ra.right_answer(m, [n])), m)[1], [], n.text)
+            ans, problems = ra.check(ra.perfect_model([n]), m)
+            self.assertEqual(problems, [], n.text)
+            self.assertEqual({**ans, "reason": ""}, ra.right_answer(m, [n]))
 
 
 class Alert(unittest.TestCase):
@@ -93,57 +92,56 @@ class Alert(unittest.TestCase):
 class Check(unittest.TestCase):
     def setUp(self):
         self.m = ra.with_notices(msg(), [notice()])
-        self.right = ra.right_answer(self.m, [notice()])
 
     def problems(self, text, m=None):
         ans, problems = ra.check(text, m or self.m)
         self.assertEqual(ans is None, bool(problems))
         return problems
 
-    def test_right_answers_pass(self):
-        self.assertEqual(self.problems(json.dumps(self.right)), [])
-        self.assertEqual(self.problems(json.dumps(ra.reference(msg())), msg()), [])
-        self.assertEqual(self.problems("Here it is: " + json.dumps(self.right)), [])
-
-    def test_another_order_is_put_right(self):
-        ans, _ = ra.check(json.dumps({**self.right, "servers": self.right["servers"][::-1]}), self.m)
-        self.assertEqual([s["edge"] for s in ans["servers"]], ["E-04", "E-H", "E-08"])
+    def test_a_right_answer_gives_the_whole_answer(self):
+        ans, problems = ra.check("Here it is: " + entry(), self.m)
+        self.assertEqual(problems, [])
+        self.assertEqual({**ans, "reason": ""}, ra.right_answer(self.m, [notice()]))
+        self.assertEqual(ans["reason"], "E-08: it restarts")
+        self.assertEqual(ra.check('{"notices": []}', msg())[0], ra.reference(msg()))
 
     def test_format(self):
         self.assertEqual(self.problems("no idea"), ["not_json"])
-        self.assertEqual(self.problems('{"servers": []}'), ["missing:alert", "missing:reason"])
-        for bad in ({"servers": "E-04"}, {"servers": [1, 2, 3]}):
-            self.assertEqual(self.problems(changed(self.right, **bad)), ["bad:servers"])
-        self.assertEqual(self.problems(changed(self.right, 0, status=["ok"])), ["bad:status"])
-        self.assertEqual(self.problems(changed(self.right, 0, edge=None)), ["bad:edge"])
-        self.assertEqual(self.problems(changed(self.right, 0, response_ms=True)), ["bad:response_ms"])
-        self.assertEqual(self.problems(changed(self.right, alert={})), ["bad:alert"])
-        self.assertEqual(self.problems(changed(self.right, reason="word " * 21)), ["bad:reason"])
+        self.assertEqual(self.problems("{}"), ["missing:notices"])
+        self.assertEqual(self.problems('{"notices": "E-08"}'), ["bad:notices"])
+        self.assertEqual(self.problems('{"notices": [1]}'), ["bad:notices"])
+        self.assertEqual(self.problems('{"notices": [{"edge": "E-08", "stops": "yes"}]}'), ["missing:what", "missing:when", "bad:stops"])
+        self.assertEqual(self.problems(entry(edge=None)), ["bad:edge"])
+        self.assertEqual(self.problems(entry(when=120)), ["bad:when"])
 
-    def test_servers(self):
-        s = self.right["servers"]
-        for servers in (s[:2], s + [{**s[0], "edge": "E-05"}], [s[0], s[1], s[1]], [s[0], s[1], {**s[2], "edge": "E-05"}]):
-            self.assertEqual(self.problems(changed(self.right, servers=servers)), ["wrong_servers"])
+    def test_one_entry_per_notice_about_its_server(self):
+        self.assertEqual(self.problems('{"notices": []}'), ["wrong_notices"])
+        for edge in ("E-04", "E-0", ""):
+            self.assertEqual(self.problems(entry(edge=edge)), ["unknown_edge"])
 
-    def test_copied_values(self):
-        self.assertEqual(self.problems(changed(self.right, 0, response_ms=41.9)), ["changed:response_ms"])
-        self.assertEqual(self.problems(changed(self.right, 0, response_ms=None)), ["changed:response_ms"])
-        self.assertEqual(self.problems(changed(self.right, 1, status="ok")), ["changed:status"])
+    def test_the_time_comes_from_the_notice(self):
+        for wrong in ("in 60 seconds", "soon", None, "120"):
+            self.assertEqual(self.problems(entry(when=wrong)), ["bad:when"])
+        soon = ra.with_notices(msg(), [notice("E-08 stops soon.", in_s=None)])
+        self.assertIsNone(ra.check(entry(when="soon"), soon)[0]["servers"][2]["down_in_s"])
+        shortly = ra.with_notices(msg(), [notice("E-08 stops shortly.", in_s=None)])
+        self.assertEqual(self.problems(entry(when="soon"), shortly), [])                     # other words, same meaning
+        self.assertEqual(self.problems(entry(when="in 0 seconds"), soon), ["bad:when"])      # an invented time
+        minutes = ra.with_notices(msg(), [notice("E-08 stops in 2 minutes.")])
+        self.assertEqual(self.problems(entry(when="in 2 minutes"), minutes), ["bad:when"])   # 2 is not 2 seconds
 
-    def test_going_down_needs_a_notice_and_its_number(self):
-        self.assertEqual(self.problems(changed(self.right, 0, status="going_down", down_in_s=120)),
-                         ["no_notice", "bad:down_in_s", "bad:alert"])       # now no server is ok, so the alert is wrong too
-        for wrong in (60, 8, None):
-            self.assertEqual(self.problems(changed(self.right, 2, down_in_s=wrong)), ["bad:down_in_s"])
-        self.assertEqual(self.problems(changed(self.right, 0, down_in_s=120)), ["bad:down_in_s"])
-        m = ra.with_notices(msg(free={"E-H": False}), [notice("E-H stops in 9 seconds.", "E-H")])
-        self.assertEqual(self.problems(changed(ra.reference(m), 1, status="going_down", down_in_s=9, response_ms=None), m)[0], "no_notice")
+    def test_a_notice_about_another_server_changes_nothing(self):
+        m = ra.with_notices(msg(), [notice("E-01 stops in 5 seconds.", "E-01", in_s=5)])
+        ans, _ = ra.check(entry(edge="E-01", when="in 5 seconds"), m)
+        self.assertEqual(ans["servers"], ra.reference(m)["servers"])
 
-    def test_alert(self):
-        self.assertEqual(self.problems(changed(self.right, alert="none")), ["bad:alert"])
+    def test_two_notices_for_one_server(self):
+        two = [notice(), notice("E-08 stops in 30 seconds.", in_s=30)]
+        m = ra.with_notices(msg(), two)
+        self.assertEqual(ra.check(ra.perfect_model(two).replace("it stops", "x"), m)[0]["servers"][2]["down_in_s"], 30)
 
     def test_a_notice_that_was_not_understood_passes(self):
-        self.assertEqual(self.problems(json.dumps(ra.reference(self.m))), [])      # counted in the tests, not here
+        self.assertEqual(self.problems(entry(stops=False)), [])      # counted in the tests, not here
 
 
 if __name__ == "__main__":
