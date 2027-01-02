@@ -1157,6 +1157,33 @@ python scripts/agents/test_resource_model.py --group new      # the model test, 
 
 Output (git-ignored): `results/agents/resource_messages.jsonl`, one line per decision: `repeat`, `seed`, `b6_choice`, `message`.
 
+### One trip with and without the Resource Agent
+Code: `scripts/agents/notice_demo.py`; a first part of task 5 ([#140](https://github.com/RidmalChamod/MediEdge-AI/issues/140)), made for a demonstration.
+```
+python scripts/agents/notice_demo.py --all-times              # needs Ollama and the files of compare_timing.py, under a minute
+```
+- **Story:** in trip `peak-s5-amb14` (the one in the web app) the AI runs on E-05. At second 60 comes "E-05 restarts for maintenance in 60 seconds.";
+  E-05 stops at second 120 until the end of the trip. Trip, text and second were chosen before the first run.
+- **Without the agent** nobody reads the notice; the backup plan of 0020 starts when E-05 is down. **With the agent** the real model reads it
+  (`qwen2.5:3b`, 0.7 s, counted as 1 s), and the AI moves to E-H before the stop.
+- **Simple rules take the place of the other agents.** New server = the lowest response time in the agent's answer. Otherwise B6 as in the web
+  app: preparation 30 s, switch 1 s, case "AI stops". Loads and failure are simulated.
+
+| Seconds without the AI | Without the agent | With the agent |
+|---|---|---|
+| From the notice to the end of this trip | 31 | 1 |
+| The whole trip (22 s are lost before the notice) | 53 | 23 |
+| Average of the whole trip, notice at every possible second, 5 load repeats (585 cases) | 30.3 | 11.2 |
+
+- Of the 585 cases, the agent made it better in 459, equal in 93 and **worse in 33** (1 to 35 s more). In those the notice was understood, but the
+  simple rule does not look ahead: the AI soon had to move again. This is the work of the Coordinator.
+- Seconds over 100 ms: 8.6 with and 7.4 without the agent on average (a little worse); equal (9) in the trip shown.
+- **Limits:** one trip, one text, and a text that was used to improve the instructions. It shows how the agent works, not how good it is. A
+  simple search for words such as "restart" could also read this text; the comparison with other ways is task 7.
+
+Output (git-ignored): `results/agents/notice_demo.json` (message, real answer, both plays second by second with the fields of the web app's
+`replays.json`) and `notice_demo_times.csv`.
+
 ## 17. Docker test of the preparation and answer times
 Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)), method of decision
 [0007](decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed). Code: `docker/standin/` (the stand-in for
