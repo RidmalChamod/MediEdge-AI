@@ -8,7 +8,7 @@ Update the status part at least once a week and at every phase change.
 | | |
 |---|---|
 | **Last updated** | 2027-01-02 |
-| **Current phase** | [Phase 4 — LinUCB edge scorer](phases/phase-4.md); Phase 6 is being planned ([#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)) · Phases [1](phases/phase-1.md) and [2](phases/phase-2.md): work done, end reviews left · Phases [0](phases/phase-0.md), [3](phases/phase-3.md) and [5](phases/phase-5.md): done |
+| **Current phase** | [Phase 4 — LinUCB edge scorer](phases/phase-4.md); [Phase 6 — LLM agents](phases/phase-6.md), plan proposed · Phases [0](phases/phase-0.md), [1](phases/phase-1.md), [2](phases/phase-2.md), [3](phases/phase-3.md) and [5](phases/phase-5.md): done |
 | **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0020 |
 | **Last supervisor answers** | 2026-12-30: 800 m layout ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)), staying on the current server and the main case ([0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4)) agreed |
 
@@ -48,15 +48,14 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
 | Task | Owner | Notes |
 |---|---|---|
 | Phase 4 task 10: trips with detours and hospital changes | `Dilumi26`, Simu5G runs `RidmalChamod` | [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111) |
-| Phase 6 plan: the AI agents | Team | [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126) |
-| End reviews of Phases 1 and 2 | Team | Fill in the Review of each phase file |
+| Phase 6: the AI agents | Team | [phase-6.md](phases/phase-6.md#tasks), [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126) |
 
 ### Next
-- Phase 4 task 9: final comparison
-- Docker test on a GPU computer (Phase 4 task 8)
+- Phase 4 task 9: final comparison (`samadhiniperera`)
+- Docker test on a laptop GPU (Phase 4 task 8, `RidmalChamod`)
 
 ### Blockers
-_None._ The Docker test needs a GPU computer.
+_None._
 
 ### Open questions
 See [architecture open questions](architecture/architecture.md#open-questions-for-this-version) and [open decisions](decisions.md).

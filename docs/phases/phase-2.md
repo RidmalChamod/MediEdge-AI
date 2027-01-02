@@ -1,6 +1,6 @@
 # Phase 2 — Handover model (A3)
 
-> **Started 2026-12-22, in parallel with Phase 1.** Tasks and owners agreed by `RidmalChamod` on 2026-12-22; the
+> **Done,** see the [Review](#review). Started 2026-12-22, in parallel with Phase 1. Tasks and owners agreed by `RidmalChamod` on 2026-12-22; the
 > team and the supervisor can still change the plan at their next meetings. Open values are listed, not chosen
 > (task 1 decides them).
 >
@@ -162,30 +162,58 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 
 ## Review
 
-_Fill in at the end-of-phase meeting._
+Draft by `RidmalChamod` on 2027-01-02 (#117), to be agreed by the team in the review of this PR.
 
 | | |
 |---|---|
-| **End date** | |
-| **Architecture version at end** | vX.Y |
+| **End date** | 2026-12-29 (last task); supervisor agreed with the 800 m layout 2026-12-30; review 2027-01-02 |
+| **Architecture version at end** | v3.2 proposed + decisions 0001, 0003–0017 (0015–0017 from this phase) |
 
 ### Done
 | Task | Result / evidence (link) |
 |---|---|
-| | |
+| 1 Design session | Handover truth in [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2); five metrics and the baselines B0–B6 in [0017](../decisions.md#0017--metrics-and-baselines-for-the-decision-layer) (#63) |
+| 2 A3 replay | `a3.py` applies the 3GPP A3 rule to the traces, without running Simu5G again ([data.md §10](../data.md#10-a3-handovers-replayed-on-the-traces), #64) |
+| 3 A3 against Simu5G | From 2 dB on, A3 has no ping-pong at 1732 m and makes the same real moves ([EXP-006](../experiments.md#exp-006--a3-handovers-vs-simu5gs-for-several-a3-values), #65) |
+| 4 Answer key | List of real site changes per trip, for every layout ([data.md §9](../data.md#9-site-change-labels-ground-truth), #66) |
+| 5 Simple baselines | B0–B4 scored with the 0017 metrics ([EXP-009](../experiments.md#exp-009--simple-baselines-b0b4-on-the-a3-labels), #67) |
+| 6 Re-run path | One list of commands from towers to scores ([data.md §12](../data.md#12-rebuild-everything-for-another-tower-layout)), used for the 180 trips at 800 m ([EXP-010](../experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check), [EXP-011](../experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces), #68) |
+
+Main result, A3 with 3 dB / 0 s:
+
+| | 1732 m | **800 m (main)** |
+|---|---|---|
+| Sites / edge servers | 7 / 7 (one per site) | 38 / 11 (one per group of sites) |
+| Migrations | 178 (0.99 per trip) | **441 (2.45 per trip)** |
+| Trips without a migration | 35 of 180 | 1 of 180 |
+| Ping-pong handovers | 0 % | 3.6 % (limit 5 %) |
 
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| | | |
+| Trips batch 2 of 0016 (180 more) | Batch 1 gave enough migrations; the trips with detours and hospital changes tell us more ([#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111)) | Skipped for now |
+| EXP-006 again for all A3 values at 800 m | EXP-010 checked 2 and 3 dB with 0 and 1 s, which was enough to confirm the choice | Not planned |
+| Time-to-trigger of 40–480 ms, as in 3GPP | The traces have one row per second | Limit for the thesis |
 
 ### What we learned
-- 
+- **The handover rule matters.** With Simu5G's own rule 51 % (1732 m) and 25 % (800 m) of the handovers were ping-pong; with A3
+  0 % and 3.6 % (EXP-006, EXP-010).
+- **Fix the limit before the run.** The 5 % ping-pong limit was set before the 800 m simulation, so the result could not change it.
+- **The road graph (B4) is a strong simple method:** it missed 1.1 % of the migrations at 800 m, but wasted 32.9 % of its
+  preparations.
+- **Look at where the errors come from.** 91 % of that waste was the edge server the ambulance had just left. This led to
+  the simple rule B4b in Phase 3.
+- **A documented re-run path pays off.** The layout changed during the phase, and the same commands rebuilt everything.
 
 ### Architecture changes from this phase
 | Change | Decision record | New version |
 |---|---|---|
-| None / ... | | |
+| One edge server serves a group of sites, so a migration is a change of edge server, not of tower | [0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) | None: a value of the simulated world |
+| Handovers follow the 3GPP A3 rule (3 dB / 0 s; v3: 3 dB / 10 steps) | [0015](../decisions.md#0015--a3-handover-values-and-the-handover-truth-for-phase-2) | None |
 
 ### Input for the thesis
-Results, figures or problems from this phase worth writing about.
+- EXP-006: A3 against Simu5G's rule, with the ping-pong numbers.
+- The table above: why the layout was changed from 1732 m to 800 m.
+- EXP-011: why the road graph wastes a third of its preparations.
+- Limits: 179 of the 441 migrations go to the hospital's own server and are easy to predict; six of the 11 edge servers get 8 or
+  fewer migrations. The layout is synthetic.

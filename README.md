@@ -39,7 +39,7 @@ Four decisions, made in order. Each one removes a source of failure:
 
 | 1 · Predict | 2 · Choose | 3 · Time & size | 4 · Prepare |
 |---|---|---|---|
-| Which tower comes next? | Which edge server? | When to start, which model size? | Get the AI ready |
+| Which tower comes next? | Which edge server? | When to start? | Get the AI ready |
 | HMM probability model | LinUCB learner | Risk-aware readiness (95% sure) | Container lifecycle → READY |
 | *Handles: route* | *Handles: server load* | *Handles: timing & bandwidth* | *Result: ready on arrival* |
 
@@ -97,12 +97,12 @@ flowchart LR
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundation: install tools and collect data | 🟢 Done |
-| 1 | Road graph & simulator | 🟡 Work done; end review left |
-| 2 | Handover model (A3) | 🟡 Work done; end review left |
+| 1 | Road graph & simulator | 🟢 Done (review 2027-01-02) |
+| 2 | Handover model (A3) | 🟢 Done (review 2027-01-02) |
 | 3 | HMM build + validate | 🟢 Done (EXP-007; review 2027-01-01) |
 | 4 | LinUCB edge scorer | 🟡 In progress (servers and test runner done; 0019 agreed by the supervisor) |
 | 5 | L4 decision engine | 🟢 Done (EXP-015; review 2027-01-02) |
-| 6 | LLM agents (LoRA) | ⚪ Not started |
+| 6 | LLM agents (LoRA) | 🟡 In progress (plan proposed, first agent code) |
 | 7 | Full evaluation | ⚪ Not started |
 | 8 | Conference paper draft | ⚪ Not started |
 | 9 | Thesis write-up | ⚪ Not started |

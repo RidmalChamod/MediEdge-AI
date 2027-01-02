@@ -3,6 +3,10 @@
 Project milestones, newest first. Detailed history is in each phase file's **Log** (`docs/phases/`) and in git.
 
 ## 2027-01-02
+- **Phases 1 and 2 done** (end reviews in `docs/phases/`, #117): the Colombo simulation map with traces of 180 trips, and the A3
+  handovers, labels, metrics and first baselines at 800 m.
+- **Phase 6 — LLM agents planned** (`docs/phases/phase-6.md`, decision 0021 proposed, #126): four agents with the L4 methods as
+  tools, ready-made small models first, then LoRA.
 - **Phase 5 — L4 decision engine done** (end review in `docs/phases/phase-5.md`): timing trigger, preparation steps, patient
   history, safety check and backup plan (decision 0020). Waiting reserves the new server 62 % less than starting at once, but
   gives 1.2 s more interruption when the current server fails (EXP-015).

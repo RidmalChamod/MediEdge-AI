@@ -11,7 +11,7 @@ Phase numbers follow the order of the work plan. Phase status is shown in the ro
 | 3 | HMM build + validate | 2–5 | [phase-3.md](phase-3.md) |
 | 4 | LinUCB edge scorer | 4–7 | [phase-4.md](phase-4.md) |
 | 5 | L4 decision engine | 5–9 | [phase-5.md](phase-5.md) |
-| 6 | LLM agents (LoRA) | 7–11 | |
+| 6 | LLM agents (LoRA) | 7–11 | [phase-6.md](phase-6.md) |
 | 7 | Full evaluation | 10–13 | |
 | 8 | Conference paper draft | 12–14 | |
 | 9 | Thesis write-up | 13–16 | |

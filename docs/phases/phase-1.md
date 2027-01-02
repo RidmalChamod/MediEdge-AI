@@ -1,8 +1,8 @@
 # Phase 1 — Road graph & simulator: the Colombo simulation map
 
-> **In progress.** Plan drafted 2026-11-29 by `RidmalChamod`; owners agreed 2026-12-08. Tasks 1–5 done (see the
+> **Done,** see the [Review](#review). Plan drafted 2026-11-29 by `RidmalChamod`; owners agreed 2026-12-08. Tasks 1–5 done (see the
 > [Log](#log)). The supervisor agreed with the working network on 2026-12-30: 800 m layout ([0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)) with the
-> radio values of 0013. Left: the [Review](#review).
+> radio values of 0013.
 
 | | |
 |---|---|
@@ -128,30 +128,47 @@ Newest first. Short entries: what happened, who, links to the PR/issue.
 
 ## Review
 
-_Fill in at the end-of-phase meeting._
+Draft by `RidmalChamod` on 2027-01-02 (#117), to be agreed by the team in the review of this PR.
 
 | | |
 |---|---|
-| **End date** | |
-| **Architecture version at end** | |
+| **End date** | 2026-12-20 (last task); layout changed to 800 m in Phase 2 (2026-12-28); review 2027-01-02 |
+| **Architecture version at end** | v3.1 + decisions 0001, 0003–0014 (v3.2 proposed on 2026-12-22) |
 
 ### Done
 | Task | Result / evidence (link) |
 |---|---|
-| | |
+| 1 Tower layout script | HetNet (67 macro + 25 small-cell sites) and a macro-only baseline, every cell with an ID ([data.md §5](../data.md#5-tower-layout-synthetic-hetnet-sites), #40) |
+| 2 Simu5G Colombo scenario | Ambulance, background load and towers on the Colombo roads; signal levels checked in [EXP-002](../experiments.md#exp-002--colombo-scenario-sinr-with-the-real-tower-layout-hetnet-vs-uniform) (#41, #52) |
+| 3 Ambulance trips | 180/180 ambulances reach Gate 1, none teleported ([data.md §6](../data.md#6-ambulance-trips-sumo), #42) |
+| 4 Trace export | One row per second and trip, 180 trips, 99.84 % of the packets received ([EXP-004](../experiments.md#exp-004--task-4-traces-180-ambulance-trips-on-the-paper1732-network), #43) |
+| 5 Road graph | Route right on 180/180 trips, median arrival time error 5.6 s, next site change seen in 94 % ([EXP-005](../experiments.md#exp-005--task-5-road-graph-route-eta-and-next-tower), #44) |
+| 6 Phase 0 leftovers | All three members set up (#5–#19) |
 
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| | | |
+| Use the HetNet layout in the main runs | More interference than macro only, small cells served only about 10 % of a trip, and about 70 min per trip (EXP-002) | Dropped: macro only since 0013 |
+| Final check on a 500 m network (0013) | The supervisor allowed a free choice of layout | Dropped in [0016](../decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips) |
+| Trips that leave the planned route | Every ambulance follows the shortest route | Phase 4 task 10 ([#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111)) |
 
 ### What we learned
-- 
+- **Check the simulator before using its numbers.** The 5–39 % packet loss came from Simu5G's error model, not from the
+  network. With one effective SINR per block (0012) it fell to 1.6–2.8 %.
+- **More towers did not mean a better signal.** The HetNet layout was worse than the plain grid, because of interference.
+- **The tower spacing decides how useful the data is.** At 1732 m there was about one real site change per trip, and 33 of
+  180 trips had none. This led to the 800 m layout in Phase 2.
+- **180 trips were only 90 different pickups,** because peak and off-peak used the same seeds. Since 0016 they use different ones.
+- **Use one road map for everything.** SUMO's own network (0014) avoids matching the roads of two maps.
 
 ### Architecture changes from this phase
 | Change | Decision record | New version |
 |---|---|---|
-| | | |
+| The agents decide on every trip and use the L4 methods as tools; "Medical Agent" renamed Triage Agent | [0006](../decisions.md#0006--agents-decide-the-proactive-preparation-on-every-trip) | v3.2 (proposed) |
+| L2 and L3 are simulated with times measured in real Docker | [0007](../decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed) | None: answers open question 3 |
 
 ### Input for the thesis
-Results, figures or problems from this phase worth writing about.
+- How the simulated world is built: SUMO, Veins and Simu5G, with one trace row per second.
+- EXP-002: HetNet against the plain grid, and the error model before and after 0012.
+- EXP-003 and 0016: how the tower spacing changes the number of site changes.
+- Limits: tower positions are synthetic, not a real operator's network; the traffic is simulated.
