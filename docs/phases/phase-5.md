@@ -72,6 +72,16 @@ One command per second: to change the target, cancel in one second and start in 
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2027-01-01 — Task 7: start at once or wait (`samadhiniperera`, #116)
+- [EXP-015](../experiments.md#exp-015--start-a-preparation-at-once-or-wait), with `scripts/sim/compare_timing.py`: always move and B6
+  with the response time, all preparation times, with and without failures, and one check per other value.
+- **Without a failure the cost is about equal**, and waiting keeps the new server reserved for 62 % less time (B6, 20 s).
+- **When the current server fails, starting at once is better:** 1.2 s less interruption per trip with B6, 3.7 s with always move.
+- Proposal: keep waiting as the main rule, report both. To be agreed by the team in the review of this task.
+- The prediction file must be made with `--holdout-speeds` (data.md §12); an older one gave slightly different numbers.
+- All tasks of this phase are done once this is reviewed. Left: the patient history when the current server fails
+  ([#121](https://github.com/RidmalChamod/MediEdge-AI/issues/121)) and the [Review](#review).
+
 ### 2026-12-30 — Tasks 3-6: the engine (`samadhiniperera`, #112, #113, #114, #115)
 - `src/mediedge/preparation.py` (task 3), `patient_history.py` (4), `safety.py` (5) and `engine.py` (6); values in
   `configs/preparation.json` and `configs/safety.json`. Play all trips with `scripts/sim/run_trips.py --engine`.

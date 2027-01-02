@@ -27,6 +27,7 @@ Starts being used from the phases that produce results.
 | [EXP-012](#exp-012--simple-methods-for-choosing-the-server-tuned-and-scored) | Simple methods for choosing the server: tuned and scored | 4 | 2026-12-31 | Provisional, main case. Looking at the server load halves the cost (B6 124, always move 287, never move 280); B6 with the response time (123) is the one LinUCB has to beat |
 | [EXP-013](#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods) | LinUCB with the road graph's predictions, against the simple methods | 4 | 2026-12-31 | Provisional, main case. LinUCB 126.6, B6 with the response time 122.7: the simple rule is about 3 % better. First reward rule: 165.7 |
 | [EXP-014](#exp-014--linucb-and-b6-with-the-hmms-predictions) | LinUCB and B6 with the HMM's predictions | 4 | 2026-12-31 | Provisional, main case. About equal to the road graph. LinUCB 125.4, B6 with the response time 123.8 |
+| [EXP-015](#exp-015--start-a-preparation-at-once-or-wait) | Start a preparation at once or wait | 5 | 2027-01-01 | Provisional. Without a failure the cost is about equal and waiting reserves the new server 62 % less (B6); when the current server fails, starting at once saves 1.2 s interruption per trip (B6) |
 
 ---
 
@@ -850,6 +851,114 @@ without a time is mostly not a near move (11.3 % / 1.2 %).
 6. **Limits:** synthetic layout; every ambulance drives the shortest route, which is the route the road graph assumes
    (so the wrong-route check is made up); 180 trips; preparation times are test values and the switch time is 0. Re-run
    with more trips and the final values before using these numbers in the thesis.
+
+---
+
+## EXP-015 — Start a preparation at once or wait
+
+| | |
+|---|---|
+| **Date** | 2027-01-01 |
+| **Who** | samadhiniperera (code and analysis by Claude Code on request) |
+| **Phase** | 5 (task 7, #116) |
+| **Git commit** | branch `feat/116-timing-comparison` on `1dd9a8e` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0020 |
+
+**Provisional:** as EXP-012. The server failures are test cases too: we do not know how often servers fail.
+
+### Question
+Is it better to start preparing the chosen server at once, or to wait as in
+[0020](decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation) (preparation time + 10 s before the move)?
+With and without server failures, for all test values.
+
+### Setup
+- 180 trips at 800 m × 5 load repeats, `road_next` predictions with held-out road speeds, Phase 5 engine, scores of 0019.
+- Two methods choose the server: always move, and B6 with the response time (weights 0.05 / 0 / 0, chosen on all six folds in
+  EXP-012).
+- Main case of 0019: the AI keeps running on the old server, 30 ms AI, 10 ms delay per area, 20 s preparation, 1 s switch, no 100 ms
+  rule.
+- All preparation times (5, 10, 20, 30 s) with no failure, with the current server failing and with the target server failing. One
+  server fails once in **every** trip of a failure case and stays down. "The AI stops" with all preparation times, without failures.
+- One value changed at a time from the main case: switch time 0 and 2 s, 20 % spread of the preparation time, cancel after
+  1, 3 and 10 s, 100 ms rule on. Each without a failure and with the current server failing.
+- All plays scored for 8 / 30 / 50 ms AI and 5 / 10 / 20 ms per area. B6 itself always decides with 30 and 10 ms.
+- "Idle": seconds in which the new server is ready but not used yet. Not part of the cost.
+- Command: `python scripts/sim/compare_timing.py --jobs 3` (about 30 minutes).
+
+### Results
+Main case, per trip. Lower is better.
+
+| Method | Failure | Start | Interruption | Over 100 ms | Wasted | Moves | Idle | **Cost** |
+|---|---|---|---|---|---|---|---|---|
+| B6, response time | none | at once | 0.72 s | 38.2 s | 0.13 | 0.72 | 22.3 s | **122.1** |
+| | | wait | 0.71 s | 38.4 s | 0.11 | 0.71 | 8.6 s | **122.7** |
+| | current server | at once | 8.62 s | 32.2 s | 0.12 | 1.02 | 16.7 s | **183.3** |
+| | | wait | 9.78 s | 32.1 s | 0.10 | 1.02 | 6.3 s | **194.9** |
+| | target server | at once | 2.13 s | 39.7 s | 0.23 | 0.76 | 20.8 s | **141.0** |
+| | | wait | 2.18 s | 39.9 s | 0.17 | 0.75 | 8.1 s | **142.2** |
+| Always move | none | at once | 2.16 s | 87.6 s | 1.37 | 2.16 | 57.2 s | **286.9** |
+| | | wait | 2.16 s | 87.6 s | 1.12 | 2.16 | 20.6 s | **286.6** |
+| | current server | at once | 12.39 s | 78.3 s | 1.02 | 2.38 | 37.8 s | **361.1** |
+| | | wait | 16.05 s | 76.4 s | 0.87 | 2.38 | 13.2 s | **391.7** |
+| | target server | at once | 1.60 s | 91.7 s | 1.36 | 1.20 | 29.2 s | **293.0** |
+| | | wait | 1.69 s | 91.6 s | 0.89 | 1.20 | 10.2 s | **293.3** |
+
+Wait − at once, for every preparation time (95 %, paired bootstrap over trips, 5,000 draws). Above 0: waiting is worse.
+
+| Method | Preparation | Idle, no failure | Cost, no failure | Interruption, current server fails | Cost, current server fails |
+|---|---|---|---|---|---|
+| B6, response time | 5 s | −22.3 s | 0.07 (0.00 to 0.17) | 0.48 s (0.38 to 0.58) | 4.7 (3.8 to 5.8) |
+| | 10 s | −19.4 s | 0.16 (0.02 to 0.36) | 0.84 s (0.67 to 1.03) | 8.3 (6.6 to 10.2) |
+| | **20 s** | −13.7 s | 0.65 (0.04 to 1.79) | 1.17 s (0.91 to 1.45) | 11.5 (8.9 to 14.3) |
+| | 30 s | −8.7 s | −0.03 (−0.23 to 0.17) | 1.13 s (0.88 to 1.42) | 11.2 (8.6 to 14.0) |
+| Always move | 5 s | −65.7 s | −0.37 (−0.45 to −0.30) | 1.55 s (1.38 to 1.72) | 12.5 (11.0 to 14.0) |
+| | 10 s | −54.7 s | −0.19 (−0.36 to 0.03) | 2.61 s (2.31 to 2.92) | 21.5 (18.8 to 24.4) |
+| | **20 s** | −36.6 s | −0.26 (−0.44 to −0.11) | 3.65 s (3.17 to 4.15) | 30.7 (26.6 to 34.9) |
+| | 30 s | −21.9 s | −0.09 (−0.36 to 0.24) | 3.29 s (2.80 to 3.78) | 28.2 (24.0 to 32.5) |
+
+- **Target server fails:** waiting adds at most 0.09 s interruption; the cost differs by −0.3 to 1.1.
+- **The AI stops, no failure:** always move: waiting costs 0.3 to 5.6 less. B6: 0.3 to 0.9 more, clear only at 5 s.
+- **Other AI speeds and delays:** without a failure and without the 100 ms rule, waiting changes the time over 100 ms by at most
+  0.4 s per trip.
+
+Checks at 20 s, cost wait − at once:
+
+| Changed value | B6, no failure | B6, current server fails | Always move, no failure | Always move, current server fails |
+|---|---|---|---|---|
+| None (main case) | 0.65 | 11.5 | −0.26 | 30.7 |
+| Switch time 0 / 2 s | 0.67 / 0.63 | 11.5 / 11.5 | −0.25 / −0.27 | 30.6 / 30.7 |
+| Preparation time spread 20 % | 0.25 | 9.4 | −0.08 | 24.1 |
+| Cancel after 1 / 3 / 10 s | 0.67 / 0.66 / 0.65 | 11.9 / 11.6 / 11.4 | −0.24 / −0.25 / −0.13 | 31.3 / 31.0 / 29.8 |
+| 100 ms rule on | 0.65 | 11.5 | −2.58 | 20.3 |
+
+- The 100 ms rule changes nothing for B6, which already looks at the response time (no plan rejected). For always move it lowers the
+  cost from 286.6 to 216.7 (wait).
+- **Patient history:** when the current server fails, the AI switches without the history 0.47 times per trip with waiting and 0.40
+  with at once (B6); 0.74 and 0.57 (always move).
+
+**Checks:** without a failure, waiting gives the 286.6 (always move) and 122.7 (B6) of EXP-012. On the same predictions, all 900 runs of B6
+are the same as with `tune_baselines.py`. Always move with the current server failing gives the same interruption, wasted
+preparations and moves with `score_runs.py`.
+
+### Conclusion
+1. **Without a failure, both are about equal in cost.** Waiting keeps a server reserved for much less time: 62 % less idle time with B6,
+   64 % with always move (20 s preparation).
+2. **When the current server fails, starting at once is clearly better:** 1.2 s less interruption per trip with B6, 3.7 s with
+   always move, because a server is more often already prepared. It is better for every preparation time.
+3. Waiting does not protect the patient better in any case with a failure. Its only gain is less reserved server time, which the
+   cost of 0019 does not count.
+4. **Proposal:** keep waiting as the main rule of 0020, and report both. With B6 at 20 s, at once reserves 13.7 s more on every trip
+   without a failure, and saves 1.2 s on a trip in which the current server fails. To decide by the team: failures should be rare,
+   but we have no number for it.
+5. The price of a failure is mostly the preparation from the start: with B6, 2.9 s interruption at 5 s preparation and 12.6 s at 30 s
+   (at once). A short preparation time helps more than the start rule.
+
+### Limits
+- A failure in every trip is much more than in real life. These rows show what one failure costs, not an average day.
+- B6's weights were tuned with waiting, in the main case without failures.
+- The preparation, switch and failure values are test values until the Docker test (#109).
+- Only the road graph's predictions, and all 180 trips follow the planned route (#111).
+- Values were changed one at a time, not in every combination.
 
 ---
 

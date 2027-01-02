@@ -987,6 +987,9 @@ the code, the values or the predictions have changed.
 After it, LinUCB ([EXP-013](experiments.md#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods)):
 `python scripts/sim/train_linucb.py --jobs 7`. Both also with `--pred hmm` ([EXP-014](experiments.md#exp-014--linucb-and-b6-with-the-hmms-predictions), after `predict_hmm.py`).
 
+Start at once or wait, with server failures ([EXP-015](experiments.md#exp-015--start-a-preparation-at-once-or-wait), Phase 5, about 30 minutes):
+`python scripts/sim/compare_timing.py --jobs 3`, output `results/scores/timing*.csv`.
+
 The first two commands give the numbers of the phase-4.md log (#105). Without `--pred`, `run_trips.py` uses `road_next` (the road graph with
 the stay in the next area).
 
