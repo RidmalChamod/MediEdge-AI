@@ -1051,3 +1051,24 @@ Check of 0009 (every ambulance arrives, 0 ambulance teleports, background telepo
 ahead. The script prints this check for each seed.
 
 These trips are reported separately from the 180 normal trips.
+
+## 16. Network Agent: first model test (Phase 6)
+Phase 6 task 2 (proposed in [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)); message format proposed there.
+Code: `src/mediedge/network_agent.py` (messages, instructions for the model, the rules as code, the safety check of an answer),
+`scripts/agents/test_ollama.py`. Needs [Ollama](https://ollama.com) running, with a model pulled, e.g. `ollama pull llama3.2:3b`.
+```
+python scripts/agents/test_ollama.py --dry-run                        # no model: messages and the rules' own answers
+python scripts/agents/test_ollama.py --model llama3.2:3b --n 100
+```
+- Messages: 800 m, the held-out predictions of the road graph (`road_next`) and the HMM (§11), the SINR of the A3 serving cell
+  (average of the last 5 s). 100 seconds by default, drawn with a fixed seed, 25 of each kind: tools agree, tools disagree, only
+  the HMM, no prediction.
+- The HMM's next server is shown from a probability of 0.2 (v3 STANDBY), with the tier of that server probability. The `tier`
+  column of the HMM file is for the next *site*, which is often in the same edge group, so it is not used.
+- Measured per model: time per answer, share of answers that pass the safety check (JSON, a server a tool named, numbers copied
+  from the tool in `source`), same server and alert as the rules, and right next server (the one the ambulance enters next;
+  no server is right if none comes within 60 s). The rules themselves are right on 83 % of the 100 seconds.
+- `--format schema` (default) holds the answer to the JSON format; `json` asks for any JSON; `none` for free text.
+
+Output (git-ignored): `results/agents/ollama_<model>_<format>.csv` (one row per message, with the answer and the rules'
+answer) and `results/agents/ollama_summary.csv` (one row per run).
