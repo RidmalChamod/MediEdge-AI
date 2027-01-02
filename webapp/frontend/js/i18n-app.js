@@ -3,6 +3,13 @@
 (() => {
 const A = {
 en: {
+  tab_agent: "AI agent", ag1_t: "An AI agent reads a maintenance message", ag1_d: "The computer that runs the patient's AI will stop in one minute. Who notices?",
+  ag1_s1: "Message arrives", ag1_s2: "The agent reads it", ag1_s2d: "{e} will stop {w}.", ag1_s3: "Safety check", ag1_s3d: "Right computer, and the time is really in the message: accepted.",
+  ag1_s4: "The system acts", ag1_s4d: "Starts preparing {e} after {p} s. The AI moves there after {s} s.",
+  ag1_after: "After the message (red: no AI, line: {e} stops)", ag1_without: "Without the agent", ag1_with: "With the agent", ag1_off: "without AI",
+  ag1_without_d: "Nobody reads it. AI back after {s} s", ag1_with_d: "AI moves to {e} after {s} s",
+  ag1_all: "Same trip, message at every possible second, 5 server loads ({n} cases): {a} s without AI per trip without the agent, {b} s with it. Better in {g} cases, same in {q}, worse in {w}: the simple rule that picks the new computer does not look ahead yet.",
+  ag1_real: "Recorded answer of a real AI model ({m}, {ms} s). Simulated trip. First agent of four: simple rules do the work of the others.",
   demo: "Demo · sample patient", why: "When an ambulance moves to a new mobile tower, its AI can stop for 25–67 seconds. MediEdge AI gets the next computer ready first. Start with the ambulance.", ended: "The server was restarted. Please start work again.",
   done_today: "Same simulated trip with today's method: the AI would stop for {s} s.", sample_ai: "Sample answers, no real AI model.", call_sim: "This call is simulated: nobody is called.",
   role_net_d: "See where the AI runs while the ambulance passes each mobile tower, and compare it with today's method.", how4: "Switch quickly", tab_agents: "Watchers",
