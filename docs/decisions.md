@@ -1573,8 +1573,11 @@ with rules agreed by all. The Coordinator's tool is B6 with the response time; L
 
 **One decision, step by step.**
 1. Code builds the messages from the L4 tools.
-2. Network, Resource and Triage answer. Each answer is checked; a rejected one is replaced by the tools' own answer.
-3. Code calculates B6's choice for the area the Network Agent named.
+2. Network, Resource and Triage answer. Each answer is checked; a rejected one is replaced by the answer of the agent's rules,
+   written as code (Network: `network_agent.reference`).
+3. Code calculates B6's choice for the area the Network Agent named. If it names none (no prediction, or a weak HMM), B6 decides
+   for the area the ambulance is in now; if the AI already runs there, it stays. A decision already made for that
+   area is kept, as in Phase 4.
 4. The Coordinator makes the plan. It is checked with the rules below and the safety check of
    [0020](#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation), then the Phase 5 engine carries it out.
 

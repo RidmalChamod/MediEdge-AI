@@ -91,7 +91,7 @@ From the list of `Dilumi26` in #126.
 |---|---|
 | The agents are not better than B6 on normal trips | Expected. Report it, and look at the difficult situations separately |
 | The model is too slow | Smaller model or shorter messages; the preparation starts later in the simulation, and B6's plan is used after the time limit |
-| The model breaks the format or changes numbers | The check rejects the answer and the tools' own answer is used; rejections are counted |
+| The model breaks the format or changes numbers | The check rejects the answer and the answer of the agent's rules is used; rejections are counted |
 | Too many model calls: 180 trips × 5 repeats × about 4 decisions × 4 agents ≈ 14,400 | Save the answers; Network and Triage answers do not depend on the server loads, so they are used for all 5 repeats |
 | No access to a large GPU | Ready-made models on a laptop; LoRA only for the agent where it can help most |
 | The events are chosen so that the agents win | The list is fixed before any result, and every method gets the same information |
