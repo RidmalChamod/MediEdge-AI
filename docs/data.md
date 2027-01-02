@@ -1119,3 +1119,25 @@ python scripts/agents/test_ollama.py --model llama3.2:3b --n 100
 
 Output (git-ignored): `results/agents/ollama_<model>_<format>.csv` (one row per message, with the answer and the rules'
 answer) and `results/agents/ollama_summary.csv` (one row per run).
+
+## 17. Docker test of the preparation and answer times
+Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)), method of decision
+[0007](decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed). Code: `docker/standin/` (the stand-in for
+the third-party medical AI) and `scripts/docker/measure_times.py`. Needs Docker with access to an NVIDIA GPU; the base image is a
+3.3 GB download.
+```
+python scripts/docker/measure_times.py --build --repeats 3      # builds the image first; a short trial
+python scripts/docker/measure_times.py --repeats 20             # warm
+python scripts/docker/measure_times.py --repeats 20 --cold
+```
+- **Stand-in:** an untrained ResNet-50 in PyTorch with made-up patient data. Only its times mean something, not its answers.
+- **Every repeat** starts a new container, waits until the AI is ready, sends 200 pictures, copies 1, 10 and 100 MB of patient data
+  out and back with a checksum, and removes the container.
+- **Preparation** = container start + load libraries + load model + GPU start + model to GPU + warm-up (10 answers). The image is
+  already on the computer; the download is measured separately, not by this script.
+- **Warm or cold:** `--cold` empties the disk cache of Docker's Linux before every start, like a server that has the image but has not
+  used it for a while. The disk cache of Windows is not emptied, so a really cold start can take longer.
+- The script stops if other containers are running, because they would change the times.
+
+Output (git-ignored): `results/docker/docker_times_<warm|cold>.csv`, one row per repeat, times in ms. **No results yet:** the 20 repeats
+start when the choices in #109 are agreed.
