@@ -145,12 +145,15 @@ def write_config(path, seed, end, bluelight):
 
 
 # ---------------------------------------------------------------- run + check
-def run_seed(seed_dir):
+def run_seed(seed_dir, warnings_log=None):
+    """warnings_log: write SUMO's warnings there (e.g. which vehicles were teleported) instead of hiding them."""
     cfg = seed_dir / "trips.sumocfg"
     tripinfo, stats = seed_dir / "tripinfo.xml", seed_dir / "stats.xml"
+    warn = ["--error-log", str(warnings_log)] if warnings_log else ["--no-warnings"]
     subprocess.run(["sumo", "-c", str(cfg), "--tripinfo-output", str(tripinfo),
                     "--tripinfo-output.write-unfinished", "--statistic-output", str(stats),
-                    "--no-warnings", "--duration-log.disable"], check=True)
+                    *warn, "--duration-log.disable"], check=True,
+                   stderr=subprocess.DEVNULL if warnings_log else None)
     trips = {t.get("id"): t for t in ET.parse(tripinfo).getroot().iter("tripinfo")}
     st = ET.parse(stats).getroot()
     tele = st.find("teleports")
