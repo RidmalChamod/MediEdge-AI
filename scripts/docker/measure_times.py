@@ -10,6 +10,7 @@ patient data, and removes the container. The image is already on the computer; t
   save / restore    copy and checksum in the server; *_total also has the transfer on this computer, no real network
 
 --cold empties the disk cache of Docker's Linux before every start, as on a server that has the image but has not used it lately.
+Without --cold, one extra start comes first and is not counted, because the first start after a build or a break is slower.
 
 Usage (Docker Desktop running, an NVIDIA GPU, nothing else heavy on the computer):
   python scripts/docker/measure_times.py --build --repeats 3      # builds the image first; a short trial
@@ -117,6 +118,9 @@ def main():
     if others:
         raise SystemExit(f"[stop] other containers are running and would change the times: {', '.join(others)}")
     image_mb = int(docker("image", "inspect", "-f", "{{.Size}}", IMAGE)) / 1e6
+    if not a.cold:
+        first = one(a.port, a.answers, a.sizes, a.cold, image_mb)
+        print(f"extra start, not counted: ready after {first['preparation'] / 1000:.1f} s", flush=True)
     rows = []
     for i in range(a.repeats):
         rows.append(one(a.port, a.answers, a.sizes, a.cold, image_mb))

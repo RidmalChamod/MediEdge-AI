@@ -1140,6 +1140,8 @@ python scripts/docker/measure_times.py --repeats 20 --cold
   `image_mb` × 8 / network speed in Mbit/s = seconds, without the unpacking.
 - **Warm or cold:** `--cold` empties the disk cache of Docker's Linux before every start, like a server that has the image but has not
   used it for a while. The disk cache of Windows is not emptied, so a really cold start can take longer.
+- **Extra start:** the warm test first does one start that is printed but not counted or saved, because the first start after a build
+  or a break is slower (10.8 s against 6.4 s in a trial). The cold test has no extra start.
 - The script stops if other containers are running, because they would change the times.
 
 Output (git-ignored): `results/docker/docker_times_<warm|cold>.csv`, one row per repeat, times in ms. It also has
