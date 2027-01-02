@@ -12,6 +12,52 @@
 
 ---
 
+## ▶ Run the prototype (SparkX '26 Submission 4)
+
+A web app with three views: the **ambulance crew**, the **network control room** and the **hospital**. No login, no API keys, no paid services.
+
+**Hosted app:** HOSTED_URL
+
+**On your computer, with Docker** (Docker Desktop or Docker Engine with Compose v2):
+```bash
+git clone --branch submission-4 --depth 1 https://github.com/RidmalChamod/MediEdge-AI.git
+cd MediEdge-AI
+docker compose up --build
+```
+
+**Or with Python 3.12**, after the same clone and `cd`:
+```powershell
+# Windows PowerShell
+py -3.12 -m venv .venv-web
+.venv-web\Scripts\python -m pip install -r webapp/backend/requirements.txt
+.venv-web\Scripts\python -m uvicorn webapp.backend.app:app --port 8000
+```
+```bash
+# Linux / macOS
+python3.12 -m venv .venv-web
+.venv-web/bin/python -m pip install -r webapp/backend/requirements.txt
+.venv-web/bin/python -m uvicorn webapp.backend.app:app --port 8000
+```
+
+Open **http://localhost:8000**. Sample staff, ambulances, hospitals and trips load by themselves. Stop with Ctrl+C. Port 8000 in use? With Docker, copy `.env.example` to `.env` and set `WEB_PORT=8080`; with Python, use `--port 8080`.
+
+**Core journey (about 3 minutes):**
+1. **I'm in the ambulance** → choose any name and ambulance → **Start work** → **View call** → **Go to patient** → **Start care**.
+2. Watch the readings. When the AI moves to another computer, the screen says so. After about 30 seconds the oxygen falls: **I've seen this**.
+3. **We've arrived** → **Send to hospital** → **Finish trip**: the summary compares the trip with today's method.
+4. In two more browser tabs, open **I'm watching the network** (**Watch** the driving ambulance) and **I'm at the hospital** (**Confirm report**).
+
+```mermaid
+flowchart LR
+    B["Browser<br/>HTML, CSS, JavaScript<br/>crew · network · hospital"] -- "REST, every second" --> A["FastAPI backend<br/>trips, warnings, reports"]
+    A --> D[("SQLite<br/>shifts, trips, readings, notes")]
+    R["Recorded trips (JSON)<br/>SUMO + Simu5G + our decision engine"] --> A
+```
+
+More: [webapp/README.md](webapp/README.md) · **Known limitations and sample data:** [docs/submission-4/LIMITATIONS.md](docs/submission-4/LIMITATIONS.md) · **AI-use disclosure:** [docs/submission-4/README.md](docs/submission-4/README.md)
+
+---
+
 ## The problem
 
 > *Heart attack. Racing to the hospital. A paramedic is alone with the patient.
@@ -128,6 +174,7 @@ MediEdge-AI/
 ├── scripts/               Data download, SUMO network build, environment check
 ├── sim/                   SUMO and OMNeT++ projects
 ├── src/mediedge/          Python code (L4 decision engine, L5 agents)
+├── webapp/                Web app: backend, frontend, sample data (Submission 4)
 ├── CONTRIBUTING.md        How we work together
 └── CHANGELOG.md           Project milestones
 ```

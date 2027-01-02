@@ -1,0 +1,5 @@
+# only the web app goes into its Docker image
+*
+!webapp
+**/__pycache__
+webapp/backend/var

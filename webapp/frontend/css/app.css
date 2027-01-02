@@ -1,0 +1,33 @@
+/* Styles added for the full-stack app (Submission 4). */
+body{height:100vh;overflow:hidden}
+.viewport{aspect-ratio:auto;width:100vw;height:100vh;border-radius:0}
+.roles{grid-template-columns:repeat(3,380px);gap:22px}
+.offline{position:absolute;left:0;right:0;top:0;z-index:60;background:var(--red);color:var(--redInk);text-align:center;font-weight:700;padding:8px}
+#callMap svg,#careMap svg{display:block;max-width:100%;border-radius:10px}
+.panel2.grow{flex:1;min-height:0;overflow:auto}
+#netMap{flex:1;min-height:0;display:flex}#netMap svg{width:100%;height:100%}
+#preMap{height:520px}
+.sbox{overflow:auto}.sbox h3{margin:6px 0 0}
+.arow{display:grid;grid-template-columns:90px auto 1fr 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.nbar2.islive{border-color:var(--red)}
+.avs.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.evrow{display:grid;grid-template-columns:60px 24px 1fr;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.evrow time{font-weight:700;color:var(--sub)}.evrow.warn{color:var(--warn);font-weight:700}.evrow.ok span:nth-child(2){color:var(--ok);font-weight:700}
+.cbar{height:26px;border-radius:6px;background:var(--surf2)}.cbar i{display:block;height:100%;min-width:3px;border-radius:6px;background:var(--red)}
+.hplist{display:grid;gap:14px;margin-top:16px;max-height:600px;overflow:auto}
+.hp{padding:16px 20px;text-align:left}.hp.bad{border:3px solid var(--red)}
+.hph{display:flex;gap:16px;align-items:center}.hph .hps{margin-left:auto}
+.hpa{display:flex;gap:8px;align-items:center;color:var(--red);margin-top:8px}
+.hpv{display:flex;gap:32px;margin:10px 0;color:var(--sub)}.hpv b{color:var(--ink);font-size:1.4em}
+.hp summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+@media print{
+  body,.viewport,.stage{height:auto!important;width:auto!important;overflow:visible!important;position:static!important;transform:none!important}
+  .top,.actions,.toastx,.offline{display:none!important}.main,.pad{position:static!important;overflow:visible!important}
+}
+.tabs [role=tab]{white-space:nowrap}
+:lang(ta) .tabs [role=tab]{font-size:.8em}
+#netMap svg,#preMap svg{background:var(--bg);border-radius:10px}
+.demo{border:1.5px solid var(--red);color:var(--red);border-radius:999px;padding:2px 12px;font-size:.8em;font-weight:700;white-space:nowrap}
+.why{max-width:900px;margin-left:auto;margin-right:auto}
+.topback,.pillx{white-space:nowrap;flex:none}.pillx .dot{flex:none}
+.stats+.lead{margin-bottom:18px}

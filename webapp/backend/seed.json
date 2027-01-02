@@ -1,0 +1,17 @@
+{
+  "_note": "Sample records: names, IDs and phone numbers are made up (docs/submission-2). Only the National Hospital has simulated routes. No real patient data is ever stored.",
+  "staff": [
+    ["PM-0417", "Nimal Perera"], ["PM-0388", "Kasuni Silva"], ["PM-0452", "Tharindu Fernando"], ["PM-0291", "Fathima Rizvi"],
+    ["PM-0503", "Suresh Kumar"], ["PM-0356", "Dilani Jayawardena"], ["PM-0274", "Ruwan Bandara"], ["PM-0419", "Nisha Rajendran"]
+  ],
+  "ambulances": [
+    ["AMB-12", "Borella station"], ["AMB-07", "Maradana station"], ["AMB-21", "Kirulapone station"],
+    ["AMB-15", "Dematagoda station"], ["AMB-03", "Wellawatte station"]
+  ],
+  "hospitals": [
+    [1, "National Hospital of Sri Lanka · Accident Service (Gate 1)", "sample number", 1],
+    [2, "Sri Jayewardenepura General Hospital · Emergency Unit", "sample number", 0],
+    [3, "Colombo South Teaching Hospital · Emergency Unit", "sample number", 0],
+    [4, "1990 Suwa Seriya control room", "1990", 0]
+  ]
+}

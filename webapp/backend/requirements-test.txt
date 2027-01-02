@@ -1,0 +1,3 @@
+# For tests/test_webapp.py
+-r requirements.txt
+httpx==0.29.0
