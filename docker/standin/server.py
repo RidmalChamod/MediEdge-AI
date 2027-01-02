@@ -1,10 +1,13 @@
 """Stand-in medical AI for the Docker test (#109): starts in measured steps, then answers on port 8000.
 
-GET  /ready          404 until ready, then {step: ms}
+GET  /ready          404 until ready, then {step: ms, age: ms since the start of this file}
 POST /answer         a 224 x 224 RGB image as bytes -> {"ms": time in the server}
 POST /make?mb=N      makes N MB of made-up patient data (not real, not measured)
 GET  /state          saves the patient data: bytes + checksum (header X-Sha256, time in X-Ms)
 POST /state          restores it and checks the checksum -> {"ms": ..., "ok": ...}
+POST /grow?mb=N      N MB of new made-up patient data arrive (not measured)
+GET  /changes        the new data since the last copy, with the checksum of ALL patient data in X-Sha256
+POST /changes        adds the new data -> {"sha256": checksum of ALL patient data}
 """
 import time
 T0 = time.perf_counter()
@@ -17,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E40
 from urllib.parse import parse_qs, urlparse  # noqa: E402
 
 WARM_UP = 10                     # practice answers before "ready"
-steps, state, lock, model, torch = {}, b"", threading.Lock(), None, None
+steps, state, changes, lock, model, torch = {}, bytearray(), b"", threading.Lock(), None, None
 
 
 def answer(image: bytes) -> int:
@@ -71,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/ready":
-            self.reply(json.dumps(steps).encode(), 200 if "ready" in steps else 404)
+            self.reply(json.dumps({**steps, "age": (time.perf_counter() - T0) * 1000}).encode(), 200 if "ready" in steps else 404)
         elif self.path == "/state":
             with lock:
                 t = time.perf_counter()
@@ -79,11 +82,13 @@ class Handler(BaseHTTPRequestHandler):
                 check = hashlib.sha256(data).hexdigest()
                 ms = (time.perf_counter() - t) * 1000
             self.reply(data, X_Sha256=check, X_Ms=ms)
+        elif self.path == "/changes":
+            self.reply(changes, X_Sha256=hashlib.sha256(state).hexdigest())
         else:
             self.reply(code=404)
 
     def do_POST(self):
-        global state
+        global state, changes
         url = urlparse(self.path)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if url.path == "/answer":
@@ -93,8 +98,15 @@ class Handler(BaseHTTPRequestHandler):
                 ms = (time.perf_counter() - t) * 1000
             self.reply(json.dumps({"ms": ms}).encode())
         elif url.path == "/make":
-            state = os.urandom(int(float(parse_qs(url.query)["mb"][0]) * 1e6))
+            state = bytearray(os.urandom(int(float(parse_qs(url.query)["mb"][0]) * 1e6)))
             self.reply()
+        elif url.path == "/grow":
+            changes = os.urandom(int(float(parse_qs(url.query)["mb"][0]) * 1e6))
+            state += changes
+            self.reply()
+        elif url.path == "/changes":
+            state += body
+            self.reply(json.dumps({"sha256": hashlib.sha256(state).hexdigest()}).encode())
         elif url.path == "/state":
             t = time.perf_counter()
             ok = hashlib.sha256(body).hexdigest() == self.headers["X-Sha256"]

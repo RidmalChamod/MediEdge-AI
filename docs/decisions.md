@@ -374,7 +374,8 @@ Problems with real Docker/Kubernetes in the main experiments:
 **Option 3**, in four steps:
 1. **Measure (real Docker, once):** a stand-in Medical AI service container (~3 GB image, uses the GPU, holds patient state).
    On a GPU machine, measure each step about 20 times: image pull, load, GPU initialisation, warm-up, state save and restore.
-   Record mean and spread (the spread feeds σ_prep_time of v3's risk-aware trigger).
+   Record mean and spread (the spread feeds σ_prep_time of v3's risk-aware trigger). *Changed in #109 (2027-01-02):* the image
+   pull is measured 3 times and calculated for other networks, because it mostly measures the internet connection.
 2. **Simulate (all experiments):** L2/L3 are a simulated lifecycle in Python on the simulation clock
    (v3 states: PULLING → LOADING → GPU_INIT → WARMING_UP → READY, plus state transfer), using the measured times.
 3. **Validate (real Kubernetes, small):** two nodes as Edge E1 and E2; run about 5–10 trips in real time, with our agents
@@ -1352,11 +1353,11 @@ Chosen by RidmalChamod on 2026-12-30 (#106), before any scores.
 | Average load | per server, drawn at random from 10, 50, 80 and 95 %; 5 repeats per trip, each with its own seed | Test cases. On a public edge platform in China 74 % of the VMs used under 10 % CPU on average, with uneven load between sites ([Xu et al. 2021](https://arxiv.org/pdf/2109.03395)); 95 % is an extreme case |
 | Load over time | every second a random step that pulls back to the average: standard deviation 10 points, memory 60 s, kept between 0 and 99 %; full at 99 %. Extra check with 5 points | Own choice |
 | Extra delay | 5, 10 and 20 ms round trip per server area between the AI and the ambulance (shortest path in the neighbour table) | Same paper: per site, on average 1 / 3 / 11 other sites within 5 / 10 / 20 ms. "Per server area" is our own way to use it |
-| AI response time on a free server | 8, 30 and 50 ms; the Docker value when measured | 8 ms: v3. 30 and 50 ms: own test values |
+| AI response time on a free server | 8, 30 and 50 ms; measured with Docker: 9 ms ([EXP-017](experiments.md#exp-017--docker-test-preparation-switch-and-answer-times)), extra case | 8 ms: v3. 30 and 50 ms: own test values |
 | Response time on a busy server | free-server time ÷ (1 − load), plus the extra delay. The radio delay (median 6.3 ms, EXP-010) is not included | Queueing model checked on edge GPUs ([Liang et al.](https://www.arxiv.org/pdf/2201.07312)) |
 | Limit | 100 ms, on the average response time | v3; 3GPP TS 22.261 table 7.5.2-1, medical monitoring < 100 ms |
-| Preparation time | 5, 10, 20 and 30 s, as 0017 | Test values until the Docker test |
-| Switch time per move | 0, 1 and 2 s in which the AI does not run, also when it was ready in time | Idea of Dilumi26, agreed by all three in [#97](https://github.com/RidmalChamod/MediEdge-AI/pull/97) (review of [#93](https://github.com/RidmalChamod/MediEdge-AI/pull/93)): without it a move is almost free in the main case. Test values until the Docker test |
+| Preparation time | 5, 10, 20 and 30 s, as 0017; extra case 13 s | Test values; 13 s measured with Docker ([EXP-017](experiments.md#exp-017--docker-test-preparation-switch-and-answer-times)) |
+| Switch time per move | 0, 1 and 2 s in which the AI does not run, also when it was ready in time | Idea of Dilumi26, agreed by all three in [#97](https://github.com/RidmalChamod/MediEdge-AI/pull/97) (review of [#93](https://github.com/RidmalChamod/MediEdge-AI/pull/93)): without it a move is almost free in the main case. Measured with Docker: 0.04 s without a real network (EXP-017), 0 s in the extra case |
 
 ### Decision: scoring (updates 0017)
 In this order, always reported separately:

@@ -1129,22 +1129,29 @@ the third-party medical AI) and `scripts/docker/measure_times.py`. Needs Docker 
 python scripts/docker/measure_times.py --build --repeats 3      # builds the image first; a short trial
 python scripts/docker/measure_times.py --repeats 20             # warm
 python scripts/docker/measure_times.py --repeats 20 --cold
+python scripts/docker/measure_times.py --repeats 20 --switch    # the gap when the AI moves
 ```
 - **Stand-in:** an untrained ResNet-50 in PyTorch with made-up patient data. Only its times mean something, not its answers.
 - **Every repeat** starts a new container, waits until the AI is ready, sends 200 pictures, copies 1, 10 and 100 MB of patient data
   out and back with a checksum, and removes the container.
 - **Preparation** = container start + load libraries + load model + GPU start + model to GPU + warm-up (10 answers). The image is
-  already on the computer. The script asks the AI every 0.02 s if it is ready.
+  already on the computer. The script asks the AI every 0.02 s if it is ready and gives up on a question after 1 s.
+  `noticed_late` = from ready until the script knew it (not in the preparation); `stuck` = questions given up.
 - **Download:** not measured by the script. By hand, 3 times: remove the stand-in and the base image, then time `docker pull` of the
   base image; a repeat counts only if no layer says "Already exists". Also calculated for other networks:
-  `image_mb` × 8 / network speed in Mbit/s = seconds, without the unpacking.
+  `image_mb` × 8 / network speed in Mbit/s = seconds, without the unpacking. `image_mb` is the whole stand-in with the model; to compare with the `docker pull` by hand, use the
+  size of the base image (`docker image inspect`, 3,288 MB).
 - **Warm or cold:** `--cold` empties the disk cache of Docker's Linux before every start, like a server that has the image but has not
   used it for a while. The disk cache of Windows is not emptied, so a really cold start can take longer.
-- **Extra start:** the warm test first does one start that is printed but not counted or saved, because the first start after a build
-  or a break is slower (10.8 s against 6.4 s in a trial). The cold test has no extra start.
+- **Extra start:** the warm test first does one start that is saved as repeat 0 but not counted, because the first start after a build
+  or a break can be slower (10.8 s against 6.4 s in a trial). The cold test has no extra start.
+- **Switch:** two new containers for every switch. The first copy (10 MB) is done before and the old one keeps answering 10 pictures a
+  second. The gap is the time from its last answer to the first answer of the new one. In the gap the last changes (1 MB, also 0.1 and
+  10 MB) are copied and the checksum of all patient data is compared (0020). One computer, so no real network.
 - The script stops if other containers are running, because they would change the times.
 
-Output (git-ignored): `results/docker/docker_times_<warm|cold>.csv`, one row per repeat, times in ms. It also has
+Output (git-ignored): `results/docker/docker_times_<warm|cold|switch>.csv`, one row per repeat, times in ms. It also has
 three sizes in MB: `gpu_mb` (GPU memory), `model_mb` (model file, to estimate the load time of a larger AI) and `image_mb` (the image;
-this is the download size only with Docker's containerd image store, otherwise the unpacked size). **No results yet:** the 20 repeats
-start when the choices in #109 are agreed.
+this is the download size only with Docker's containerd image store, otherwise the unpacked size;
+newer versions than 29.2 may count both). The Docker version and the image store are saved in every row. Results:
+[EXP-017](experiments.md#exp-017--docker-test-preparation-switch-and-answer-times).
