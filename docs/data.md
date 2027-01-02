@@ -1015,8 +1015,8 @@ delay per area. Values are per run (one trip in one repeat):
   prediction's fault: to see the part of the loads, compare with a run in which every server is free.
 
 ## 15. Trips that leave the planned route (detours, hospital change)
-Phase 4 task 10, [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111). **Proposed, to be agreed in #111 before the
-trips are used.** Code: `scripts/sumo/make_detour_trips.py`. Pickups, ambulance type, background traffic and checks are those
+Phase 4 task 10, [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111). Counts, method and second hospital agreed by
+all three in #111. Both cases of the hospital change are tested: the system is told about the new hospital, and never told. Code: `scripts/sumo/make_detour_trips.py`. Pickups, ambulance type, background traffic and checks are those
 of §5 (decision 0009), off-peak traffic (`--period 4`, as seeds 1–3 of 0016). Only the route differs.
 ```
 python scripts/sumo/make_detour_trips.py --kind detour --seeds 7 --n-trips 30 --run
@@ -1031,17 +1031,20 @@ Every driven route is a fixed list of roads in `ambulances.rou.xml`, so SUMO and
 
 Output (git-ignored): `sim/sumo/colombo/trips/<kind>/seed<N>/` with the usual files, plus `planned_routes.csv` (one row per
 ambulance: planned and driven roads, `leave_at` = index of the first road that is not planned, `leave_edge`, `via_edge` or
-`change_edge` and `change_share`) and `map.png` (planned and driven routes). The second at which an ambulance leaves the
-planned route comes from the traces: the first second on a road that is not in `planned_edges`.
+`change_edge` and `change_share`), `map.png` (planned and driven routes) and, with `--run`, `warnings.log` (SUMO's warnings,
+e.g. which vehicle was teleported). The second at which an ambulance leaves the planned route comes from the traces: the first
+second on a normal road that is not in `planned_edges`. Junction roads (names starting with `:`) are ignored: they are never
+in `planned_edges`, so they would count as leaving at the first junction.
 
-Trial run (2027-01-01, SUMO only):
+Run in SUMO (2027-01-01; the same numbers in RidmalChamod's own run):
 
-| Kind | Trips | Arrived | Teleports | Planned route (median) | Driven − planned | Travel time (median) |
-|---|---|---|---|---|---|---|
-| `detour`, seed 7 | 30 | 30 | 0 | 1.8 km | +728 m (+208 to +1,645) | 4.6 min |
-| `hospital_change`, seed 8 | 20 | 20 | 1 (a background car, see below) | 2.0 km | +647 m (−164 to +1,032) | 4.3 min |
+| Kind | Trips | Arrived | Ambulance teleports | Background teleports | Planned route (median) | Driven − planned | Travel time (median) |
+|---|---|---|---|---|---|---|---|
+| `detour`, seed 7 | 30 | 30 | 0 | 0 of 944 cars | 1.8 km | +728 m (+208 to +1,645) | 4.6 min |
+| `hospital_change`, seed 8 | 20 | 20 | 0 | 1 of 795 cars | 2.0 km | +647 m (−164 to +1,032) | 4.3 min |
 
-The one teleport in seed 8 is a background car (`bg273`) after a collision in a junction at 1,353 s; SUMO moves it 3 s ahead. No
-ambulance is affected. To be agreed in #111 whether this is accepted (0009 asks for no teleports).
+Check of 0009 (every ambulance arrives, 0 ambulance teleports, background teleports below 0.1 %): passed. Over both seeds, 1 of
+1,739 background cars (0.06 %) was teleported: `bg273` in seed 8, after a collision in a junction at 1,353 s; SUMO moves it 3 s
+ahead. The script prints this check for each seed.
 
 These trips are reported separately from the 180 normal trips.

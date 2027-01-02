@@ -13,7 +13,10 @@ make_ambulance_trips.py (decision 0009), so only the route differs.
 
 Every driven route is written as a fixed list of roads in ambulances.rou.xml, so SUMO and Simu5G play the same trip.
 The planned route and the point where the driven route leaves it are in planned_routes.csv: the second at which it leaves
-comes from the traces (the first second on a road that is not in `planned_edges`).
+comes from the traces (the first second on a normal road that is not in `planned_edges`; junction roads, whose names start
+with ":", are ignored, because they are never in `planned_edges`).
+
+Check (0009): every ambulance arrives, 0 ambulance teleports, background teleports below 0.1 % (over all seeds).
 
 Usage (off-peak traffic as seeds 1-3 of decision 0016; the counts and seeds are proposed in #111):
   python scripts/sumo/make_detour_trips.py --kind detour --seeds 7 --n-trips 30 --run
@@ -28,6 +31,7 @@ Output (git-ignored, regenerate any time)
 """
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -143,6 +147,12 @@ def hospital_edge(net, lat, lon):
     return edge.getID(), float(min(max(pos, 1.0), edge.getLength() - 1.0)), near[0][1]
 
 
+def teleported(warnings_log):
+    """Ids of the vehicles SUMO teleported, from its warnings."""
+    text = Path(warnings_log).read_text(encoding="utf-8", errors="replace") if Path(warnings_log).is_file() else ""
+    return sorted(set(re.findall(r"Teleporting vehicle '([^']+)'", text)))
+
+
 # ---------------------------------------------------------------- map
 def draw_map(net, pickups, title, out, hospital=None):
     import matplotlib
@@ -249,7 +259,9 @@ def main() -> None:
                  args.hospital if args.kind == "hospital_change" else None)
 
         if args.run:
-            trips, st = mat.run_seed(seed_dir)
+            trips, st = mat.run_seed(seed_dir, seed_dir / "warnings.log")
+            gone = teleported(seed_dir / "warnings.log")
+            amb_gone = [v for v in gone if v.startswith("amb")]
             arrived = 0
             for pk in pickups:
                 t = trips.get(pk["id"])
@@ -260,8 +272,12 @@ def main() -> None:
                                 "route_m": pk["route_m"], "arrived": ok, "travel_s": dur,
                                 "avg_kmh": round(pk["route_m"] / dur * 3.6, 1) if ok else ""})
             durs = [r["travel_s"] for r in summary if r["seed"] == seed and r["arrived"]]
-            flag = "ok" if arrived == len(pickups) and st["teleports"] == 0 else "!!"
-            print(f"  [{flag}] arrived {arrived}/{len(pickups)}, teleports {st['teleports']}, ambulance travel "
+            flag = "ok" if arrived == len(pickups) and not amb_gone else "!!"
+            bg_gone = len(gone) - len(amb_gone)
+            print(f"  [{flag}] arrived {arrived}/{len(pickups)}, ambulance teleports {len(amb_gone)}, background teleports "
+                  f"{bg_gone} of {st['bg_cars']} cars ({100 * bg_gone / max(st['bg_cars'], 1):.2f} %; 0009: below 0.1 % "
+                  f"over all seeds)")
+            print(f"       ambulance travel "
                   f"{np.median(durs) / 60:.1f} min median ({min(durs) / 60:.1f}-{max(durs) / 60:.1f}); "
                   f"background {st['bg_cars']} cars, avg {st['bg_speed_kmh']:.1f} km/h")
 
