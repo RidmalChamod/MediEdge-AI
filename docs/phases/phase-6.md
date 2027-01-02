@@ -102,6 +102,17 @@ From the list of `Dilumi26` in #126.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2027-01-02 — Task 3: the Resource Agent only reads the notices (`RidmalChamod`, #138)
+- First model test (`qwen2.5:3b`): 14 of 32 answers right when the model also copies the server list. Now it only reads the notices, and code does the rest.
+- Ten new notices: 9 understood, 0.8 s per answer. Missed: "reboots in 75 seconds"; the safety check cannot see this mistake.
+- Details: [data.md](../data.md) section 16. Next: one trip with and without the agent.
+
+### 2027-01-02 — Task 3: the Resource Agent's messages (`RidmalChamod`, #138)
+- Messages, instructions, rules as code and answer check ([data.md §16](../data.md#resource-agent-messages)). A message for all 3,399
+  decisions of the 180 trips (5 load repeats). No model tested yet.
+- Agreed by the owner: full and down servers are shown, the rules as code do not read notices, every test notice is stored with its meaning.
+- Still open in #126: the format itself, and the Coordinator's and the Triage Agent's messages.
+
 ### 2027-01-02 — Issues created (`Dilumi26`)
 - Tasks 1–9 are [#136](https://github.com/RidmalChamod/MediEdge-AI/issues/136) to [#144](https://github.com/RidmalChamod/MediEdge-AI/issues/144), with the owners of the task table.
 

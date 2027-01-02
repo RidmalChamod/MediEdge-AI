@@ -1,0 +1,24 @@
+{
+  "_note": "Example notices of server operators for the Resource Agent (src/mediedge/resource_agent.py, Phase 6 task 3, #138). Made up. Only for building and trying the code: the fixed list of the tests is made in task 6 (#141), before any result.",
+  "_examples": "text: what the agent reads, {edge} is replaced by a server name. stops and down_in_s: the meaning, never shown to the agent. Times are in seconds (#126).",
+  "examples": [
+    {"text": "{edge} restarts for maintenance in 120 seconds.", "stops": true, "down_in_s": 120},
+    {"text": "Planned update: {edge} will be switched off in 60 seconds.", "stops": true, "down_in_s": 60},
+    {"text": "Power problem in the building, we have to stop {edge} soon.", "stops": true, "down_in_s": null},
+    {"text": "The maintenance of {edge} is finished, it works normally again.", "stops": false, "down_in_s": null},
+    {"text": "New fans for {edge} arrive in 90 seconds, the service keeps running.", "stops": false, "down_in_s": null}
+  ],
+  "_new": "Written before the instructions of the agent were changed, and used to test the final version (2027-01-02). Do not change the instructions because of these texts.",
+  "new": [
+    {"text": "Attention: {edge} reboots in 75 seconds.", "stops": true, "down_in_s": 75},
+    {"text": "We will shut down {edge} in 40 seconds to replace a disk.", "stops": true, "down_in_s": 40},
+    {"text": "{edge} goes offline in 150 seconds because of a software update.", "stops": true, "down_in_s": 150},
+    {"text": "Cooling failure at {edge}. The server stops in 30 seconds.", "stops": true, "down_in_s": 30},
+    {"text": "{edge} must be taken out of service shortly.", "stops": true, "down_in_s": null},
+    {"text": "The restart of {edge} was cancelled, it stays on.", "stops": false, "down_in_s": null},
+    {"text": "{edge} has been running without problems for 200 seconds.", "stops": false, "down_in_s": null},
+    {"text": "A technician visits {edge} in 50 seconds to clean the room. No interruption.", "stops": false, "down_in_s": null},
+    {"text": "Backup of the log files of {edge} starts in 20 seconds, users will not notice it.", "stops": false, "down_in_s": null},
+    {"text": "Update of {edge} is complete, the server is available.", "stops": false, "down_in_s": null}
+  ]
+}

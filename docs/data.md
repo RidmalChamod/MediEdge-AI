@@ -1120,6 +1120,43 @@ python scripts/agents/test_ollama.py --model llama3.2:3b --n 100
 Output (git-ignored): `results/agents/ollama_<model>_<format>.csv` (one row per message, with the answer and the rules'
 answer) and `results/agents/ollama_summary.csv` (one row per run).
 
+### Resource Agent: messages
+Phase 6 task 3 ([#138](https://github.com/RidmalChamod/MediEdge-AI/issues/138)); format proposed in
+[#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126). Code: `src/mediedge/resource_agent.py` (messages, instructions for the model,
+the rules as code, the check of an answer).
+```
+python scripts/agents/make_resource_messages.py --jobs 4      # a message for every decision of the 180 trips, under a minute
+python scripts/agents/test_resource_model.py --group new      # the model test, needs Ollama with qwen2.5:3b, about a minute
+```
+- **Servers:** the three of B6: where the AI runs (`stay`), the area of the decision (`next`) and its free neighbour with the lowest load.
+  `stay` and `next` are also shown when they are full or down. B6 leaves out such a server, but the Coordinator should know why it cannot be used.
+  A server that is down has no load and no response time (`null`).
+- **What the model does:** it gets only the texts of the notices and writes, for each one, the server, what happens, if the server stops
+  (`stops`) and the words that say when. Code fills in the servers, the numbers, the status and the alert. This differs from #126,
+  where the model copied the whole server list. With no notice the model is not asked.
+- **Notices:** the meaning of each text (does the server stop, in how many seconds) is stored next to it in `configs/notices.json` and is
+  the right answer of the test. The five `examples` were used to improve the instructions. The ten of the group `new` were written before the
+  final instructions. The fixed list is task 6 ([#141](https://github.com/RidmalChamod/MediEdge-AI/issues/141)).
+- **Rejected answer:** the rules as code answer instead. They do not read the notices, so the test shows what the agent adds.
+- **The check cannot see** that a notice was not understood: `stops: false` for a server that will stop passes, and so does the
+  opposite. Both must be counted with `right_answer()`.
+- **Model test** (`qwen2.5:3b`, laptop, each text for four servers, temperature 0):
+
+  | Version | Texts | Right answers | Median time |
+  |---|---|---|---|
+  | First: the model copies the server list | examples and messages without a notice | 14 of 32 | 2.5 s |
+  | Final: the model only reads the notices | `examples` | 20 of 20 | 0.7 s |
+  | Final | `new` | 36 of 40 (9 of 10 texts) | 0.8 s |
+
+  The four wrong answers are one text: "Attention: E-01 reboots in 75 seconds." The model says that the server does not stop, and the check
+  accepts it. The four servers give almost the same question, so count the texts, not the answers: ten texts are few.
+  The check was corrected after a run with the new texts: it had rejected "soon" for "shortly" (32 of 40 before). The instructions were not changed.
+- **On the 180 trips** (B6 with the response time, main case, 5 load repeats): 3,399 decisions in 900 runs, about 4 per trip. In 39 of them no server is
+  `ok`. The numbers of the messages lead to B6's choice in all 3,399. The server of `next` is slow in 43 % and full in 12 % of the
+  messages that have one.
+
+Output (git-ignored): `results/agents/resource_messages.jsonl`, one line per decision: `repeat`, `seed`, `b6_choice`, `message`.
+
 ## 17. Docker test of the preparation and answer times
 Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)), method of decision
 [0007](decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed). Code: `docker/standin/` (the stand-in for
