@@ -52,6 +52,7 @@ def start():
     for _ in range(WARM_UP):
         answer(bytes(224 * 224 * 3))
     done("warm_up")
+    steps["model_mb"] = os.path.getsize("model.pt") / 1e6
     steps["gpu_mb"] = torch.cuda.memory_reserved() / 1e6
     steps["ready"] = True
 
