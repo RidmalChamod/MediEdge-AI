@@ -7,8 +7,8 @@ Update the status part at least once a week and at every phase change.
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-30 |
-| **Current phase** | [Phase 4 — LinUCB edge scorer](phases/phase-4.md) and [Phase 5 — L4 decision engine](phases/phase-5.md), in parallel · Phases [1](phases/phase-1.md), [2](phases/phase-2.md) and [3](phases/phase-3.md): work done, end reviews left · [Phase 0](phases/phase-0.md): done |
+| **Last updated** | 2027-01-02 |
+| **Current phase** | [Phase 4 — LinUCB edge scorer](phases/phase-4.md); Phase 6 is being planned ([#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)) · Phases [1](phases/phase-1.md) and [2](phases/phase-2.md): work done, end reviews left · Phases [0](phases/phase-0.md), [3](phases/phase-3.md) and [5](phases/phase-5.md): done |
 | **Architecture version** | [v3.2 proposed (working draft, not final)](architecture/architecture.md): v3.1 + decision 0006 (agents decide, algorithms as tools); team to confirm v3.2 or v4 · plus decisions 0001, 0003–0005, 0007–0020 |
 | **Last supervisor answers** | 2026-12-30: 800 m layout ([0016](decisions.md#0016--working-layout-800-m-grid-11-edge-servers-more-distinct-trips)), staying on the current server and the main case ([0019](decisions.md#0019--staying-on-the-current-edge-server-scoring-and-test-values-for-phase-4)) agreed |
 
@@ -37,21 +37,22 @@ Live task status (who is doing what) is on the **GitHub project board**. This pa
   ([EXP-010](experiments.md#exp-010--800-m-traces-180-trips-and-the-a3-check), [EXP-011](experiments.md#exp-011--road-map-and-baselines-b0b4-on-the-800-m-traces))
 - **Phase 3** ([log](phases/phase-3.md#log)): HMM, stay forecast, comparison with the baselines
   ([EXP-007](experiments.md#exp-007--hmm-vs-baselines-b0b4b-held-out-seeds-both-layouts))
-- **Phase 4 tasks 2, 3** and **Phase 5 task 2:** simulated edge servers, test runner, timing trigger
+- **Phase 4 tasks 1–7** ([log](phases/phase-4.md#log)): simulated edge servers, test runner, scoring with "stay", simple methods, LinUCB
+  (EXP-012 to EXP-014)
+- **Phase 5** ([review](phases/phase-5.md#review)): timing, preparation, patient history, safety check and backup plan
+  ([EXP-015](experiments.md#exp-015--start-a-preparation-at-once-or-wait))
 - **SparkX '26 Submission 2** (2026-12-11): UI/UX prototype in [submission-2/](submission-2/README.md)
 - **SparkX '26 Submission 3** (2026-12-20): [PDF](submission-3/MediEdgeAI_submission3.pdf) with anonymised form responses (E2, E3) in [submission-3/evidence/](submission-3/evidence/)
 
 ### In progress
 | Task | Owner | Notes |
 |---|---|---|
-| Phase 4 task 4: scoring with "stay" | `Dilumi26` | LinUCB needs it |
-| Phase 4 tasks 5, 6: simple methods, LinUCB | `RidmalChamod` | [phase-4.md](phases/phase-4.md#tasks) |
-| Phase 5 tasks 3–5: preparation steps, patient history, safety check | `samadhiniperera` | [phase-5.md](phases/phase-5.md#tasks) |
-| End reviews of Phases 1–3 | Team | Fill in the Review of each phase file |
+| Phase 4 task 10: trips with detours and hospital changes | `Dilumi26`, Simu5G runs `RidmalChamod` | [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111) |
+| Phase 6 plan: the AI agents | Team | [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126) |
+| End reviews of Phases 1 and 2 | Team | Fill in the Review of each phase file |
 
 ### Next
-- Phase 4 tasks 7 and 9: LinUCB with the HMM, final comparison
-- Phase 5 tasks 6 and 7: connect to the test runner, comparison
+- Phase 4 task 9: final comparison
 - Docker test on a GPU computer (Phase 4 task 8)
 
 ### Blockers

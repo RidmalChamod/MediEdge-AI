@@ -1,6 +1,6 @@
 # Phase 5 — L4 decision engine (Time and Prepare steps)
 
-> **Agreed** by the team on 2026-12-30 ([#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89),
+> **Done** 2027-01-02, see the [Review](#review). Plan agreed by the team on 2026-12-30 ([#89](https://github.com/RidmalChamod/MediEdge-AI/issues/89),
 > [#98](https://github.com/RidmalChamod/MediEdge-AI/pull/98)). The choices are in
 > [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation).
 > The supervisor agreed with the main case of 0019 on 2026-12-30, so late plans are accepted (choice 4).
@@ -50,7 +50,7 @@ One command per second: to change the target, cancel in one second and start in 
 
 ### Open values (to decide before the results of task 7)
 - Size of the patient history: nothing measured yet.
-- Patient history when the current server fails before the copy: open in 0020, proposal there.
+- Patient history when the current server fails before the copy: decided, the ambulance keeps its own copy (0020, #121).
 
 ### Depends on
 - Phase 3: HMM predictions ([0018](../decisions.md#0018--hmm-design-choices-for-the-next-site-predictor)).
@@ -71,6 +71,12 @@ One command per second: to change the target, cancel in one second and start in 
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
+
+### 2027-01-02 — Ambulance's own copy, end review (`samadhiniperera`, #121)
+- All three agreed: the ambulance keeps its own copy of the patient history. The engine now uses it when the current server fails and
+  the copy on the new server is missing or not complete (`backup_own_copy`, before: `backup_no_history`). No other result changes.
+- Waiting stays the main rule; the reason is now in 0020. EXP-015: what "at once" checks, and when it becomes better (reviews of #129).
+- [Review](#review) written.
 
 ### 2027-01-01 — Task 7: start at once or wait (`samadhiniperera`, #116)
 - [EXP-015](../experiments.md#exp-015--start-a-preparation-at-once-or-wait), with `scripts/sim/compare_timing.py`: always move and B6
@@ -127,30 +133,61 @@ Newest first. Short entries: what happened, who, links to the PR/issue. Write wh
 
 ## Review
 
-_Fill in at the end-of-phase meeting._
+Written by `samadhiniperera` on 2027-01-02, to be agreed by the team in the review of this PR.
 
 | | |
 |---|---|
-| **End date** | |
-| **Architecture version at end** | vX.Y |
+| **End date** | 2027-01-02 |
+| **Architecture version at end** | v3.2 proposed + decisions 0001, 0003–0020 (0020 from this phase) |
 
 ### Done
 | Task | Result / evidence (link) |
 |---|---|
-| | |
+| 1 Plan and open choices | [0020](../decisions.md#0020--phase-5-timing-safety-check-and-backup-plan-for-a-preparation), agreed by all three (#89, PR #98) |
+| 2 Timing trigger | `trigger.py`: starts 10 s + the preparation time before the move; gives the numbers of 0020 (#100) |
+| 3 Preparation steps | `preparation.py`: preparing, ready, used, failed or cancelled (#112) |
+| 4 Patient history | `patient_history.py`: copy, send the changes, check, then switch (#113). When the current server fails, the ambulance's own copy is used (#121) |
+| 5 Safety check, cancel rule, backup plan | `safety.py`: every rule of 0020 has a unit test (#114) |
+| 6 Connection to the test runner | `engine.py`: with "start at once" and no 100 ms rule, all 188,250 rows equal the simple step (#115) |
+| 7 Comparison | [EXP-015](../experiments.md#exp-015--start-a-preparation-at-once-or-wait), repeated in part by `RidmalChamod` with the same numbers (#116, PR #129) |
+
+Main result, 20 s preparation, B6 with the response time, per trip (EXP-015):
+
+| Start | Cost, no failure | Interruption, current server fails | New server reserved but not used, no failure |
+|---|---|---|---|
+| At once | 122.1 | 8.62 s | 22.3 s |
+| **Wait (main rule)** | 122.7 | 9.78 s | 8.6 s |
 
 ### Not done
 | Task | Why | Moved to |
 |---|---|---|
-| | | |
+| Real preparation, switch and copy times | No GPU computer yet; all times are test values | Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)), then run EXP-015 again |
+| Timing on trips that leave the planned route | The traces of the new trips do not exist yet | After Phase 4 task 10 ([#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111)) |
+| Time to send the ambulance's own copy of the history | Its size and the sending time are not measured | After the Docker test ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)) |
+| Several ambulances that need the same server | The simulation has one ambulance at a time | Phase 6 plan ([#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)) |
 
 ### What we learned
-- 
+- **Waiting does not make the service better for one ambulance.** Its gain is less reserved server time. The cost of 0019 does not
+  count that, so the reason has to be written down (0020).
+- **A failure of the current server is the expensive case.** With B6 the interruption goes from 0.7 to 8.6–9.8 s per trip, mostly
+  because a new server is prepared from the start. A shorter preparation helps more than a better start rule.
+- **Short changes of the prediction are normal.** "No prediction" must not count as a changed choice, or ready preparations are
+  thrown away (#102).
+- **A safety rule can hide a weak method.** The 100 ms rule lowers the cost of always move from 287 to 217 and changes nothing for B6.
+  So it stays a setting and is reported.
+- **Comparing with a simpler version finds mistakes.** The engine was checked row by row against the simple step before any new
+  rule was judged.
+- **Old prediction files give slightly different numbers.** Rebuild them with data.md §12 before an experiment.
 
 ### Architecture changes from this phase
 | Change | Decision record | New version |
 |---|---|---|
-| None / ... | | |
+| Timing margin 10 s instead of v3's 5 s | 0020 | None: details inside the L4 tools; v3.2 stays proposed |
+| v3's three smaller AI models are not used (architecture open question 7) | 0020 | None |
+| The ambulance keeps its own copy of the patient history | 0020 (#121) | None; the team can add it to the architecture when v3.2 is confirmed |
 
 ### Input for the thesis
-Results, figures or problems from this phase worth writing about.
+- EXP-015: start at once or wait, with and without server failures, as a trade between interruption and reserved server time.
+- The failure cases: how the interruption grows with the preparation time.
+- The rules of 0020 as the safe fallback for the agents (Phase 6).
+- Limits: test values for all times and failures, one ambulance at a time, all trips follow the planned route.
