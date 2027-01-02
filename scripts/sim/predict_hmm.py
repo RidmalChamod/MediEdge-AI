@@ -33,6 +33,18 @@ Usage:
 then
   python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv \
       --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/hmm_isd800_a3.csv ...
+
+Other test trips (--test-traces, --test-a3, --test-labels; #111): learn everything (road speeds, road -> site map,
+transitions, beta and road_ratio) on all trips of --traces, then predict the trips of --test-traces. Writes hmm and
+road_next only. With --told, the hospital-change trips are also predicted with a road graph that knows the new hospital
+from the second the ambulance leaves the route to Gate 1 (hmm_told, road_next_told); without it the road graph always
+leads to Gate 1 (never told). Detours are never told: the road graph finds the shortest way to Gate 1 from wherever the
+ambulance is.
+  python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 \
+      --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv \
+      --edge-map data/processed/edge_groups_isd800.csv --holdout-speeds --tag _isd800_offroute --told \
+      --test-traces data/processed/traces_isd800_offroute --test-a3 data/processed/a3_isd800_offroute \
+      --test-labels data/processed/site_labels_isd800_offroute_a3.csv
 """
 import argparse
 import sys
@@ -45,6 +57,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "sim"))
+sys.path.insert(0, str(ROOT / "scripts" / "sumo"))
 import make_road_speeds  # noqa: E402
 from make_road_cells import fit  # noqa: E402
 from mediedge import a3, hmm  # noqa: E402
@@ -55,6 +68,28 @@ from predict_road_graph import A3_DIR, use_a3  # noqa: E402
 
 OUT_DIR = ROOT / "results" / "predictions"
 NO_ROAD = "no road"
+CHANGE_KIND = "hospital_change"           # trip ids of the hospital-change trips start with this (#111)
+
+
+def load_folder(g0: RoadGraph, traces: Path, a3_dir: Path) -> pd.DataFrame:
+    """All trace rows of one folder with the road position and A3's serving cell."""
+    files = sorted(traces.glob("trace_*.csv"))
+    if not files:
+        sys.exit(f"[stop] no trace_*.csv in {traces}")
+    pos = make_road_speeds.load(g0, traces)[["edge", "pos_m"]]   # reads the same files in the same order
+    return use_a3(pd.concat([pd.read_csv(f) for f in files], ignore_index=True).join(pos), a3_dir)
+
+
+def told_rows(g0: RoadGraph, df: pd.DataFrame) -> np.ndarray:
+    """Rows of the hospital-change trips from the second the ambulance leaves the route to Gate 1 (the first normal
+    road not on the shortest route from its first road, as planned_routes.csv of make_detour_trips.py)."""
+    told = np.zeros(len(df), dtype=bool)
+    for tid, tr in df[df.trip_id.str.startswith(CHANGE_KIND)].groupby("trip_id", sort=False):
+        planned = set(g0.route(tr.edge.iat[0])[0])
+        off = ~tr.road_id.str.startswith(":") & ~tr.edge.isin(planned)
+        if off.any():
+            told[tr.index[np.argmax(off.to_numpy())]:tr.index[-1] + 1] = True
+    return told
 
 
 def road_features(g: RoadGraph, df: pd.DataFrame, site_idx: dict, site_edge: np.ndarray, lookahead: float,
@@ -179,18 +214,27 @@ def main():
     p.add_argument("--a3-config", type=Path, default=a3.CONFIG_FILE)
     p.add_argument("--tag", default="", help="layout suffix of the output files, e.g. _isd800")
     p.add_argument("--holdout-speeds", action="store_true", help="learn the road speeds on the training seeds only")
+    p.add_argument("--test-traces", type=Path, help="other test trips: learn on all of --traces, predict these")
+    p.add_argument("--test-a3", type=Path, help="A3 folder of --test-traces")
+    p.add_argument("--test-labels", type=Path, help="site labels of --test-traces")
+    p.add_argument("--told", action="store_true", help="with --test-traces: also hmm_told and road_next_told")
     a = p.parse_args()
 
-    files = sorted(a.traces.glob("trace_*.csv"))
-    if not files or not a.labels.is_file():
-        sys.exit(f"[stop] need trace_*.csv in {a.traces} and {a.labels}")
+    other = a.test_traces is not None
+    if other and not (a.test_a3 and a.test_labels and a.test_labels.is_file()):
+        sys.exit("[stop] --test-traces needs --test-a3 and --test-labels")
+    if a.told and not other:
+        sys.exit("[stop] --told needs --test-traces")
+    if not a.labels.is_file():
+        sys.exit(f"[stop] need {a.labels}")
     cfg, a3_cfg = hmm.load_config(a.config), a3.load_config(a.a3_config)
 
-    # traces with road position (make_road_speeds.load reads the same files in the same order) and A3's serving cell
+    # traces with road position and A3's serving cell; with --test-traces both folders
     g0 = RoadGraph(cells_file=None)
-    pos = make_road_speeds.load(g0, a.traces)[["edge", "pos_m"]]
-    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True).join(pos)
-    df = use_a3(df, a.a3).copy()                          # one block: many cell columns
+    df = load_folder(g0, a.traces, a.a3)
+    if other:
+        df = pd.concat([df, load_folder(g0, a.test_traces, a.test_a3)], ignore_index=True)
+    df = df.copy()                                        # one block: many cell columns
     cells = a3.load_cells(a.towers)
     cols = a3.cell_columns(df, cells)
     cell_names = [c[len(a3.SINR_PREFIX):] for c in cols]
@@ -221,12 +265,28 @@ def main():
                                               cfg["trend_window_s"], cfg["lookahead_s"])}
 
     labels, trip_tab = load_labels(a.labels)
+    if other:
+        test_labels, test_tab = load_labels(a.test_labels)
+        folds = [("other", list(trip_tab.trip_id), list(test_tab.trip_id))]
+        labels, trip_tab = pd.concat([labels, test_labels], ignore_index=True), pd.concat([trip_tab, test_tab], ignore_index=True)
+    else:
+        folds = seed_folds(trip_tab)
     truth = truth_table(labels, trip_tab, edge_map=edge_map)
     grid = list(product(cfg["beta"], cfg["road_ratio"]))
     grid_no_road = [(b, 1.0) for b in cfg["beta"]]
     rng = np.random.default_rng(cfg["wrong_road_seed"])
-    out = {k: [] for k in ("hmm", "hmm_no_road", "hmm_wrong_road", "road_next", "road_next_wrong_road")}
-    for seed, train, test in seed_folds(trip_tab):
+    names = ("hmm", "road_next", "hmm_told", "road_next_told") if other else \
+        ("hmm", "hmm_no_road", "hmm_wrong_road", "road_next", "road_next_wrong_road")
+    out = {k: [] for k in names[:2] + (names[2:] if a.told or not other else ())}
+    told = told_rows(g0, df) if a.told else None
+    if told is not None:
+        import make_detour_trips as mdt
+        edge, pos, _ = mdt.hospital_edge(g0.net, *mdt.SECOND_HOSPITAL)
+        second = {edge: pos}
+        ends = df[df.trip_id.str.startswith(CHANGE_KIND)].groupby("trip_id").edge.last()
+        print(f"  second hospital on {edge} at {pos:.0f} m; hospital-change trips ending there: {(ends == edge).sum()} of {len(ends)}")
+        print(f"  told: {df[told].trip_id.nunique()} hospital-change trips, {int(told.sum())} seconds after leaving the route")
+    for seed, train, test in folds:
         dtrain = df[df.trip_id.isin(train)]
         if a.holdout_speeds:
             sp = make_road_speeds.fit(g0, dtrain)
@@ -242,6 +302,32 @@ def main():
         A = hmm.transitions(hmm.real_moves(labels, train), sites, cfg["alpha"])
         train_ids = [t for t in train if t in trips]
         test_ids = sorted(t for t in test if t in trips)
+
+        if other:                                          # other test trips: tune on all training trips, predict
+            best, score = tune(trips, train_ids, A, grid, cfg, road, truth, edge_map, sites)
+            print(f"  learned on {len(train_ids)} trips: beta {best[0]}, road ratio {best[1]} (f1 {score[best]:.3f})")
+            prm = hmm.Params(beta=best[0], road_ratio=best[1], eps=cfg["eps"], alpha=cfg["alpha"])
+            tag = {"test_seed": seed, "beta": best[0], "road_ratio": best[1]}
+            out["hmm"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, road, keep_belief=True), sites, cfg,
+                                        phase4).assign(**tag))
+            out["road_next"].append(road_frame(trips, road, test_ids, sites, phase4).assign(test_seed=seed))
+            if told is not None:
+                gtold = RoadGraph(speeds_file=None, speeds=gfold.speeds, cells_file=None, cells=list(gfold.cells.values()),
+                                  goal=second)
+                t2, n2, r2, e2 = road_features(gtold, df[told], site_idx, site_edge, cfg["lookahead_s"],
+                                               cfg["stay_lookahead_s"], cfg["route_min_stay_s"])
+                rows = np.flatnonzero(told)
+                for k, i in enumerate(rows):
+                    times[i], runs[i] = t2[k], r2[k]
+                nxt, end = nxt.copy(), end.copy()
+                nxt[rows], end[rows] = n2, e2
+                road_t = {tid: (nxt[tr["rows"]], [times[i] for i in tr["rows"]]) for tid, tr in trips.items()}
+                p4 = {**phase4, "runs": {tid: ([runs[i] for i in tr["rows"]], end[tr["rows"]]) for tid, tr in trips.items()}}
+                out["hmm_told"].append(hmm_frame(trips, run_hmm(trips, test_ids, A, prm, road_t, keep_belief=True), sites,
+                                                 cfg, p4).assign(**tag))
+                out["road_next_told"].append(road_frame(trips, road_t, test_ids, sites, p4).assign(test_seed=seed))
+            continue
+
         wrong = {tid: hmm.wrong_road(trips[tid]["cur"], *road[tid], A, cfg["wrong_road_share"], rng)
                  for tid in test_ids}
 

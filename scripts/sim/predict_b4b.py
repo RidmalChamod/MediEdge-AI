@@ -19,6 +19,8 @@ Usage:
       --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv
   python scripts/sim/predict_b4b.py --tag _isd800 ... --pred results/predictions/road_next_wrong_road_isd800_a3.csv \
       --out b4b_wrong_road_isd800_a3.csv
+  python scripts/sim/predict_b4b.py --window 10 --traces data/processed/traces_isd800_offroute ...   # fixed w, no tuning
+--window: one fixed w for all trips, e.g. for the detours and hospital changes (#111), with the w the normal trips chose.
 """
 import argparse
 import sys
@@ -80,6 +82,7 @@ def main():
     p.add_argument("--config", type=Path, default=bl.CONFIG_FILE)
     p.add_argument("--tag", default="", help="layout suffix, e.g. _isd800")
     p.add_argument("--out", help="output file name in results/predictions (default: b4b<tag>_a3.csv)")
+    p.add_argument("--window", type=float, help="fixed w for all trips instead of tuning per seed")
     a = p.parse_args()
 
     pred_file = a.pred or PRED_DIR / f"road_graph{a.tag}_a3.csv"
@@ -100,7 +103,10 @@ def main():
 
     cols = ["trip_id", "t_trip_s", "pred_site", "pred_in_s"]
     out = []
-    for seed, train, test in seed_folds(trips):
+    if a.window is not None:
+        out.append(apply(pred, a.window)[cols].assign(test_seed="fixed", no_return_s=a.window))
+        print(f"  no return within {a.window:g} s (fixed), all trips")
+    for seed, train, test in ([] if a.window is not None else seed_folds(trips)):
         tr = pred[pred.trip_id.isin(train)]
         score = {w: f1(*preparations(prepare(apply(tr, w)[cols], truth, edge_map))) for w in windows}
         best = max(windows, key=lambda w: (score[w], -w))           # a tie: the shorter window

@@ -90,6 +90,15 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2027-01-02 — Task 10: predictions and methods on these trips (`Dilumi26`, #111)
+- Everything learned on the 180 normal trips, then used on the 50 new trips; told and never told about the new hospital
+  ([EXP-016](../experiments.md#exp-016--predictions-and-simple-methods-on-detours-and-hospital-changes), data.md §15).
+- Detours hurt little: the road graph misses 2.1 % (normal 1.1 %). A hospital change is the hard case: misses 16 %, 28 s
+  interruption per trip at 20 s preparation; being told cuts the waste from 41 % to 27 %.
+- B6 with the response time stays the best simple method on both kinds; being told hardly changes its cost (112.4 → 112.3).
+- For Phase 6: the Network Agent's `off_route` alert almost never fires on these trips, and its "road graph behind" rule hurts on
+  hospital changes.
+
 ### 2027-01-02 — Task 10: traces of the detours and hospital changes (`RidmalChamod`, #111)
 - Both runs of `Dilumi26`'s trips done in Simu5G at 800 m without errors: 50 trips, no missing seconds, 99.81 % of the packets
   received. Traces, A3 handovers and labels in git ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)).
