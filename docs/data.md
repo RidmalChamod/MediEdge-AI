@@ -1134,10 +1134,15 @@ python scripts/docker/measure_times.py --repeats 20 --cold
 - **Every repeat** starts a new container, waits until the AI is ready, sends 200 pictures, copies 1, 10 and 100 MB of patient data
   out and back with a checksum, and removes the container.
 - **Preparation** = container start + load libraries + load model + GPU start + model to GPU + warm-up (10 answers). The image is
-  already on the computer; the download is measured separately, not by this script.
+  already on the computer. The script asks the AI every 0.02 s if it is ready.
+- **Download:** not measured by the script. By hand, 3 times: remove the stand-in and the base image, then time `docker pull` of the
+  base image; a repeat counts only if no layer says "Already exists". Also calculated for other networks:
+  `image_mb` × 8 / network speed in Mbit/s = seconds, without the unpacking.
 - **Warm or cold:** `--cold` empties the disk cache of Docker's Linux before every start, like a server that has the image but has not
   used it for a while. The disk cache of Windows is not emptied, so a really cold start can take longer.
 - The script stops if other containers are running, because they would change the times.
 
-Output (git-ignored): `results/docker/docker_times_<warm|cold>.csv`, one row per repeat, times in ms. **No results yet:** the 20 repeats
+Output (git-ignored): `results/docker/docker_times_<warm|cold>.csv`, one row per repeat, times in ms. It also has
+three sizes in MB: `gpu_mb` (GPU memory), `model_mb` (model file, to estimate the load time of a larger AI) and `image_mb` (the image;
+this is the download size only with Docker's containerd image store, otherwise the unpacked size). **No results yet:** the 20 repeats
 start when the choices in #109 are agreed.

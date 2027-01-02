@@ -16,7 +16,10 @@ Usage (Docker Desktop running, an NVIDIA GPU, nothing else heavy on the computer
   python scripts/docker/measure_times.py --repeats 20             # warm
   python scripts/docker/measure_times.py --repeats 20 --cold
 
-Output (git-ignored): results/docker/docker_times_<warm|cold>.csv, one row per repeat, times in ms.
+Output (git-ignored): results/docker/docker_times_<warm|cold>.csv, one row per repeat, times in ms, and in MB:
+  gpu_mb     GPU memory of the AI
+  model_mb   the model file
+  image_mb   the image as Docker reports it: the download size with Docker's containerd image store, else the unpacked size
 """
 import argparse
 import csv
@@ -47,7 +50,7 @@ def call(port, method, path, body=None, headers=None, con=None):
 
 
 def wait_ready(port, limit_s=120) -> dict:
-    end = time.perf_counter() + limit_s
+    end, check = time.perf_counter() + limit_s, time.perf_counter() + 1
     while time.perf_counter() < end:
         try:
             code, body, _ = call(port, "GET", "/ready")
@@ -55,13 +58,15 @@ def wait_ready(port, limit_s=120) -> dict:
                 return json.loads(body)
         except (OSError, http.client.HTTPException):
             pass
-        if docker("inspect", "-f", "{{.State.Running}}", NAME) != "true":
-            raise SystemExit("[stop] the container ended:\n" + subprocess.run(["docker", "logs", NAME], capture_output=True, text=True).stderr[-1500:])
+        if time.perf_counter() > check:                       # takes about 0.2 s, so only once a second
+            if docker("inspect", "-f", "{{.State.Running}}", NAME) != "true":
+                raise SystemExit("[stop] the container ended:\n" + subprocess.run(["docker", "logs", NAME], capture_output=True, text=True).stderr[-1500:])
+            check = time.perf_counter() + 1
         time.sleep(0.02)
     raise SystemExit("[stop] not ready in time")
 
 
-def one(port, answers, sizes, cold) -> dict:
+def one(port, answers, sizes, cold, image_mb) -> dict:
     if cold:
         docker("run", "--rm", "--privileged", "--network", "none", "--entrypoint", "sh", IMAGE, "-c", "sync; echo 3 > /proc/sys/vm/drop_caches")
     t = time.perf_counter()
@@ -69,7 +74,7 @@ def one(port, answers, sizes, cold) -> dict:
     try:
         steps = wait_ready(port)
         total = (time.perf_counter() - t) * 1000
-        gpu_mb = steps.pop("gpu_mb")
+        fixed = {"gpu_mb": steps.pop("gpu_mb"), "model_mb": steps.pop("model_mb"), "image_mb": image_mb}
         steps.pop("ready")
         row = {"container_start": total - sum(steps.values()), **steps, "preparation": total}
         con, inside, outside = http.client.HTTPConnection("127.0.0.1", port, timeout=60), [], []
@@ -91,7 +96,7 @@ def one(port, answers, sizes, cold) -> dict:
             assert back["ok"] and len(data) == int(mb * 1e6), "the patient data changed on the way"
             row |= {f"save_{mb}mb": float(h["X-Ms"]), f"restore_{mb}mb": back["ms"],
                     f"save_{mb}mb_total": (mid - t) * 1000, f"restore_{mb}mb_total": (end - mid) * 1000}
-        return row | {"gpu_mb": gpu_mb}
+        return row | fixed
     finally:
         subprocess.run(["docker", "rm", "-f", NAME], capture_output=True, stdin=subprocess.DEVNULL)
 
@@ -111,9 +116,10 @@ def main():
     others = docker("ps", "--format", "{{.Names}}").split()
     if others:
         raise SystemExit(f"[stop] other containers are running and would change the times: {', '.join(others)}")
+    image_mb = int(docker("image", "inspect", "-f", "{{.Size}}", IMAGE)) / 1e6
     rows = []
     for i in range(a.repeats):
-        rows.append(one(a.port, a.answers, a.sizes, a.cold))
+        rows.append(one(a.port, a.answers, a.sizes, a.cold, image_mb))
         print(f"{i + 1} of {a.repeats}: ready after {rows[-1]['preparation'] / 1000:.1f} s", flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
     f = a.out / f"docker_times_{'cold' if a.cold else 'warm'}.csv"
@@ -121,7 +127,7 @@ def main():
         w = csv.DictWriter(h, rows[0])
         w.writeheader()
         w.writerows(rows)
-    print(f"\n{'step':<24}{'mean':>10}{'sd':>9}{'min':>10}{'max':>10}   (ms)")
+    print(f"\n{'step':<24}{'mean':>10}{'sd':>9}{'min':>10}{'max':>10}   (ms; *_mb: MB)")
     for k in rows[0]:
         v = [r[k] for r in rows]
         print(f"{k:<24}{st.mean(v):>10.1f}{st.stdev(v) if len(v) > 1 else 0:>9.1f}{min(v):>10.1f}{max(v):>10.1f}")
