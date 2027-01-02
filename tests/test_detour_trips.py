@@ -1,10 +1,13 @@
 """Tests for the route helpers of scripts/sumo/make_detour_trips.py (Phase 4 task 10, #111), on a small made-up network."""
+import re
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sumo"))
+for folder in ("sumo", "sim"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / folder))
 import make_detour_trips as dt  # noqa: E402
+import make_trace_runs as mtr  # noqa: E402
 
 
 class Edge:
@@ -76,6 +79,13 @@ class Teleported(unittest.TestCase):
         finally:
             path.unlink()
         self.assertEqual(dt.teleported(path), [])                       # no log: nothing teleported
+
+
+class RunNames(unittest.TestCase):
+    def test_both_kinds_can_be_simulated(self):
+        for kind in dt.KINDS:
+            self.assertTrue(re.fullmatch(mtr.LEVEL_NAME, kind))
+        self.assertFalse(re.fullmatch(mtr.LEVEL_NAME, "detour-s7"))
 
 
 if __name__ == "__main__":

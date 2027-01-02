@@ -18,6 +18,7 @@ For each run it writes sim/omnetpp/colombo/generated/runs/<level>-s<seed>/ (--is
 Usage (Windows or WSL, after make_ambulance_trips.py ... --out sim/sumo/colombo/trips/<level> --run)
   python scripts/sim/make_trace_runs.py --levels offpeak peak --seeds 1 2 3
   python scripts/sim/make_trace_runs.py --isd 800 --levels offpeak --seeds 1 2 3   # 800 m layout
+  python scripts/sim/make_trace_runs.py --isd 800 --levels detour --seeds 7            # trips of make_detour_trips.py
 Run one (WSL, in sim/omnetpp/colombo, veins_launchd running as in the scenario README):
   opp_run -u Cmdenv -f omnetpp.ini -f generated/runs/offpeak-s1/run.ini -c Trace-offpeak-s1 --result-dir=results ...
 
@@ -40,6 +41,7 @@ from mediedge.config import SIM_DIR  # noqa: E402
 TRIPS_DIR = SIM_DIR / "sumo" / "colombo" / "trips"
 NET_FILE = SIM_DIR / "sumo" / "colombo" / "colombo.net.xml"
 GENERATED = SIM_DIR / "omnetpp" / "colombo" / "generated"
+LEVEL_NAME = r"[A-Za-z0-9_]+"   # used in folder, config and trip names; no "-", which separates the seed
 DEFAULT_ISD = 1732             # m between tower sites; other layouts: --isd
 APP_START_AFTER_DEPART = 2.0   # s after car[k] appears in Simu5G (CbrSender's startTime is relative to that)
 APP_STOP_BEFORE_ARRIVAL = 1.0  # s: stop sending before the car leaves the simulation
@@ -175,8 +177,8 @@ def main() -> None:
     if not NET_FILE.exists():
         sys.exit(f"{NET_FILE} missing: run scripts/sumo/build_sumo_net.py --name colombo --lefthand --seed 1")
     for level in args.levels:
-        if not re.fullmatch(r"[A-Za-z0-9]+", level):
-            sys.exit(f"level name must be letters/digits only: {level}")
+        if not re.fullmatch(LEVEL_NAME, level):
+            sys.exit(f"level name must be letters, digits or _ only: {level}")
         for seed in args.seeds:
             make_run(level, seed, lay)
 
