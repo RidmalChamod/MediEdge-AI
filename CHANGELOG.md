@@ -2,6 +2,11 @@
 
 Project milestones, newest first. Detailed history is in each phase file's **Log** (`docs/phases/`) and in git.
 
+## 2027-01-02
+- **Phase 5 — L4 decision engine done** (end review in `docs/phases/phase-5.md`): timing trigger, preparation steps, patient
+  history, safety check and backup plan (decision 0020). Waiting reserves the new server 62 % less than starting at once, but
+  gives 1.2 s more interruption when the current server fails (EXP-015).
+
 ## 2027-01-01
 - **Phase 3 — HMM build + validate done** (end review in `docs/phases/phase-3.md`, #117): HMM next-site predictor, scoring
   tool, coverage analyser and baselines B0–B4b (decisions 0017, 0018). At 800 m the HMM is about equal to B4b and

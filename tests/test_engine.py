@@ -84,7 +84,7 @@ class OwnServerFails(unittest.TestCase):
 
     def test_uses_the_server_being_prepared_as_soon_as_it_is_ready(self):
         log = play(state=self.down(40))                               # B is ready at 50, the ambulance arrives at 60
-        self.assertEqual(commands(log)[1:], [(50, "switch", "backup_no_history")])
+        self.assertEqual(commands(log)[1:], [(50, "switch", "backup_own_copy")])
         self.assertEqual(list(log.t_trip_s[~log.running]), list(range(40, 50)))
         self.assertEqual(set(log.fallback[40:51]), {"prepared"})
 
@@ -93,11 +93,18 @@ class OwnServerFails(unittest.TestCase):
         self.assertEqual(commands(log)[1:], [(55, "switch", "backup")])
         self.assertEqual(list(log.t_trip_s[~log.running]), [55, 56])
 
+    def test_damaged_copy_is_replaced_by_the_ambulance_s_own(self):
+        e = en.Engine("x", 1, "A", Rules(20), SETUP, damage=[52])     # ready at 50, so the copy is damaged when A fails
+        log = runner.play(AB, always_move, Rules(20), self.down(55), engine=e)
+        self.assertEqual(commands(log)[1:], [(55, "switch", "backup_own_copy")])
+        self.assertEqual([c.data for c in e.old.changes],             # nothing lost; no change in the second A fails
+                         [f"second {t}" for t in range(100) if t != 55])
+
     def test_nothing_prepared_takes_the_chosen_server(self):
         log = play(state=self.down(5))                                # does not wait for the trigger
-        self.assertEqual(commands(log), [(5, "start", "current_down"), (25, "switch", "backup_no_history")])
+        self.assertEqual(commands(log), [(5, "start", "current_down"), (25, "switch", "backup_own_copy")])
         self.assertEqual((log.fallback[5], log.ai_edge[25]), ("plan", "B"))
-        self.assertEqual(en.totals(log)["history_lost"], 1)
+        self.assertEqual(en.totals(log)["own_copy"], 1)
 
     def test_nothing_chosen_takes_the_neighbour_with_the_lowest_load(self):
         state = self.down(5)
