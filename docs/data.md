@@ -1050,4 +1050,33 @@ Check of 0009 (every ambulance arrives, 0 ambulance teleports, background telepo
 1,739 background cars (0.06 %) was teleported: `bg273` in seed 8, after a collision in a junction at 1,353 s; SUMO moves it 3 s
 ahead. The script prints this check for each seed.
 
+**Simu5G traces at 800 m** (2027-01-02, both runs at the same time, no errors; detours 3 h 54 min, hospital changes 3 h 1 min):
+```
+python scripts/sim/make_trace_runs.py --isd 800 --levels detour --seeds 7
+python scripts/sim/make_trace_runs.py --isd 800 --levels hospital_change --seeds 8
+# run both in WSL as in §7 (configs Trace-isd800-detour-s7 and Trace-isd800-hospital_change-s8), then:
+python scripts/sim/export_traces.py --isd 800 --runs detour-s7 hospital_change-s8 --out data/processed/traces_isd800_offroute
+python scripts/sim/make_a3_handovers.py --cells data/processed/towers_uniform_isd800.csv --traces data/processed/traces_isd800_offroute --out data/processed/a3_isd800_offroute
+python scripts/sim/make_site_labels.py --source a3 --traces data/processed/traces_isd800_offroute --a3 data/processed/a3_isd800_offroute --edge-map data/processed/edge_groups_isd800.csv --tag _isd800_offroute
+```
+Always give `--runs`: without it the export writes every run it finds into the folder. In git: `traces_isd800_offroute/`,
+`a3_isd800_offroute/`, `site_labels_isd800_offroute_a3.csv` and `site_labels_trips_isd800_offroute_a3.csv`, same formats as §7, §9
+and §10. They have their own folder so that road speeds and the road → cell map are still learned from the 180 normal trips only.
+
+| | `detour` | `hospital_change` | 180 normal trips (EXP-010) |
+|---|---|---|---|
+| Trips / seconds | 30 / 8,454 | 20 / 5,269 | 180 / 37,647 |
+| Missing seconds | 0 | 0 | 0 |
+| Packets received while `stream_on` | 99.81 % | 99.81 % | 99.80–99.83 % |
+| Leaves the planned route at (median) | 118.5 s | 123 s | never |
+| Changes of edge server (per trip) | 96 (3.2) | 88 (4.4) | 441 (2.45) |
+| Last edge server | `E-H`, all 30 | `E-06`, all 20 | |
+| Ping-pong handovers, A3 3 dB / 0 s | 18 of 207 (8.7 %) | 7 of 154 (4.5 %) | 30 of 839 (3.6 %) |
+
+- Every ambulance drove the roads of its route file, in the same order.
+- **Ping-pong** is 6.9 % over both kinds, more than the 5 % limit of 0015, which was set for the 180 normal trips. All 25 are between
+  cells of the same site, in 10 trips, so they change no site and no edge server. The A3 values stay the same as for the normal trips.
+- **Going back is more common:** 59 of the 184 changes of edge server (32 %) go back to the server just left, on the normal trips 54 of
+  441 (12 %). A rule that ignores the server just left (B4b) should therefore be weaker here.
+
 These trips are reported separately from the 180 normal trips.

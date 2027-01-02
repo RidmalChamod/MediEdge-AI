@@ -90,6 +90,15 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2027-01-02 — Task 10: traces of the detours and hospital changes (`RidmalChamod`, #111)
+- Both runs of `Dilumi26`'s trips done in Simu5G at 800 m without errors: 50 trips, no missing seconds, 99.81 % of the packets
+  received. Traces, A3 handovers and labels in git ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)).
+- 184 changes of edge server: 3.2 per detour and 4.4 per hospital change (normal trips: 2.45). 32 % go back to the server just left
+  (normal trips: 12 %).
+- Ping-pong is 6.9 % of the handovers, but only between cells of the same site, so no edge server changes because of it.
+- `make_trace_runs.py` accepts level names with `_`.
+- Next: the predictors and the methods on these trips, reported separately, with and without being told about the new hospital.
+
 ### 2027-01-01 — Task 10: trips that leave the planned route (`Dilumi26`, #111)
 - `scripts/sumo/make_detour_trips.py` ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)):
   30 detour trips (seed 7) and 20 trips with a hospital change (seed 8), off-peak traffic. Every driven route is a fixed list of
