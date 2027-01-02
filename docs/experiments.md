@@ -28,6 +28,7 @@ Starts being used from the phases that produce results.
 | [EXP-013](#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods) | LinUCB with the road graph's predictions, against the simple methods | 4 | 2026-12-31 | Provisional, main case. LinUCB 126.6, B6 with the response time 122.7: the simple rule is about 3 % better. First reward rule: 165.7 |
 | [EXP-014](#exp-014--linucb-and-b6-with-the-hmms-predictions) | LinUCB and B6 with the HMM's predictions | 4 | 2026-12-31 | Provisional, main case. About equal to the road graph. LinUCB 125.4, B6 with the response time 123.8 |
 | [EXP-015](#exp-015--start-a-preparation-at-once-or-wait) | Start a preparation at once or wait | 5 | 2027-01-01 | Provisional. Without a failure the cost is about equal and waiting reserves the new server 62 % less (B6); when the current server fails, starting at once saves 1.2 s interruption per trip (B6) |
+| [EXP-016](#exp-016--predictions-and-simple-methods-on-detours-and-hospital-changes) | Predictions and simple methods on detours and hospital changes | 4 | 2027-01-02 | Provisional. Detours hurt little (road graph misses 2.1 %); a hospital change is the hard case (misses 16 %, being told at the turn cuts the waste 41 → 27 %). B6 with the response time stays the best simple method; being told hardly changes its cost |
 
 ---
 
@@ -962,6 +963,106 @@ preparations and moves with `score_runs.py`.
 - The preparation, switch and failure values are test values until the Docker test (#109).
 - Only the road graph's predictions, and all 180 trips follow the planned route (#111).
 - Values were changed one at a time, not in every combination.
+
+---
+
+## EXP-016 — Predictions and simple methods on detours and hospital changes
+
+| | |
+|---|---|
+| **Date** | 2027-01-02 |
+| **Who** | Dilumi26 (code and analysis by Claude Code on request) |
+| **Phase** | 4 (task 10, #111) |
+| **Git commit** | branch `feat/111-offroute-results` on `810571d` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0021 |
+
+**Provisional:** as EXP-012. Only 50 trips, one seed per kind, off-peak traffic.
+
+### Question
+How do the predictors and the simple methods do when the ambulance leaves the planned route? And does it help when the road
+graph is told about the new hospital?
+
+### Setup
+- 30 detour trips (seed 7) and 20 hospital-change trips (seed 8) at 800 m, A3 3 dB / 0 s (data.md §15, #127, #133).
+- **Nothing learned on these trips.** Road speeds, the road → site map, the HMM's transitions, beta and road ratio are learned on all
+  180 normal trips (`predict_hmm.py --test-traces`, beta 0.01, road ratio 1.5). B4b uses the 10 s the normal trips chose on five of
+  six folds. B6 keeps the weights of EXP-012.
+- **Never told:** the road graph always leads to Gate 1. It finds the shortest way there from wherever the ambulance is, so a detour
+  is "seen" once the ambulance is on it. **Told** (hospital changes only): from the second the ambulance leaves the route to Gate 1,
+  the road graph leads to the second hospital (`--told`). All 20 trips end on that road.
+- Predictors scored with the 0017 measures (`score_baselines.py --only-pred`). Methods played with the main case of EXP-012
+  (`score_offroute.py`): 5 load repeats, Phase 5 engine, 20 s preparation, 1 s switch, no 100 ms rule.
+- The Network Agent's rules (data.md §16) on the same predictions.
+
+### Results
+Predictors. Interruption: seconds per trip with 20 s preparation.
+
+| Trips | Predictor | Wasted | Missed | Lead (median) | Interruption |
+|---|---|---|---|---|---|
+| Normal (EXP-011, EXP-014) | Road graph | 32.9 % | 1.1 % | 51 s | 2.2 s |
+| | B4b | 5.0 % | 1.1 % | 51 s | 3.0 s |
+| | HMM | 4.4 % | 2.3 % | 52 s | 2.6 s |
+| Detour | Road graph | 31.4 % | 2.1 % | 39 s | 5.1 s |
+| | B4b | 17.7 % | 3.1 % | 36 s | 8.8 s |
+| | HMM | 18.2 % | 6.2 % | 39 s | 11.3 s |
+| Hospital change, never told | Road graph | 40.8 % | 15.9 % | 14 s | 28.2 s |
+| | B4b | 40.0 % | 28.4 % | 13 s | 38.1 s |
+| | HMM | 42.2 % | 33.0 % | 11 s | 42.8 s |
+| Hospital change, told | Road graph | 26.5 % | 18.2 % | 24 s | 24.5 s |
+| | B4b | 21.8 % | 30.7 % | 19 s | 34.4 s |
+| | HMM | 23.3 % | 21.6 % | 16 s | 31.6 s |
+
+Perfect prediction: 1.3 s (normal), 1.6 s (detour) and 6.9 s (hospital change) interruption.
+
+Methods, cost of 0019 per trip (main case). Lower is better. The detours are the same told and never told.
+
+| Method | Normal (EXP-012) | Detour | Hospital change, never told | Hospital change, told |
+|---|---|---|---|---|
+| Always move | 286.6 | 403.3 | 349.3 | 346.1 |
+| Never move | 280.5 | 421.3 | 346.9 | 346.9 |
+| Skip short stays | 285.2 | 394.7 | 340.4 | 343.6 |
+| B6 fixed mix | 124.2 | 166.8 | 112.7 | 112.5 |
+| **B6 with the response time** | **122.7** | **162.7** | **112.4** | **112.3** |
+
+B6 with the response time: 0.81 s interruption and 51.4 s over 100 ms per trip on the detours; 0.70 s and 35.0 s on the hospital
+changes. These trips are longer (274 s on average, normal 209 s), so compare methods within a column, not across.
+
+Network Agent rules, right next server:
+
+| Trips | All seconds | Tools disagree | Without the "road graph behind" rule |
+|---|---|---|---|
+| Normal (data.md §16) | 93.6 % | 59 % (1,039 s) | 43 % |
+| Detour | 76.0 % | 67 % (438 s) | 66 % |
+| Hospital change, never told | 47.2 % | 48 % (540 s) | 62 % |
+| Hospital change, told | 61.5 % | 71 % (544 s) | 86 % |
+
+`road_graph_right_last_move` is false in only 4 of these seconds (detours) and 0 (hospital changes).
+
+### Conclusion
+1. **Detours hurt little.** The road graph finds the new way to Gate 1 from wherever the ambulance is: it misses 2.1 % of the
+   migrations (normal 1.1 %). But 32 % of the migrations here go back to the server just left (normal 12 %, #133), so B4b and the
+   HMM, which drop or doubt that server, waste more (18 % instead of 5 %) and miss more.
+2. **A hospital change is the hard case.** Never told, the road graph misses 16 % of the migrations, and the interruption is 28 s
+   per trip with 20 s preparation (normal 2 s). Being told cuts the waste from 41 % to 27 % and gives 10 s more warning (lead 14 →
+   24 s), but misses no fewer: the road graph is told only when the ambulance turns. Told earlier would help more.
+3. **B4b and the HMM are worse than the plain road graph on these trips.** What helps on normal trips (ignoring a quick return)
+   hurts when the ambulance really goes back.
+4. **For choosing the server, little changes.** B6 with the response time is still the best simple method on both kinds, in the same
+   order as on the normal trips, and being told changes its cost by 0.1. B6 moves about 0.7 times per trip, and in the main case the
+   AI keeps running on the old server while a preparation is late, so a wrong prediction costs it little.
+5. **For the Network Agent (Phase 6, #138, #141):** its rules are right in 76 % (detour) and 47–62 % (hospital change) of the
+   seconds. The "road graph behind" rule hurts on hospital changes (62 → 48 %, told 86 → 71 %). The `off_route` alert almost never
+   fires, because the road graph is right about the last move even on a detour. `off_route` needs another signal, e.g. "the
+   ambulance is on a road that is not on its planned route", which code can check as `--told` does.
+
+### Limits
+- 50 trips, one seed per kind, off-peak traffic only. One second hospital.
+- "Told" only at the moment the ambulance turns, not earlier.
+- LinUCB is not played: it needs the models trained on the normal trips (`train_linucb.py`). Task 7 of Phase 6 (#142) compares all
+  methods on these trips.
+- Costs per trip depend on the length of the trip and the servers on its way.
+- Results in `results/predictions/*_isd800_offroute_a3.csv`, `results/scores/baselines_isd800_offroute_a3*.csv` and
+  `results/scores/offroute_methods.csv` (not in git).
 
 ---
 

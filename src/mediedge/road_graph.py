@@ -42,12 +42,13 @@ GATE_EDGES = {"390003247#0": 284.0, "-390003247#4": 35.0}
 AMBULANCE_MAX_SPEED = 27.78   # m/s, vType "ambulance" in make_ambulance_trips.py
 
 
-def route_to_gate(net, start_edge):
+def route_to_gate(net, start_edge, goal: dict | None = None):
     """Shortest route (by length, vClass passenger) from start_edge to the gate, trying both directions of Regent
     Street. Returns (length_m, [edge ids], gate_pos_m) or None. Used by the trip generator, so the decision engine
-    and the simulated ambulances follow the same route."""
+    and the simulated ambulances follow the same route. goal: another destination, {edge id: position m}, e.g. the
+    second hospital of the hospital-change trips (#111)."""
     best = None
-    for eid, pos in GATE_EDGES.items():
+    for eid, pos in (goal or GATE_EDGES).items():
         path, _ = net.getShortestPath(start_edge, net.getEdge(eid), vClass="passenger")
         if path:
             length = sum(e.getLength() for e in path[:-1]) + pos
@@ -78,9 +79,11 @@ def _internal_targets(net_file) -> dict:
 
 class RoadGraph:
     def __init__(self, net_file=NET_FILE, speeds_file=SPEEDS_FILE, speeds: dict | None = None,
-                 cells_file=CELLS_FILE, cells=None):
+                 cells_file=CELLS_FILE, cells=None, goal: dict | None = None):
         """speeds_file=None: speed limits only. cells_file=None: no road -> cell map unless `cells` is given
-        (a DataFrame or list of dicts with the road_cells.csv columns; used to fit and check)."""
+        (a DataFrame or list of dicts with the road_cells.csv columns; used to fit and check). goal: destination
+        {edge id: position m} instead of Gate 1 (route, eta and ahead all lead there)."""
+        self.goal = goal
         import sumolib  # imported here so `import mediedge` works without SUMO installed
         self.net = sumolib.net.readNet(str(net_file), withInternal=False)
         self.internal = _internal_targets(str(net_file))
@@ -126,9 +129,9 @@ class RoadGraph:
 
     # --- route and timing -----------------------------------------------------------------------------------
     def _route_uncached(self, edge_id: str):
-        r = route_to_gate(self.net, self.net.getEdge(edge_id))
+        r = route_to_gate(self.net, self.net.getEdge(edge_id), self.goal)
         if r is None:
-            raise ValueError(f"no route from {edge_id} to Gate 1")
+            raise ValueError(f"no route from {edge_id} to {'the goal' if self.goal else 'Gate 1'}")
         length, edges, gate_pos = r
         return tuple(edges), length, gate_pos
 

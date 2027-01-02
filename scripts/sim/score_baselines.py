@@ -13,6 +13,8 @@ Usage:
   python scripts/sim/score_baselines.py
   python scripts/sim/score_baselines.py --tag _isd800 --labels data/processed/site_labels_isd800_a3.csv \
       --edge-map data/processed/edge_groups_isd800.csv
+  python scripts/sim/score_baselines.py --only-pred --tag _isd800_offroute --labels L.csv --edge-map E.csv --pred P1.csv P2.csv
+--only-pred: score only the --pred files (and Perfect), e.g. for trips without B0-B4 files (detours, #111).
 """
 import argparse
 import sys
@@ -55,11 +57,12 @@ def main():
     p.add_argument("--prep", type=float, nargs="+", default=PREP_TIMES_S, help="preparation times, s (test values)")
     p.add_argument("--switch", type=float, default=0.0, help="switch time per migration, s (not measured yet, 0007)")
     p.add_argument("--hospital-edge", default="E-H")
+    p.add_argument("--only-pred", action="store_true", help="score only the --pred files, not B0-B4")
     a = p.parse_args()
 
     suffix = a.tag + ("_a3" if a.source == "a3" else "")
     labels_file = a.labels or ROOT / "data" / "processed" / f"site_labels{'_a3' if a.source == 'a3' else ''}.csv"
-    files = {m: PRED_DIR / f"{f}{suffix}.csv" for m, f in METHODS.items()} | {f.stem: f for f in a.pred}
+    files = ({} if a.only_pred else {m: PRED_DIR / f"{f}{suffix}.csv" for m, f in METHODS.items()}) | {f.stem: f for f in a.pred}
     missing = [str(f) for f in [labels_file, *files.values()] if not f.is_file()]
     if missing:
         sys.exit("[stop] not found: " + ", ".join(missing)

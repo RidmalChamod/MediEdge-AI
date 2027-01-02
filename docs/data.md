@@ -1081,6 +1081,22 @@ and §10. They have their own folder so that road speeds and the road → cell m
 
 These trips are reported separately from the 180 normal trips.
 
+**Predictions and scores** ([EXP-016](experiments.md#exp-016--predictions-and-simple-methods-on-detours-and-hospital-changes)).
+Everything is learned on the 180 normal trips and then used on these trips, nothing is tuned on them:
+```
+python scripts/sim/predict_hmm.py --traces data/processed/traces_isd800 --a3 data/processed/a3_isd800 --towers data/processed/towers_uniform_isd800.csv --labels data/processed/site_labels_isd800_a3.csv --edge-map data/processed/edge_groups_isd800.csv --holdout-speeds --tag _isd800_offroute --told --test-traces data/processed/traces_isd800_offroute --test-a3 data/processed/a3_isd800_offroute --test-labels data/processed/site_labels_isd800_offroute_a3.csv
+python scripts/sim/predict_b4b.py --window 10 --traces data/processed/traces_isd800_offroute --a3 data/processed/a3_isd800_offroute --labels data/processed/site_labels_isd800_offroute_a3.csv --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/road_next_isd800_offroute_a3.csv --out b4b_isd800_offroute_a3.csv
+python scripts/sim/predict_b4b.py --window 10 ... --pred results/predictions/road_next_told_isd800_offroute_a3.csv --out b4b_told_isd800_offroute_a3.csv
+python scripts/sim/score_baselines.py --only-pred --tag _isd800_offroute --labels data/processed/site_labels_isd800_offroute_a3.csv --edge-map data/processed/edge_groups_isd800.csv --pred results/predictions/road_next_isd800_offroute_a3.csv results/predictions/b4b_isd800_offroute_a3.csv results/predictions/hmm_isd800_offroute_a3.csv results/predictions/road_next_told_isd800_offroute_a3.csv results/predictions/b4b_told_isd800_offroute_a3.csv results/predictions/hmm_told_isd800_offroute_a3.csv
+python scripts/sim/score_offroute.py
+```
+- **Never told** (`hmm`, `road_next`): the road graph always leads to Gate 1, by the shortest way from wherever the ambulance is.
+- **Told** (`hmm_told`, `road_next_told`, hospital changes only): from the first second on a normal road that is not on the shortest
+  route to Gate 1 from the trip's first road (as `planned_routes.csv`), the road graph leads to the second hospital (`goal` of
+  `RoadGraph`). The road of the second hospital comes from `hospital_edge()` of `make_detour_trips.py`; all 20 trips end on it.
+- `predict_b4b.py --window 10`: the window the normal trips chose on five of six folds. `score_offroute.py`: always move, never
+  move, skip short stays and B6 with the weights of EXP-012, main case, both predictions. LinUCB is not played here.
+
 ## 16. Network Agent: first model test (Phase 6)
 Phase 6 task 2 (proposed in [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)); message format proposed there,
 changed after the review of [#132](https://github.com/RidmalChamod/MediEdge-AI/pull/132).
