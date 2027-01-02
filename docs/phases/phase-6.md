@@ -58,15 +58,15 @@ From the list of `Dilumi26` in #126.
 
 | # | Task | Priority | Owner | Done when (verification) | Start | Issue |
 |---|---|---|---|---|---|---|
-| 1 | **Message formats** of the four agents | P1 | Each their own agent | Formats agreed in #126 and written in 0021 | Now | # |
-| 2 | **First model test:** Llama 3.2 3B and one other small model on real Network Agent messages | P1 | `Dilumi26`, run by `RidmalChamod` (GPU) | Time per answer and share of valid answers measured; where model and rules differ, how often each is right; model and time limit proposed | Now | # |
-| 3 | **Tool wrappers:** code that builds each agent's message from the L4 outputs | P1 | Each their own agent | Unit tests; a message for every decision of the 180 trips | Now | # |
-| 4 | **Urgency levels:** CRITICAL, ELEVATED, STABLE as test values with a fixed seed | P1 | `samadhiniperera` | Unit tests; CRITICAL starts at once for every method, also B6 and LinUCB; B6 without the rule also reported; results per level | Needs 1 | # |
-| 5 | **Agents in the test runner:** the four agents as a method like LinUCB, with the safety check, the B6 backup, saved answers, and the thinking time added to the simulation | P1 | `RidmalChamod` | Same trips and scoring as Phase 4; a second run from the saved answers gives the same result | Needs 2, 3 | # |
-| 6 | **Difficult situations:** a fixed list of events, and a second ambulance for "a CRITICAL patient goes first" | P1 | `samadhiniperera`; detours `Dilumi26` | Every event can be played on chosen trips; the list is fixed before any result | Needs [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111) | # |
-| 7 | **Test of the ready-made agents** on the 180 trips and the difficult situations | P1 | `RidmalChamod`, checked by all | Experiment entry; normal and difficult trips reported separately | Needs 4, 5, 6 | # |
-| 8 | **Training data:** question and right answer for every decision of the training seeds (v3: 2,500 per agent) | P2 | Each their own agent | Data files; no test seeds used | Needs 3 | # |
-| 9 | **LoRA fine-tuning** of each agent, then task 7 again | P2 | Each their own agent | Fine-tuned against ready-made in the experiment entry | Needs 7, 8 and a GPU | # |
+| 1 | **Message formats** of the four agents | P1 | Each their own agent | Formats agreed in #126 and written in 0021 | Now | [#136](https://github.com/RidmalChamod/MediEdge-AI/issues/136) |
+| 2 | **First model test:** Llama 3.2 3B and one other small model on real Network Agent messages | P1 | `Dilumi26`, run by `RidmalChamod` (GPU) | Time per answer and share of valid answers measured; where model and rules differ, how often each is right; model and time limit proposed | Now | [#137](https://github.com/RidmalChamod/MediEdge-AI/issues/137) |
+| 3 | **Tool wrappers:** code that builds each agent's message from the L4 outputs | P1 | Each their own agent | Unit tests; a message for every decision of the 180 trips | Now | [#138](https://github.com/RidmalChamod/MediEdge-AI/issues/138) |
+| 4 | **Urgency levels:** CRITICAL, ELEVATED, STABLE as test values with a fixed seed | P1 | `samadhiniperera` | Unit tests; CRITICAL starts at once for every method, also B6 and LinUCB; B6 without the rule also reported; results per level | Needs 1 | [#139](https://github.com/RidmalChamod/MediEdge-AI/issues/139) |
+| 5 | **Agents in the test runner:** the four agents as a method like LinUCB, with the safety check, the B6 backup, saved answers, and the thinking time added to the simulation | P1 | `RidmalChamod` | Same trips and scoring as Phase 4; a second run from the saved answers gives the same result | Needs 2, 3 | [#140](https://github.com/RidmalChamod/MediEdge-AI/issues/140) |
+| 6 | **Difficult situations:** a fixed list of events, and a second ambulance for "a CRITICAL patient goes first" | P1 | `samadhiniperera`; detours `Dilumi26` | Every event can be played on chosen trips; the list is fixed before any result | Needs [#111](https://github.com/RidmalChamod/MediEdge-AI/issues/111) | [#141](https://github.com/RidmalChamod/MediEdge-AI/issues/141) |
+| 7 | **Test of the ready-made agents** on the 180 trips and the difficult situations | P1 | `RidmalChamod`, checked by all | Experiment entry; normal and difficult trips reported separately | Needs 4, 5, 6 | [#142](https://github.com/RidmalChamod/MediEdge-AI/issues/142) |
+| 8 | **Training data:** question and right answer for every decision of the training seeds (v3: 2,500 per agent) | P2 | Each their own agent | Data files; no test seeds used | Needs 3 | [#143](https://github.com/RidmalChamod/MediEdge-AI/issues/143) |
+| 9 | **LoRA fine-tuning** of each agent, then task 7 again | P2 | Each their own agent | Fine-tuned against ready-made in the experiment entry | Needs 7, 8 and a GPU | [#144](https://github.com/RidmalChamod/MediEdge-AI/issues/144) |
 
 ### Shared data format
 - Agent messages: [0021](../decisions.md#0021--phase-6-how-the-agents-work-and-how-we-test-them). One JSON object per answer.
@@ -101,6 +101,9 @@ From the list of `Dilumi26` in #126.
 ## Log
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
+
+### 2027-01-02 — Issues created (`Dilumi26`)
+- Tasks 1–9 are [#136](https://github.com/RidmalChamod/MediEdge-AI/issues/136) to [#144](https://github.com/RidmalChamod/MediEdge-AI/issues/144), with the owners of the task table.
 
 ### 2027-01-02 — Plan drafted, first agent code (`RidmalChamod`, `Dilumi26`)
 - All three agreed on the 10 questions of [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126). Formats proposed for the
