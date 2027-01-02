@@ -1,0 +1,11 @@
+{
+  "_note": "Example notices of server operators for the Resource Agent (src/mediedge/resource_agent.py, Phase 6 task 3, #138). Made up. Only for building and trying the code: the fixed list of the tests is made in task 6 (#141), before any result.",
+  "_examples": "text: what the agent reads, {edge} is replaced by a server name. stops and down_in_s: the meaning, never shown to the agent. Times are in seconds (#126).",
+  "examples": [
+    {"text": "{edge} restarts for maintenance in 120 seconds.", "stops": true, "down_in_s": 120},
+    {"text": "Planned update: {edge} will be switched off in 60 seconds.", "stops": true, "down_in_s": 60},
+    {"text": "Power problem in the building, we have to stop {edge} soon.", "stops": true, "down_in_s": null},
+    {"text": "The maintenance of {edge} is finished, it works normally again.", "stops": false, "down_in_s": null},
+    {"text": "New fans for {edge} arrive in 90 seconds, the service keeps running.", "stops": false, "down_in_s": null}
+  ]
+}

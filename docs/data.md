@@ -1120,6 +1120,29 @@ python scripts/agents/test_ollama.py --model llama3.2:3b --n 100
 Output (git-ignored): `results/agents/ollama_<model>_<format>.csv` (one row per message, with the answer and the rules'
 answer) and `results/agents/ollama_summary.csv` (one row per run).
 
+### Resource Agent: messages
+Phase 6 task 3 ([#138](https://github.com/RidmalChamod/MediEdge-AI/issues/138)); format proposed in
+[#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126). Code: `src/mediedge/resource_agent.py` (messages, instructions for the model,
+the rules as code, the check of an answer). No model tested yet.
+```
+python scripts/agents/make_resource_messages.py --jobs 4      # a message for every decision of the 180 trips, under a minute
+```
+- **Servers:** the three of B6: where the AI runs (`stay`), the area of the decision (`next`) and its free neighbour with the lowest load.
+  `stay` and `next` are also shown when they are full or down. B6 leaves out such a server, but the Coordinator should know why it cannot be used.
+  A server that is down has no load and no response time (`null`).
+- **Notices:** the agent reads only the text. Its meaning (does the server stop, in how many seconds) is stored next to it in
+  `configs/notices.json` and is the right answer of the test. The five texts there are examples; the fixed list is task 6
+  ([#141](https://github.com/RidmalChamod/MediEdge-AI/issues/141)).
+- **Rejected answer:** the rules as code answer instead. They copy everything and do not read the notices, so the test shows what
+  the agent adds.
+- **The check cannot see** that a notice was not understood: "ok" for a server that will stop passes, and so does `going_down` for a
+  harmless notice. Both must be counted with `right_answer()`.
+- **On the 180 trips** (B6 with the response time, main case, 5 load repeats): 3,399 decisions in 900 runs, about 4 per trip. In 39 of them no server is
+  `ok`. The numbers of the messages lead to B6's choice in all 3,399. The server of `next` is slow in 43 % and full in 12 % of the
+  messages that have one.
+
+Output (git-ignored): `results/agents/resource_messages.jsonl`, one line per decision: `repeat`, `seed`, `b6_choice`, `message`.
+
 ## 17. Docker test of the preparation and answer times
 Phase 4 task 8 ([#109](https://github.com/RidmalChamod/MediEdge-AI/issues/109)), method of decision
 [0007](decisions.md#0007--l2l3-measure-with-real-docker-simulate-for-experiments-validate-on-a-small-kubernetes-testbed). Code: `docker/standin/` (the stand-in for

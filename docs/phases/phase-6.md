@@ -102,6 +102,12 @@ From the list of `Dilumi26` in #126.
 
 Newest first. Short entries: what happened, who, links to the PR/issue.
 
+### 2027-01-02 — Task 3: the Resource Agent's messages (`RidmalChamod`, #138)
+- Messages, instructions, rules as code and answer check ([data.md §16](../data.md#resource-agent-messages)). A message for all 3,399
+  decisions of the 180 trips (5 load repeats). No model tested yet.
+- Agreed by the owner: full and down servers are shown, the rules as code do not read notices, every test notice is stored with its meaning.
+- Still open in #126: the format itself, and the Coordinator's and the Triage Agent's messages.
+
 ### 2027-01-02 — Issues created (`Dilumi26`)
 - Tasks 1–9 are [#136](https://github.com/RidmalChamod/MediEdge-AI/issues/136) to [#144](https://github.com/RidmalChamod/MediEdge-AI/issues/144), with the owners of the task table.
 
