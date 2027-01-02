@@ -38,7 +38,7 @@ PRED = ROOT / "results" / "predictions" / "road_next_isd800_a3.csv"
 OUT = ROOT / "results" / "scores"
 B6R = (0.05, 0, 0)                                        # move, route, signal: chosen on all six folds (EXP-012)
 SWITCH_S, SPREAD, CANCEL_S = (0, 2), 0.2, (1, 3, 10)      # the checks of 0019 and 0020, next to the main values
-EXTRA = ["idle_ready_s", "history_lost", "rejected"]
+EXTRA = ["idle_ready_s", "own_copy", "rejected"]
 W = {}                                                    # what every worker keeps
 
 
