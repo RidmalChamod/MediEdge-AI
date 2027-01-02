@@ -15,5 +15,7 @@
   "_response_cap_ms": "Highest response time that B6 (response time version) and LinUCB see, ms (0019).",
   "response_cap_ms": 500,
   "_main_case": "The values the weights are tuned with, and that are shown first (0019, #107).",
-  "main_case": {"case": "runs", "ai_ms": 30, "rtt_per_area_ms": 10, "prep_s": 20, "switch_s": 1}
+  "main_case": {"case": "runs", "ai_ms": 30, "rtt_per_area_ms": 10, "prep_s": 20, "switch_s": 1},
+  "_measured_case": "Extra case with the values of the Docker test (EXP-017, #109): cold preparation with the first copy 13 s, answer 9 ms, switch 0.04 s = 0 in whole seconds. Reported next to the main case, never used for tuning.",
+  "measured_case": {"case": "runs", "ai_ms": 9, "rtt_per_area_ms": 10, "prep_s": 13, "switch_s": 0}
 }

@@ -90,6 +90,13 @@ None left: LinUCB's inputs, its learning and the main case are in
 
 Newest first. Short entries: what happened, who, links to the PR/issue. Write when something is finished, blocked or learned.
 
+### 2027-01-02 — Task 8: Docker test (`RidmalChamod`, #109)
+- Measured on a laptop with a stand-in AI ([EXP-017](../experiments.md#exp-017--docker-test-preparation-switch-and-answer-times), data.md §17): cold preparation with the first copy of the
+  patient data 13.3 s, warm 7.2 s, switch 0.04 s without a real network, answer 9 ms.
+- New extra case `measured_case` (13 s, 9 ms, 0 s switch). The main case does not change.
+- Two slow starts in the first run (28 and 31 s) did not come back in the repeat; cause not proven.
+- Still open: two more downloads of the image, and a repeat on Ada if we get access.
+
 ### 2027-01-02 — Task 10: traces of the detours and hospital changes (`RidmalChamod`, #111)
 - Both runs of `Dilumi26`'s trips done in Simu5G at 800 m without errors: 50 trips, no missing seconds, 99.81 % of the packets
   received. Traces, A3 handovers and labels in git ([data.md §15](../data.md#15-trips-that-leave-the-planned-route-detours-hospital-change)).

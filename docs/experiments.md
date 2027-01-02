@@ -28,6 +28,7 @@ Starts being used from the phases that produce results.
 | [EXP-013](#exp-013--linucb-with-the-road-graphs-predictions-against-the-simple-methods) | LinUCB with the road graph's predictions, against the simple methods | 4 | 2026-12-31 | Provisional, main case. LinUCB 126.6, B6 with the response time 122.7: the simple rule is about 3 % better. First reward rule: 165.7 |
 | [EXP-014](#exp-014--linucb-and-b6-with-the-hmms-predictions) | LinUCB and B6 with the HMM's predictions | 4 | 2026-12-31 | Provisional, main case. About equal to the road graph. LinUCB 125.4, B6 with the response time 123.8 |
 | [EXP-015](#exp-015--start-a-preparation-at-once-or-wait) | Start a preparation at once or wait | 5 | 2027-01-01 | Provisional. Without a failure the cost is about equal and waiting reserves the new server 62 % less (B6); when the current server fails, starting at once saves 1.2 s interruption per trip (B6) |
+| [EXP-017](#exp-017--docker-test-preparation-switch-and-answer-times) | Docker test: preparation, switch and answer times | 4 | 2027-01-02 | Provisional, laptop and stand-in AI. Cold preparation with the first copy 13.3 s (warm 7.2 s), switch 0.04 s without a real network, answer 9 ms |
 
 ---
 
@@ -851,6 +852,91 @@ without a time is mostly not a near move (11.3 % / 1.2 %).
 6. **Limits:** synthetic layout; every ambulance drives the shortest route, which is the route the road graph assumes
    (so the wrong-route check is made up); 180 trips; preparation times are test values and the switch time is 0. Re-run
    with more trips and the final values before using these numbers in the thesis.
+
+---
+
+## EXP-017 — Docker test: preparation, switch and answer times
+
+| | |
+|---|---|
+| **Date** | 2027-01-02 |
+| **Who** | RidmalChamod (code and analysis by Claude Code on request) |
+| **Phase** | 4 (task 8, #109) |
+| **Git commit** | first run: `828073d`; repeat and switch: branch `feat/109-docker-results` |
+| **Architecture version** | v3.2 proposed + decisions 0001, 0003–0021 |
+
+**Provisional:** one laptop, one stand-in AI. The image download is not finished: one download so far.
+
+### Question
+How long does it take to get an AI ready on a new server, how long is the gap when it moves, and how fast does it answer?
+
+### Setup
+- Laptop: Intel i5-11400H, 16 GB RAM, RTX 3050 with 4 GB, Windows 11, Docker 29.1.3 (containerd image store), plugged in, same power
+  mode for all repeats.
+- Stand-in AI: untrained ResNet-50 in PyTorch with made-up patient data (data.md §17). **It is not the real medical AI.**
+- Preparation = container start + load + GPU start + warm-up + first copy of the patient data (out and back in, with checksum).
+  The image is already on the computer. Main value: 10 MB of patient data.
+- Warm and cold: 20 starts each, done twice. The repeat also has the switch test: 20 switches for each size of the last changes.
+- **Cold is the main value**, because a new server has usually not used the image lately. Dilumi26 proposed it before seeing results,
+  but we agreed on it after the first run.
+
+### Results
+Preparation with the first copy, seconds, 20 starts each:
+
+| Start | Run | Median | Mean | Spread (sd) | Shortest | Longest |
+|---|---|---|---|---|---|---|
+| **Cold** | first | 13.4 | 14.2 | 4.1 | 12.5 | 31.3 |
+| | **repeat** | **13.3** | **13.3** | **0.5** | 12.4 | 14.0 |
+| Warm | first | 6.8 | 7.9 | 4.7 | 6.5 | 27.9 |
+| | repeat | 7.2 | 7.2 | 0.2 | 6.9 | 7.9 |
+
+With 1 MB and 100 MB of patient data the cold median is 13.2 s and 14.7 s (repeat).
+
+Steps of the repeat, median, ms:
+
+| Step | Cold | Warm |
+|---|---|---|
+| Container start | 2,234 | 1,444 |
+| Load libraries | 6,927 | 3,918 |
+| Load model | 539 | 392 |
+| GPU start | 2,042 | 773 |
+| Model to GPU | 50 | 51 |
+| Warm-up (10 answers) | 1,348 | 422 |
+
+Switch: from the last answer of the old container to the first answer of the new one, ms, 20 switches each:
+
+| Last changes | Median | Mean | Shortest | Longest |
+|---|---|---|---|---|
+| 0.1 MB | 29 | 33 | 28 | 62 |
+| **1 MB** | **41** | 42 | 35 | 60 |
+| 10 MB | 169 | 181 | 153 | 284 |
+
+- **Answer time** in the server: 8.6 ms (cold) and 8.9 ms (warm), mean of the repeat.
+- **GPU memory** (`nvidia-smi`, whole computer): 0, 233 and 466 MB with 0, 1 and 2 containers. PyTorch itself reports 151 MB.
+- **Image** 3,383 MB, model file 102.5 MB. One download of the base image (3,288 MB) took 1,149 s, with unpacking. Calculated for the whole
+  image at 1,000 Mbit/s: 27 s, without unpacking.
+
+### Two slow starts in the first run
+One of the 20 warm starts took 27.7 s and one of the 20 cold starts 31.2 s (without the first copy). None of the 40 starts of the repeat was
+slow. The cause is not proven:
+- The first version of the script waited up to 60 s for an answer to "are you ready?". In the repeat it gives up after 1 s, and in every
+  cold start at least one question got stuck. So part of the delay may come from the script.
+- In the slow cold start, the warm-up, measured inside the AI, also took 5.4 s instead of about 1.3 s. So that part was really slow.
+
+Nothing is left out: both runs are in the tables.
+
+### Conclusion
+1. **Our test values cover the measured ones:** a cold preparation of 13 s is between 10 and 20 s, and 9 ms is next to 8 ms.
+2. **The switch is short next to the preparation:** 0.04 s without a real network. Our 1 s is a careful value.
+3. **Extra case "measured"** (`measured_case` in `configs/choosers.json`): 13 s preparation, 9 ms answer, 0 s switch (the test runner
+   counts whole seconds). The main case stays at 20 s, 30 ms and 1 s, so EXP-012 to EXP-015 can still be compared.
+4. Starting the AI takes most of the time. Copying 10 MB of patient data adds only about 0.15 s.
+
+### Limits
+- A laptop GPU is not an edge server, and the real medical AI may be larger and slower.
+- Both containers run on one computer: the time to send the data over a network is not included.
+- The disk cache of Windows is not emptied, so a really cold start can take longer.
+- Results in `results/docker/run1/` and `results/docker/run2/` (not in git).
 
 ---
 
