@@ -269,7 +269,11 @@ async function pollTrip() {
   if (S.view === "report") { const g = $("#gotIt"); if (g && x.received) g.textContent = "✓ " + t("got_it"); }
   updateCare();
 }
-setInterval(() => { pollTrip(); loadHospital(); }, 1000);
+/* a tab that was in the background for 10 minutes stops asking until somebody looks at it again */
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => { hiddenAt = document.hidden ? Date.now() : 0; });
+const asleep = () => hiddenAt && Date.now() - hiddenAt > 600000;
+setInterval(() => { if (!asleep()) { pollTrip(); loadHospital(); } }, 1000);
 setInterval(() => { if (S.view === "calling") { const el = $("#callTimer"), s = Math.floor((performance.now() - S.callAt) / 1000); if (el) el.textContent = s < 2 ? t("calling") : fmt(s - 2); } }, 250);
 let toastTimer = null;
 const toastHtml = () => `<div class="toastx" role="status"><span>${esc(S.toast)}</span><button type="button" class="tclose" data-act="closetoast" aria-label="Close">OK</button></div>`;

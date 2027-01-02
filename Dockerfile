@@ -1,8 +1,8 @@
-# The web app (webapp/). Used by docker-compose.yml and by the free hosting (Render).
+# The web app (webapp/). Used by docker-compose.yml.
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MEDIEDGE_DB=/data/mediedge.sqlite3 PORT=8000
 WORKDIR /app
-COPY webapp/backend/requirements.txt requirements.txt
+COPY webapp/requirements.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt && useradd app && mkdir /data && chown app /data
 COPY webapp webapp
 USER app

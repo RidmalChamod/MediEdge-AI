@@ -31,7 +31,7 @@ Average of 180 simulated trips with 5 server loads each, when the AI stops until
 ## Limits of the app
 - No passwords: choosing a name signs you in, and the network and hospital views are open. Everybody on the hosted app sees the same trips and notes. Do not enter real patient data.
 - The crew always gets the same sample call. Only the National Hospital has simulated routes.
-- The hosted app uses a free plan. The first page can take about a minute after a quiet time, and a restart clears the saved trips. The app then asks the crew to start work again. A local run keeps its data.
+- The hosted app uses free plans (Vercel and Neon) with monthly limits. After a quiet time the first answer can take a few seconds.
 - The trip stands still while a warning is open, and runs 2.5 times faster than real time.
 - Designed for a tablet or computer; on a phone it is small.
 - Sinhala and Tamil are drafts. Messages of the simulation are in English.

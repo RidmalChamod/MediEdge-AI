@@ -1,0 +1,6 @@
+# Vercel: made by its command line tool
+.vercel
+.env*
+# local database and Python files: not for GitHub, not for Vercel
+backend/var
+__pycache__

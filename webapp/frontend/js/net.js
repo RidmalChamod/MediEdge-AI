@@ -39,6 +39,7 @@ function drawSetup() {
   if (r && m && m.dataset.id !== r.id) { m.dataset.id = r.id; m.innerHTML = mapSvg(r, 380, 480, null); }
 }
 async function pollActive() {
+  if (asleep()) return;
   if (S.view !== "net" || !["live", "health", "agents"].includes(S.tab) || (N.rep && !N.live)) return;
   const x = await api("GET", "/api/network/active"); if (!x || S.view !== "net") return;
   N.active = x;

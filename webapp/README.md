@@ -11,7 +11,7 @@ The frontend of Submission 2, connected to a real backend and database. Three pe
 ## Start it
 See [Run the prototype](../README.md#-run-the-prototype-sparkx-26-submission-4): `docker compose up --build`, or Python 3.12. The API with a try-out button: http://localhost:8000/docs.
 
-No account, API key or database program is needed. The database is one file. Start fresh: `docker compose down -v`, or stop the app and delete `webapp/backend/var/` (not in git).
+No account, API key or database program is needed: the database is one file. The hosted app runs on Vercel and sets `DATABASE_URL` to use Postgres (Neon), because Vercel keeps no files. Start fresh: `docker compose down -v`, or stop the app and delete `webapp/backend/var/` (not in git).
 
 | Setting (environment variable) | Meaning | Default |
 |---|---|---|
@@ -30,12 +30,12 @@ No account, API key or database program is needed. The database is one file. Sta
 | File | Job |
 |---|---|
 | [backend/app.py](backend/app.py) | REST API (FastAPI); also serves the frontend |
-| [backend/db.py](backend/db.py), [seed.json](backend/seed.json) | SQLite tables and sample people |
+| [backend/db.py](backend/db.py), [seed.json](backend/seed.json) | Tables (SQLite or Postgres) and sample people |
 | [backend/patient.py](backend/patient.py) | Sample readings, warning limits, AI helper answers |
 | [backend/replay.py](backend/replay.py), [data/](backend/data) | Recorded trips, map and results |
 | [frontend/js/](frontend/js) | `app.js` crew and hospital, `net.js` network, `map.js` map, `api.js` calls to the backend, `i18n*.js` all words |
 | [scripts/sim/export_webapp_data.py](../scripts/sim/export_webapp_data.py) | Makes `backend/data/` from our simulation (about 1 minute) |
-| [tests/test_webapp.py](../tests/test_webapp.py) | Tests: install `backend/requirements-test.txt`, then `python -m unittest tests.test_webapp` |
+| [tests/test_webapp.py](../tests/test_webapp.py) | Tests: install `webapp/requirements-test.txt`, then `python -m unittest tests.test_webapp` |
 
 The submitted prototype in [docs/submission-2/](../docs/submission-2) is not changed.
 

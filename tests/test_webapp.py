@@ -1,4 +1,6 @@
-"""Unit tests for the web app's backend (webapp/backend). A fake clock: no waiting, and a new database for every test."""
+"""Unit tests for the web app's backend (webapp/backend). A fake clock: no waiting, and a new database for every test.
+
+With Postgres instead of SQLite (the tables of that database are deleted!): set MEDIEDGE_TEST_PG to its address."""
 import os
 import sys
 import tempfile
@@ -11,7 +13,7 @@ os.environ["MEDIEDGE_TEST"] = "1"                   # do not create the real dat
 try:
     from fastapi.testclient import TestClient
 except ImportError:
-    raise unittest.SkipTest("web app packages not installed: pip install -r webapp/backend/requirements-test.txt")
+    raise unittest.SkipTest("web app packages not installed: pip install -r webapp/requirements-test.txt")
 from webapp.backend import patient  # noqa: E402
 from webapp.backend.app import create_app  # noqa: E402
 from webapp.backend.replay import Replays  # noqa: E402
@@ -23,6 +25,11 @@ class Web(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.time = 1000.0
         self.path = Path(self.dir.name) / "t.sqlite3"
+        if os.environ.get("MEDIEDGE_TEST_PG"):
+            import psycopg
+            self.path = os.environ["MEDIEDGE_TEST_PG"]
+            with psycopg.connect(self.path, autocommit=True) as c:
+                c.execute("DROP TABLE IF EXISTS questions, notes, alerts, readings, trips, calls, shifts, hospitals, ambulances, staff")
         self.c = TestClient(create_app(self.path, speed=1, now=lambda: self.time))
 
     def sign_in(self, staff="PM-0417", amb="AMB-12"):

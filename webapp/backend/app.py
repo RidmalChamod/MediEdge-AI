@@ -3,7 +3,7 @@
     python -m uvicorn webapp.backend.app:app --port 8000        # from the repo folder, then http://127.0.0.1:8000
     http://127.0.0.1:8000/docs                                  # every address of the API, with a try-out button
 
-Settings (environment variables): MEDIEDGE_DB = database file, MEDIEDGE_SPEED = simulated seconds per real second.
+Settings (environment variables): DATABASE_URL = Postgres (hosted app), or else MEDIEDGE_DB = database file, MEDIEDGE_SPEED = simulated seconds per real second.
 
 Everything about the patient is sample data (patient.py). Everything about towers, servers and the AI's place comes from
 recorded simulation trips (replay.py). A trip moves on when somebody asks for it: the server works out how many seconds
@@ -21,9 +21,9 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from webapp.backend import patient
-from webapp.backend.db import Database
-from webapp.backend.replay import Replays
+from . import patient
+from .db import Database
+from .replay import Replays
 
 HERE = Path(__file__).resolve().parent
 FRONTEND = HERE.parent / "frontend"
@@ -60,7 +60,7 @@ class PhoneIn(BaseModel):
 
 def create_app(db_path: Path | str | None = None, speed: float | None = None, now: Callable[[], float] = time.time) -> FastAPI:
     """now: the clock, so that tests do not have to wait."""
-    db = Database(db_path or os.environ.get("MEDIEDGE_DB") or HERE / "var" / "mediedge.sqlite3")
+    db = Database(db_path or os.environ.get("DATABASE_URL") or os.environ.get("MEDIEDGE_DB") or HERE / "var" / "mediedge.sqlite3")
     speed = speed or float(os.environ.get("MEDIEDGE_SPEED") or 2.5)
     replays = Replays()
     app = FastAPI(title="MediEdge AI", version="1.0", description="Sample patients, recorded simulation trips. Not for medical use.")
@@ -100,7 +100,8 @@ def create_app(db_path: Path | str | None = None, speed: float | None = None, no
             if w:
                 c.execute("INSERT INTO alerts (trip_id, t, kind, value, created_at) VALUES (?, ?, ?, ?, ?)", (trip_id, t, *w, clock))
                 break
-        c.executemany("INSERT INTO readings VALUES (?, ?, ?, ?, ?, ?)", rows)
+        if rows:
+            c.executemany("INSERT INTO readings VALUES (?, ?, ?, ?, ?, ?)", rows)
         # keep the part of a second that was not used yet, unless the trip stands still now
         left = trip["clock"] + used / speed if used == steps else clock
         c.execute("UPDATE trips SET t = ?, clock = ? WHERE id = ?", (t, left, trip_id))
@@ -142,7 +143,7 @@ def create_app(db_path: Path | str | None = None, speed: float | None = None, no
 
     def active(c, where: str, *args) -> list:
         """Trips of crews that are still at work, moved on to now."""
-        ids = [x["id"] for x in c.execute(f"SELECT t.id FROM trips t JOIN shifts s ON s.id = t.shift_id WHERE {where} ORDER BY t.id DESC LIMIT 20", args)]
+        ids = [x["id"] for x in c.execute(f"SELECT t.id FROM trips t JOIN shifts s ON s.id = t.shift_id WHERE {where} ORDER BY t.id DESC LIMIT 10", args)]
         return [advance(c, i) for i in ids]
 
     # --- start -------------------------------------------------------------------------------------------------
@@ -194,8 +195,7 @@ def create_app(db_path: Path | str | None = None, speed: float | None = None, no
             s = shift_of(c, token)
             call = one(c, "SELECT * FROM calls WHERE shift_id = ? AND status = 'open'", s["id"])
             if not call:
-                c.execute("INSERT INTO calls (shift_id, replay_id, created_at) VALUES (?, ?, ?)", (s["id"], CREW_REPLAY, now()))
-                call = one(c, "SELECT * FROM calls WHERE id = last_insert_rowid()")
+                call = one(c, "INSERT INTO calls (shift_id, replay_id, created_at) VALUES (?, ?, ?) RETURNING *", s["id"], CREW_REPLAY, now())
             r = replays.by_id[call["replay_id"]]
             return {"id": call["id"], "created_at": call["created_at"], "km": r["km"], "seconds": r["seconds"], "replay_id": r["id"]}
 
@@ -219,8 +219,8 @@ def create_app(db_path: Path | str | None = None, speed: float | None = None, no
             if not h or not h["has_route"]:
                 raise HTTPException(422, "There is no simulated route to this hospital")
             c.execute("UPDATE calls SET status = 'accepted' WHERE id = ?", (call["id"],))
-            i = c.execute("INSERT INTO trips (call_id, shift_id, hospital_id, severity, oxygen_sensor, clock, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                          (call["id"], s["id"], h["id"], b.severity, b.oxygen_sensor, now(), now())).lastrowid
+            i = one(c, "INSERT INTO trips (call_id, shift_id, hospital_id, severity, oxygen_sensor, clock, started_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                    call["id"], s["id"], h["id"], b.severity, int(b.oxygen_sensor), now(), now())["id"]
             r = patient.START
             c.execute("INSERT INTO readings VALUES (?, 0, ?, ?, ?, ?)",
                       (i, r["heart"], r["oxygen"] if b.oxygen_sensor else None, r["pressure"], r["breathing"]))

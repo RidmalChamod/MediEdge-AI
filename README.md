@@ -29,13 +29,13 @@ docker compose up --build
 ```powershell
 # Windows PowerShell
 py -3.12 -m venv .venv-web
-.venv-web\Scripts\python -m pip install -r webapp/backend/requirements.txt
+.venv-web\Scripts\python -m pip install -r webapp/requirements.txt
 .venv-web\Scripts\python -m uvicorn webapp.backend.app:app --port 8000
 ```
 ```bash
 # Linux / macOS
 python3.12 -m venv .venv-web
-.venv-web/bin/python -m pip install -r webapp/backend/requirements.txt
+.venv-web/bin/python -m pip install -r webapp/requirements.txt
 .venv-web/bin/python -m uvicorn webapp.backend.app:app --port 8000
 ```
 
@@ -50,7 +50,7 @@ Open **http://localhost:8000**. Sample staff, ambulances, hospitals and trips lo
 ```mermaid
 flowchart LR
     B["Browser<br/>HTML, CSS, JavaScript<br/>crew · network · hospital"] -- "REST, every second" --> A["FastAPI backend<br/>trips, warnings, reports"]
-    A --> D[("SQLite<br/>shifts, trips, readings, notes")]
+    A --> D[("SQLite, or Postgres when hosted<br/>shifts, trips, readings, notes")]
     R["Recorded trips (JSON)<br/>SUMO + Simu5G + our decision engine"] --> A
 ```
 
