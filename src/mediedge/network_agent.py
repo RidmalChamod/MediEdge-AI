@@ -53,11 +53,12 @@ You get one JSON message with the answers of two tools:
 A tool with no prediction is null. "flags" are computed for you:
 - "tools_agree": both tools name the same next edge server.
 - "road_graph_right_last_move": the road graph named the last move correctly (false = the ambulance may have left the planned route; null = no move yet).
+- "road_graph_names_server_just_left": the road graph names the edge server the ambulance has just left (it is behind).
 
 Rules:
 1. Both tools name the same next_edge: follow it. source "both", in_s and stay_s from road_graph, prob = hmm edge_prob.
 2. The tools name different servers: if road_graph_right_last_move is false, follow the hmm with alert "off_route"; \
-otherwise follow the road_graph.
+else if road_graph_names_server_just_left is true, follow the hmm (alert "none"); otherwise follow the road_graph.
 3. Only one tool has a prediction: follow that tool.
 4. No tool has a prediction: next_edge null, in_s null, prob null, stay_s null, stay_open false, source "none".
 5. When you follow the road_graph, prob is 1.0. When you follow the hmm, prob is its edge_prob.
@@ -75,7 +76,8 @@ Answer with one JSON object only, with exactly these keys:
 Example message:
 {"now": {"site": "M18", "edge": "E-04", "sinr_db": 11.8}, "road_graph": {"next_edge": "E-H", "in_s": 41.1, "stay_s": 59.8, \
 "stay_open": true}, "hmm": {"next_edge": "E-H", "edge_prob": 0.98, "tier": "PREPARE", "in_s": 41.1, "stay_s": 59.8, \
-"stay_open": true}, "flags": {"tools_agree": true, "road_graph_right_last_move": true, "seconds_since_last_move": 23}}
+"stay_open": true}, "flags": {"tools_agree": true, "road_graph_right_last_move": true, "road_graph_names_server_just_left": false, \
+"seconds_since_last_move": 23}}
 Example answer:
 {"next_edge": "E-H", "in_s": 41.1, "prob": 0.98, "stay_s": 59.8, "stay_open": true, "source": "both", "alert": "none", \
 "reason": "Road graph and HMM agree: hospital area in about 41 s."}"""
@@ -124,21 +126,25 @@ def edge_tier(prob: float) -> str:
 
 def trip_flags(trip: pd.DataFrame, lookback_s: int = 60) -> pd.DataFrame:
     """Per second of one trip (sorted by t_trip_s, columns cur_edge and pred_next_edge_road): seconds since the last
-    change of edge server, and whether the road graph named it (its last prediction in the lookback_s seconds before)."""
+    change of edge server, whether the road graph named it (its last prediction in the lookback_s seconds before), and
+    whether the road graph now names the server the ambulance has just left (it is behind; the waste of EXP-011)."""
     t = trip.t_trip_s.to_numpy(dtype=int)
     cur = trip.cur_edge.to_numpy(dtype=object)
     road = trip.pred_next_edge_road.to_numpy(dtype=object)
     since = np.full(len(t), np.nan)
     right = np.full(len(t), None, dtype=object)
-    last, verdict = None, None
+    behind = np.zeros(len(t), dtype=bool)
+    last, verdict, left = None, None, None
     for i in range(len(t)):
         if i > 0 and cur[i] != cur[i - 1]:
-            last = t[i]
+            last, left = t[i], cur[i - 1]
             said = [road[j] for j in range(i - 1, -1, -1) if t[j] >= last - lookback_s and _edge(road[j])][:1]
             verdict = bool(said and said[0] == cur[i])
         if last is not None:
             since[i], right[i] = t[i] - last, verdict
-    return pd.DataFrame({"seconds_since_last_move": since, "road_graph_right_last_move": right}, index=trip.index)
+        behind[i] = left is not None and _edge(road[i]) == left
+    return pd.DataFrame({"seconds_since_last_move": since, "road_graph_right_last_move": right,
+                         "road_graph_names_server_just_left": behind}, index=trip.index)
 
 
 def message(row) -> dict:
@@ -153,6 +159,7 @@ def message(row) -> dict:
         "road_graph": road, "hmm": hmm,
         "flags": {"tools_agree": bool(road and hmm and road["next_edge"] == hmm["next_edge"]),
                   "road_graph_right_last_move": None if right is None or pd.isna(right) else bool(right),
+                  "road_graph_names_server_just_left": bool(road) and _true(row.get("road_graph_names_server_just_left")),
                   "seconds_since_last_move": None if since is None else int(since)},
     }
 
@@ -177,7 +184,8 @@ def reference(msg: dict) -> dict:
     if road and hmm and road["next_edge"] == hmm["next_edge"]:
         return _answer(road, "both", hmm["edge_prob"])
     if road and hmm:
-        use_hmm = flags["road_graph_right_last_move"] is False
+        off_route = flags["road_graph_right_last_move"] is False
+        use_hmm = off_route or bool(flags.get("road_graph_names_server_just_left"))
     else:
         use_hmm = hmm is not None
     if not road and not hmm:
@@ -188,14 +196,18 @@ def reference(msg: dict) -> dict:
     if prob is not None and prob < MIN_PROB:
         return {"next_edge": None, "in_s": None, "prob": prob, "stay_s": None, "stay_open": False, "source": "hmm",
                 "alert": "low_confidence", "reason": ""}
-    return _answer(hmm, "hmm", prob, "off_route" if road else "none")
+    return _answer(hmm, "hmm", prob, "off_route" if road and off_route else "none")
 
 
 # --- the safety check ------------------------------------------------------------------------------------------
+def _is_num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def _same(a, b, kind: str = "time") -> bool:
     if a is None or b is None:
         return a is None and b is None
-    return isinstance(a, (int, float)) and not isinstance(a, bool) and abs(float(a) - float(b)) <= TOLERANCE[kind]
+    return _is_num(a) and abs(float(a) - float(b)) <= TOLERANCE[kind]
 
 
 def parse(text: str) -> dict | None:
@@ -213,45 +225,85 @@ def parse(text: str) -> dict | None:
     return out if isinstance(out, dict) else None
 
 
+def _types(ans: dict) -> list[str]:
+    """Problems with the type of each field, checked before anything else (a list or an object must not crash the
+    check)."""
+    bad = []
+    if not (ans["next_edge"] is None or isinstance(ans["next_edge"], str)):
+        bad.append("next_edge")
+    bad += [k for k in ("in_s", "prob", "stay_s") if not (ans[k] is None or _is_num(ans[k]))]
+    if not isinstance(ans["stay_open"], bool):
+        bad.append("stay_open")
+    bad += [k for k, allowed in (("source", SOURCES), ("alert", ALERTS)) if not (isinstance(ans[k], str) and ans[k] in allowed)]
+    if not isinstance(ans["reason"], str) or len(ans["reason"].split()) > MAX_REASON_WORDS:
+        bad.append("reason")
+    return [f"bad:{k}" for k in bad]
+
+
 def check(text: str, msg: dict) -> tuple[dict | None, list[str]]:
     """The safety check of one answer (format proposed in #126). Returns the answer if it passes, else None, and the
-    list of problems. Problems: not_json, missing:<field>, bad:<field>, unknown_edge, changed:<field>."""
+    list of problems. It checks what code can check, not whether the agent chose well:
+      not_json, missing:<field>, bad:<field>   the format and the type of each field
+      unknown_edge                             a server that no tool named
+      bad:source                               "both" when the tools do not agree, or a tool that predicts nothing
+      changed:<field>                          a number or stay_open not copied from the tool(s) in source
+                                               ("both": times and stay_open from the road graph, prob from the HMM)
+      dropped:prediction                       no server named, though a tool predicts one; allowed only for
+                                               source "hmm" with edge_prob under 0.6 when the tools do not agree
+      bad:alert                                off_route when the tools do not disagree; low_confidence only with
+                                               such a dropped weak HMM, and that case needs it"""
     ans = parse(text)
     if ans is None:
         return None, ["not_json"]
     problems = [f"missing:{f}" for f in FIELDS if f not in ans]
     if problems:
         return None, problems
-    if ans["source"] not in SOURCES:
-        problems.append("bad:source")
-    if ans["alert"] not in ALERTS:
-        problems.append("bad:alert")
-    if not isinstance(ans["stay_open"], bool):
-        problems.append("bad:stay_open")
-    if not isinstance(ans["reason"], str) or len(ans["reason"].split()) > MAX_REASON_WORDS:
-        problems.append("bad:reason")
+    problems = _types(ans)
     if problems:
         return None, problems
 
     road, hmm = msg["road_graph"], msg["hmm"]
-    named = {t["next_edge"] for t in (road, hmm) if t}
-    if ans["next_edge"] is not None and ans["next_edge"] not in named:
+    agree = bool(road and hmm and road["next_edge"] == hmm["next_edge"])
+    disagree = bool(road and hmm) and not agree
+    edge, source, alert = ans["next_edge"], ans["source"], ans["alert"]
+    if edge is not None and edge not in {t["next_edge"] for t in (road, hmm) if t}:
         return None, ["unknown_edge"]
-    tools = {"road_graph": [road], "hmm": [hmm], "both": [road, hmm], "none": []}[ans["source"]]
-    tools = [t for t in tools if t]
-    if ans["source"] != "none" and not tools:
-        return None, ["bad:source"]
-    if ans["source"] == "none":
-        if ans["next_edge"] is not None or any(ans[k] is not None for k in ("in_s", "prob", "stay_s")):
+
+    if source == "none":
+        if road or hmm:
+            return None, ["dropped:prediction"]
+        if edge is not None or any(ans[k] is not None for k in ("in_s", "prob", "stay_s")) or ans["stay_open"]:
             problems.append("changed:none")
+        if alert != "none":
+            problems.append("bad:alert")
         return (None, problems) if problems else (ans, [])
-    if ans["next_edge"] is not None and all(ans["next_edge"] != t["next_edge"] for t in tools):
+
+    tool = {"road_graph": road, "hmm": hmm, "both": road if agree else None}[source]
+    if tool is None:
+        return None, ["bad:source"]
+    prob = hmm["edge_prob"] if source in ("both", "hmm") else 1.0
+
+    if edge is None:                                       # only a weak HMM may be followed to "no server"
+        weak = source == "hmm" and not agree and prob < MIN_PROB
+        if not weak:
+            return None, ["dropped:prediction"]
+        if any(ans[k] is not None for k in ("in_s", "stay_s")) or ans["stay_open"]:
+            problems.append("changed:none")
+        if not _same(ans["prob"], prob, "prob"):
+            problems.append("changed:prob")
+        if alert != "low_confidence":
+            problems.append("bad:alert")
+        return (None, problems) if problems else (ans, [])
+
+    if edge != tool["next_edge"]:
         problems.append("changed:next_edge")
-    if ans["next_edge"] is not None:                       # a named server: time and stay copied from a followed tool
-        for k in ("in_s", "stay_s"):
-            if not any(_same(ans[k], t[k]) for t in tools):
-                problems.append(f"changed:{k}")
-    probs = [1.0 if t is road else t["edge_prob"] for t in tools]
-    if not any(_same(ans["prob"], p, "prob") for p in probs):
+    for k in ("in_s", "stay_s"):
+        if not _same(ans[k], tool[k]):
+            problems.append(f"changed:{k}")
+    if ans["stay_open"] != tool["stay_open"]:
+        problems.append("changed:stay_open")
+    if not _same(ans["prob"], prob, "prob"):
         problems.append("changed:prob")
+    if alert == "low_confidence" or (alert == "off_route" and not (disagree and source == "hmm")):
+        problems.append("bad:alert")
     return (None, problems) if problems else (ans, [])

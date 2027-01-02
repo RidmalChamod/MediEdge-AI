@@ -1053,7 +1053,8 @@ ahead. The script prints this check for each seed.
 These trips are reported separately from the 180 normal trips.
 
 ## 16. Network Agent: first model test (Phase 6)
-Phase 6 task 2 (proposed in [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)); message format proposed there.
+Phase 6 task 2 (proposed in [#126](https://github.com/RidmalChamod/MediEdge-AI/issues/126)); message format proposed there,
+changed after the review of [#132](https://github.com/RidmalChamod/MediEdge-AI/pull/132).
 Code: `src/mediedge/network_agent.py` (messages, instructions for the model, the rules as code, the safety check of an answer),
 `scripts/agents/test_ollama.py`. Needs [Ollama](https://ollama.com) running, with a model pulled, e.g. `ollama pull llama3.2:3b`.
 ```
@@ -1061,14 +1062,31 @@ python scripts/agents/test_ollama.py --dry-run                        # no model
 python scripts/agents/test_ollama.py --model llama3.2:3b --n 100
 ```
 - Messages: 800 m, the held-out predictions of the road graph (`road_next`) and the HMM (§11), the SINR of the A3 serving cell
-  (average of the last 5 s). 100 seconds by default, drawn with a fixed seed, 25 of each kind: tools agree, tools disagree, only
-  the HMM, no prediction.
+  (average of the last 5 s). 100 seconds by default, drawn with a fixed seed, 20 of each kind: tools agree, tools disagree, only
+  the HMM, only the road graph, no prediction.
+- Flags worked out by code: `tools_agree`, `road_graph_right_last_move`, `seconds_since_last_move` and
+  `road_graph_names_server_just_left` (the road graph names the server the ambulance has just left, the waste of EXP-011).
+- Rule 2 (tools disagree): follow the HMM if the road graph was wrong on the last move (alert `off_route`) or names the server just
+  left (alert `none`); otherwise the road graph. Over the 1,039 seconds where the tools disagree the rules are right in 59 %, 43 %
+  without the second part. It was found on all seeds, so it is checked per group: off-peak 451 seconds 54 % → 69 %, peak 588 seconds
+  34 % → 52 %. `road_graph_right_last_move` is false in only 6 of these seconds: `off_route` can only be tested with the trips of §15.
+- How often the rules are right: 84 % of the 100 drawn seconds (the same number from each kind, so the hard kinds count more), 93.6 %
+  of all 37,650 seconds.
 - The HMM's next server is shown from a probability of 0.2 (v3 STANDBY), with the tier of that server probability. The `tier`
   column of the HMM file is for the next *site*, which is often in the same edge group, so it is not used.
-- Measured per model: time per answer, share of answers that pass the safety check (JSON, a server a tool named, numbers copied
-  from the tool in `source`), same server and alert as the rules, and right next server (the one the ambulance enters next;
-  no server is right if none comes within 60 s). The rules themselves are right on 83 % of the 100 seconds.
+- When both tools agree but the HMM is under 0.6, the answer's `prob` is under 0.6, so B6 does not prepare, while today it does
+  with the road graph alone. This is on purpose: of these 944 seconds, 422 are within 60 s of the predicted move, and there the road
+  graph is right in only 46 %.
+- The safety check rejects: an answer that is not JSON, a missing field or a wrong type (checked first, so a list or an object
+  cannot stop the run), a server no tool named, `source: "both"` when the tools do not agree, a number or `stay_open` not copied
+  from the tool in `source` ("both": times and `stay_open` from the road graph, `prob` from the HMM), no server named although a
+  tool predicts one (allowed only when a weak HMM under 0.6 is followed and the tools do not agree, with alert `low_confidence`),
+  and `off_route` when the tools do not disagree.
+- Measured per model: time per answer, answers that timed out, share of answers that pass the safety check, same server and alert
+  as the rules, right next server (the one the ambulance enters next; no server is right if none comes within 60 s), and where the
+  model names another server than the rules, how often each of them is right.
 - `--format schema` (default) holds the answer to the JSON format; `json` asks for any JSON; `none` for free text.
+- The default address is `http://127.0.0.1:11434`: on Windows each request to `localhost` waits about 2 s first.
 
 Output (git-ignored): `results/agents/ollama_<model>_<format>.csv` (one row per message, with the answer and the rules'
 answer) and `results/agents/ollama_summary.csv` (one row per run).

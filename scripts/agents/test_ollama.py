@@ -8,11 +8,15 @@ Sends real Network Agent messages to a small model in Ollama and measures:
 
 Messages: 800 m, held-out predictions of the road graph (road_next) and the HMM (data.md §11), the A3 serving cell's SINR
 (average of the last 5 s, as LinUCB). Seconds are drawn with a fixed seed, the same number from each kind: tools agree,
-tools disagree, only the HMM, no prediction (a kind with too few seconds gives its share to the others). The HMM's
+tools disagree, only the HMM, only the road graph, no prediction (a kind with too few seconds gives its share to the
+others). The dry run also gives the rules' score over all seconds, and on the seconds where the tools disagree per
+group of seeds (off-peak 1-3, peak 4-6). The HMM's
 next server is shown from a probability of 0.2 (v3 STANDBY); "right" = the named server is the next one the ambulance
 enters, or no server is named and none comes within 60 s.
 
-Setup (once): install Ollama (https://ollama.com), then `ollama pull llama3.2:3b`. Ollama must be running.
+Setup (once): install Ollama (https://ollama.com), then `ollama pull llama3.2:3b`. Ollama must be running. The default
+address is 127.0.0.1, not localhost: on Windows each request to localhost waits about 2 s first, which would hide the
+model's own time.
 
 Usage:
   python scripts/agents/test_ollama.py --dry-run                      # no model: show messages, check the rules' answers
@@ -40,7 +44,7 @@ from mediedge.scoring import load_edge_map, load_labels, truth_table  # noqa: E4
 DATA = ROOT / "data" / "processed"
 PRED = ROOT / "results" / "predictions"
 OUT = ROOT / "results" / "agents"
-KINDS = ("agree", "disagree", "hmm_only", "none")
+KINDS = ("agree", "disagree", "hmm_only", "road_only", "none")
 HMM_COLS = ["pred_next_edge", "pred_next_edge_in_s", "pred_edge_prob", "tier", "stay_s", "stay_open"]
 ROAD_COLS = ["pred_next_edge", "pred_next_edge_in_s", "stay_s", "stay_open"]
 
@@ -75,7 +79,6 @@ def kind(row) -> str:
 
 def draw(rows: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
     """n seconds, about the same number of each kind. A kind with too few seconds gives its share to the others."""
-    rows = rows.assign(kind=[kind(r) for r in rows.to_dict("records")])
     have = {k: int((rows.kind == k).sum()) for k in KINDS}
     take, left = dict.fromkeys(KINDS, 0), min(n, sum(have.values()))
     while left:
@@ -104,6 +107,23 @@ def add_signal(rows: pd.DataFrame, seconds: int = 5) -> pd.DataFrame:
     return rows.assign(sinr_db=[out[t].get(s, np.nan) if t in out else np.nan for t, s in zip(rows.trip_id, rows.t_trip_s)])
 
 
+def rules_right(every: pd.DataFrame) -> None:
+    """The rules over all seconds, and where the tools disagree per group of seeds (the rule of the road graph behind
+    was found on all seeds: each group checks it on its own)."""
+    recs = every.to_dict("records")
+    msgs = [na.message(r) for r in recs]
+    ok = pd.Series([right(na.reference(m)["next_edge"], r) for m, r in zip(msgs, recs)], index=every.index)
+    print(f"rules right over all {len(every)} seconds: {100 * ok.mean():.1f} %")
+    d = every[every.kind == "disagree"]
+    group = d.trip_id.str.split("-").str[0]
+    for g in sorted(group.unique()):
+        idx = d.index[group == g]
+        old = [right(na.reference({**msgs[i], "flags": {**msgs[i]["flags"], "road_graph_names_server_just_left": False}})
+                     ["next_edge"], recs[i]) for i in idx]
+        print(f"  tools disagree, {g}: {len(idx)} seconds, rules right {100 * ok[idx].mean():.0f} % "
+              f"(without the road-graph-behind rule {100 * np.mean(old):.0f} %)")
+
+
 # --- the model -------------------------------------------------------------------------------------------------
 def ask(url: str, model: str, msg: dict, fmt: str, seed: int, timeout: float) -> tuple[str, float, float]:
     """(answer text, wall-clock ms, Ollama's own ms) of one message."""
@@ -129,30 +149,36 @@ def running(url: str) -> list[str]:
 
 
 # --- scoring ---------------------------------------------------------------------------------------------------
+def right(edge, row) -> bool:
+    """A named server is right if it is the next one the ambulance enters; no server is right if none comes within
+    60 s (the horizon of 0017)."""
+    true_next = row["true_next_edge"] if isinstance(row["true_next_edge"], str) else None
+    soon = true_next is not None and row["true_next_edge_in_s"] <= 60
+    return edge == true_next if edge is not None else not soon
+
+
 def score(msg: dict, row, text: str) -> dict:
     ans, problems = na.check(text, msg)
     ref = na.reference(msg)
-    true_next = row["true_next_edge"] if isinstance(row["true_next_edge"], str) else None
-    soon = true_next is not None and row["true_next_edge_in_s"] <= 60            # the 60 s horizon of 0017
-
-    def right(edge):
-        """A named server is right if it is the next one the ambulance enters; no server is right if none comes
-        within 60 s."""
-        return edge == true_next if edge is not None else not soon
-
     return {"valid": ans is not None, "problems": " ".join(problems),
             "same_edge_as_rules": ans is not None and ans["next_edge"] == ref["next_edge"],
             "same_alert_as_rules": ans is not None and ans["alert"] == ref["alert"],
-            "right": ans is not None and right(ans["next_edge"]), "rules_right": right(ref["next_edge"])}
+            "right": ans is not None and right(ans["next_edge"], row), "rules_right": right(ref["next_edge"], row)}
 
 
 def summary(t: pd.DataFrame, model: str, fmt: str) -> dict:
+    """One row per run. differ_*: on the valid answers that name another server than the rules, how often the model
+    and the rules are right. timed_out: answers without a reply (left out of the times)."""
     ms = t.wall_ms.dropna()
-    return {"model": model, "format": fmt, "messages": len(t), "valid_%": 100 * t.valid.mean(),
+    differ = t[t.valid & ~t.same_edge_as_rules]
+    return {"model": model, "format": fmt, "messages": len(t), "timed_out": int(t.wall_ms.isna().sum()),
+            "valid_%": 100 * t.valid.mean(),
             "same_edge_as_rules_%": 100 * t.same_edge_as_rules.mean(), "same_alert_as_rules_%": 100 * t.same_alert_as_rules.mean(),
             "right_%": 100 * t.right.mean(), "rules_right_%": 100 * t.rules_right.mean(),
             "median_ms": ms.median() if len(ms) else np.nan, "p95_ms": ms.quantile(0.95) if len(ms) else np.nan,
-            "max_ms": ms.max() if len(ms) else np.nan, "changed_a_number": int(t.problems.str.contains("changed").sum())}
+            "max_ms": ms.max() if len(ms) else np.nan, "changed_a_number": int(t.problems.str.contains("changed").sum()),
+            "differ": len(differ), "differ_model_right_%": 100 * differ.right.mean() if len(differ) else np.nan,
+            "differ_rules_right_%": 100 * differ.rules_right.mean() if len(differ) else np.nan}
 
 
 def main():
@@ -162,12 +188,14 @@ def main():
     ap.add_argument("--format", choices=("schema", "json", "none"), default="schema",
                     help="schema: the answer is held to ANSWER_SCHEMA; json: any JSON; none: free text")
     ap.add_argument("--seed", type=int, default=2026)
-    ap.add_argument("--url", default="http://localhost:11434")
+    ap.add_argument("--url", default="http://127.0.0.1:11434")
     ap.add_argument("--timeout", type=float, default=120, help="s per answer before it counts as failed")
     ap.add_argument("--dry-run", action="store_true", help="no model: print 3 messages and check the rules' own answers")
     a = ap.parse_args()
 
-    rows = add_signal(draw(load_rows(), a.n, a.seed))
+    every = load_rows()
+    every = every.assign(kind=[kind(r) for r in every.to_dict("records")])
+    rows = add_signal(draw(every, a.n, a.seed))
     msgs = [na.message(r) for r in rows.to_dict("records")]
     print(f"{len(msgs)} messages: " + ", ".join(f"{k} {int((rows.kind == k).sum())}" for k in KINDS))
 
@@ -180,6 +208,7 @@ def main():
         right = np.mean([score(m, r, json.dumps(na.reference(m)))["right"] for m, r in zip(msgs, rows.to_dict("records"))])
         print(f"\n[{'ok' if not bad else '!!'}] the rules' answers pass the check: {len(msgs) - len(bad)} of {len(msgs)}; "
               f"right next server (60 s): {100 * right:.0f} %")
+        rules_right(every)
         return
 
     if not a.model:
